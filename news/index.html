@@ -50,7 +50,7 @@
 <li><p>Fixed an OpenID Connect token refresh failure after restoring a saved authorization with <code>offline_access</code> consent.</p></li>
 <li>
 <p>Provider discovery is more forgiving of incomplete or conflicting metadata for optional features which a client may not use:</p>
-<ul><li>Apps using HTTP Basic can discover providers that advertise JWT client authentication without listing its signing algorithms (<a href="https://github.com/lukakoning/shinyOAuth/issues/27" class="external-link">#27</a>).</li>
+<ul><li>Apps using HTTP Basic can discover providers that advertise JWT client authentication without listing its signing algorithms.</li>
 <li>Discovery reports conflicting settings for signed or encrypted authorization responses (JARM) when the app selects the affected feature. With standard OpenID Connect discovery, incompatible ID token signing algorithms surface when you set up a client that validates ID tokens.</li>
 <li>Discovery can proceed if an unused mutual TLS (mTLS) endpoint falls outside the app’s allowed hosts. Any endpoint the app uses must pass its host policy.</li>
 <li>

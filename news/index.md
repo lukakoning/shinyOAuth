@@ -17,8 +17,7 @@
   metadata for optional features which a client may not use:
 
   - Apps using HTTP Basic can discover providers that advertise JWT
-    client authentication without listing its signing algorithms
-    ([\#27](https://github.com/lukakoning/shinyOAuth/issues/27)).
+    client authentication without listing its signing algorithms.
   - Discovery reports conflicting settings for signed or encrypted
     authorization responses (JARM) when the app selects the affected
     feature. With standard OpenID Connect discovery, incompatible ID
