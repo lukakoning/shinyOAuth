@@ -56,6 +56,9 @@ Browser setup from \code{\link[=use_shinyOAuth]{use_shinyOAuth()}} is included.
 With \code{shinyApp(..., uiPattern = ".*")}, callback paths reach the wrapper.
 With browser retention, a cookie lets the returning browser
 find its saved connections.
+
+The wrapper handles rejected callbacks like \code{\link[=oauth_ui]{oauth_ui()}}. It redirects to a
+single-use error URL before returning the rejection status and message.
 }
 \section{Advanced browser and proxy requirements}{
 

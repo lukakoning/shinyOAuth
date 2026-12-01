@@ -162,13 +162,15 @@
 #'   requests (named character vector), applied only to token exchange and
 #'   refresh. Configure `oauth_client(endpoint_auth = ...)` for headers needed
 #'   by PAR, introspection, or revocation.
-#' @param endpoint_auth_metadata Named list of independent `introspection` and
-#'   `revocation` authentication metadata. Each entry has `methods` and
+#' @param endpoint_auth_metadata Named list of endpoint authentication metadata.
+#'   The `introspection` and `revocation` entries can contain `methods` and
 #'   `signing_algs` character vectors (or `NULL` for omitted metadata).
 #'   Discovery retains these fields and applies the RFC 8414 Basic-auth default
 #'   for omitted revocation methods. Omitted introspection methods have no default.
-#'   Discovery also records missing algorithm lists for JWT authentication so
-#'   they can be checked when the client selects that method.
+#'   Discovery can set `require_signing_algs = TRUE` for `token`, `introspection`,
+#'   or `revocation` when an advertised JWT authentication method requires a
+#'   missing algorithm list. The check runs when a client uses that method.
+#'   For `token`, the list comes from `token_endpoint_auth_signing_alg_values_supported`.
 #' @param discovery_problems Named character vector of configuration problems
 #'   recorded by discovery for features that need additional validation.
 #'
@@ -1224,7 +1226,7 @@ oauth_provider_validate <- function(self) {
   if (!is.null(endpoint_problem)) {
     return(endpoint_problem)
   }
-  problems <- self@discovery_problems
+  problems <- provider_discovery_problems(self)
   if (
     length(problems) &&
       (is.null(names(problems)) || anyDuplicated(names(problems)) ||
@@ -2348,14 +2350,22 @@ provider_fingerprint <- function(provider) {
   if (!identical(target_mode, "none")) {
     components[["token_target_mode"]] <- target_mode
   }
-  problems <- provider_prop("discovery_problems", character())
+  problems <- provider_discovery_problems(provider)
   if (length(problems)) {
     components[["discovery_problems"]] <- as.list(problems)
   }
   state_policy_digest(components)
 }
 
+provider_discovery_problems <- function(provider) {
+  if ("discovery_problems" %in% S7::prop_names(provider)) {
+    provider@discovery_problems
+  } else {
+    character()
+  }
+}
+
 provider_discovery_problem <- function(provider, field) {
-  problems <- provider@discovery_problems
+  problems <- provider_discovery_problems(provider)
   if (field %in% names(problems)) problems[[field]] else NULL
 }

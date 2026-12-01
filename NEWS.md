@@ -1,34 +1,38 @@
-# shinyOAuth (development version)
+# shinyOAuth 0.9.0
 
-* When shinyOAuth rejects a login callback, `oauth_ui()`, `oauth_form_post_ui()`
-  and `oauth_connections_ui()` now redirect the browser before showing the
-  error, clearing sensitive callback data such as authorization codes from the
-  address bar.
+* OAuth and OpenID Connect discovery now match advertised token endpoint
+  authentication and PKCE methods case-sensitively. Advertised response modes
+  require exact case and spacing, including in `oauth_provider()`'s
+  `response_modes_supported`. Use protocol spellings such as
+  `client_secret_basic`, `S256`, and `form_post`.
+
+* When the Shiny callback handler rejects a request, `oauth_ui()`,
+  `oauth_form_post_ui()`, and `oauth_connections_ui()` redirect the browser to a
+  single-use error URL before showing the error. This clears sensitive callback
+  data such as authorization codes from the address bar. The callback query
+  parameter `shinyOAuth_callback_error` is now reserved for these redirects.
 
 * Fixed an OpenID Connect token refresh failure after restoring a saved
   authorization with `offline_access` consent.
 
-* Provider discovery is more forgiving of incomplete or conflicting metadata
-  for optional features which a client may not use:
+* Provider discovery accepts more incomplete or conflicting metadata for
+  optional features. The required settings are checked when the app uses the
+  feature.
 
-  - Apps using HTTP Basic can discover providers that advertise JWT client
-    authentication without listing its signing algorithms.
-  - Discovery reports conflicting settings for signed or encrypted authorization
-    responses (JARM) when the app selects the affected feature. With standard
-    OpenID Connect discovery, incompatible ID token signing algorithms surface
-    when you set up a client that validates ID tokens.
+  - Providers such as Okta can advertise JWT client authentication without
+    listing signing algorithms and still be discovered by apps using HTTP Basic
+    or client secrets in the request body (#27).
+  - Conflicting metadata for signed or encrypted authorization responses
+    (JARM) is reported when the client selects the affected feature. With the
+    standard OpenID Connect discovery profile, incompatible ID token signing
+    algorithms are reported when the client is configured to validate ID tokens.
   - Discovery can proceed if an unused mutual TLS (mTLS) endpoint falls outside
     the app's allowed hosts. Any endpoint the app uses must pass its host policy.
   - `smart_discover()` accepts SMART on FHIR providers with incomplete metadata
     for OpenID Connect identity or private-key authentication. `smart_client()`
     checks the required metadata when you select either feature.
-  - Discovery ignores vendor-specific signing and encryption metadata, so
-    providers can use their own conventions in those fields.
-
-* OAuth and OpenID Connect discovery now match advertised client authentication
-  and PKCE methods case-sensitively. Advertised response modes also require
-  exact case and spacing. Use the protocol spelling, such as `form_post`, in
-  discovery metadata and when listing supported modes in `oauth_provider()`.
+  - Values in vendor-specific signing and encryption fields no longer have to
+    follow the conventions of standard metadata fields.
 
 # shinyOAuth 0.8.0
 

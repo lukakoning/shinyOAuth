@@ -32,6 +32,9 @@
 #' With browser retention, a cookie lets the returning browser
 #' find its saved connections.
 #'
+#' The wrapper handles rejected callbacks like [oauth_ui()]. It redirects to a
+#' single-use error URL before returning the rejection status and message.
+#'
 #' @section Advanced browser and proxy requirements:
 #' With Strict cookies, returning from another site may briefly show an intermediate
 #' page before Shiny starts. This lets the browser send its existing cookie.

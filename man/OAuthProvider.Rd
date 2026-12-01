@@ -189,7 +189,8 @@ auto-enable callback issuer enforcement when the caller leaves
 providers use the discovery metadata value, defaulting to \code{c("query", "fragment")} when omitted per OIDC Discovery/RFC 8414. Generic providers
 may leave this empty when capabilities are not known. Provider metadata may
 include response modes that shinyOAuth does not implement. Requesting an
-unsupported mode raises an error.}
+unsupported mode raises an error. Advertised values retain their exact
+case and whitespace; caller \code{response_mode} options are normalized separately.}
 
 \item{issuer}{Optional authorization-server issuer URL. You need this for
 issuer validation and features such as ID-token validation. shinyOAuth uses
@@ -429,16 +430,15 @@ providers that emit duplicate identical top-level \code{iss} claims. When
 before duplicate-member rejection. Conflicting duplicates and nested
 duplicate \code{iss} members are rejected. Defaults to \code{FALSE}.}
 
-\item{endpoint_auth_metadata}{Named list of independent \code{introspection} and
-\code{revocation} authentication metadata. Each entry has \code{methods} and
+\item{endpoint_auth_metadata}{Named list of endpoint authentication metadata.
+The \code{introspection} and \code{revocation} entries can contain \code{methods} and
 \code{signing_algs} character vectors (or \code{NULL} for omitted metadata).
 Discovery retains these fields and applies the RFC 8414 Basic-auth default
 for omitted revocation methods. Omitted introspection methods have no default.
-Discovery also records missing algorithm lists for JWT authentication so
-they can be checked when the client selects that method.}
-
-\item{discovery_problems}{Named character vector of configuration problems
-recorded by discovery for features that need additional validation.}
+Discovery can set \code{require_signing_algs = TRUE} for \code{token}, \code{introspection},
+or \code{revocation} when an advertised JWT authentication method requires a
+missing algorithm list. The check runs when a client uses that method.
+For \code{token}, the list comes from \code{token_endpoint_auth_signing_alg_values_supported}.}
 
 \item{allowed_algs}{Compatibility alias for \code{id_token_allowed_algs}.}
 
@@ -467,6 +467,9 @@ automatically. Set it explicitly for a custom provider using that format.}
 behavior outside the function body that affect identity selection. These
 form part of the client's policy: a new version ID lets pending logins and
 saved connections detect a change.}
+
+\item{discovery_problems}{Named character vector of configuration problems
+recorded by discovery for features that need additional validation.}
 }
 \value{
 Calling the constructor creates an \code{OAuthProvider} object.

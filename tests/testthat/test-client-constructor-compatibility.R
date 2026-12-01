@@ -177,3 +177,22 @@ test_that("S7 property lists reconstruct objects with matching aliases", {
   provider <- do.call(OAuthProvider, S7::props(client@provider))
   expect_identical(S7::props(provider), S7::props(client@provider))
 })
+
+test_that("providers saved without discovery diagnostics remain usable", {
+  provider <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)@provider
+  properties <- S7::prop(OAuthProvider, "properties")
+  properties[["discovery_problems"]] <- NULL
+  legacy_class <- S7::new_class(
+    "OAuthProvider",
+    package = "shinyOAuth",
+    properties = properties,
+    validator = oauth_provider_validate
+  )
+  values <- S7::props(provider)
+  values[["discovery_problems"]] <- NULL
+  legacy_provider <- unserialize(serialize(do.call(legacy_class, values), NULL))
+
+  expect_null(provider_discovery_problem(legacy_provider, "test"))
+  expect_identical(provider_fingerprint(legacy_provider), provider_fingerprint(provider))
+  expect_no_error(S7::validate(legacy_provider))
+})

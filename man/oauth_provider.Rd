@@ -419,13 +419,15 @@ providers that emit duplicate identical top-level \code{iss} claims. When
 before duplicate-member rejection. Conflicting duplicates and nested
 duplicate \code{iss} members are rejected. Defaults to \code{FALSE}.}
 
-\item{endpoint_auth_metadata}{Named list of independent \code{introspection} and
-\code{revocation} authentication metadata. Each entry has \code{methods} and
+\item{endpoint_auth_metadata}{Named list of endpoint authentication metadata.
+The \code{introspection} and \code{revocation} entries can contain \code{methods} and
 \code{signing_algs} character vectors (or \code{NULL} for omitted metadata).
 Discovery retains these fields and applies the RFC 8414 Basic-auth default
 for omitted revocation methods. Omitted introspection methods have no default.
-Discovery also records missing algorithm lists for JWT authentication so
-they can be checked when the client selects that method.}
+Discovery can set \code{require_signing_algs = TRUE} for \code{token}, \code{introspection},
+or \code{revocation} when an advertised JWT authentication method requires a
+missing algorithm list. The check runs when a client uses that method.
+For \code{token}, the list comes from \code{token_endpoint_auth_signing_alg_values_supported}.}
 
 \item{...}{Deprecated renamed arguments accepted temporarily for backward
 compatibility.}
