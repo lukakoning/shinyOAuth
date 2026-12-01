@@ -11,7 +11,7 @@ Browser setup from use_shinyOAuth() is included."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">shinyOAuth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,6 +124,8 @@ multi-server authorization mode, even when the manager contains one client.</p><
     <p>With <code>shinyApp(..., uiPattern = ".*")</code>, callback paths reach the wrapper.
 With browser retention, a cookie lets the returning browser
 find its saved connections.</p>
+<p>The wrapper handles rejected callbacks like <code><a href="oauth_ui.html">oauth_ui()</a></code>. It redirects to a
+single-use error URL before returning the rejection status and message.</p>
     </div>
     <div class="section level2">
     <h2 id="advanced-browser-and-proxy-requirements">Advanced browser and proxy requirements<a class="anchor" aria-label="anchor" href="#advanced-browser-and-proxy-requirements"></a></h2>

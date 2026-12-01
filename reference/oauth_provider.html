@@ -15,7 +15,7 @@ for OIDC, oauth_provider_oidc_discover() can look up the settings."></head><body
 
     <a class="navbar-brand me-2" href="../index.html">shinyOAuth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -582,13 +582,15 @@ duplicate <code>iss</code> members are rejected. Defaults to <code>FALSE</code>.
 
 
 <dt id="arg-endpoint-auth-metadata">endpoint_auth_metadata<a class="anchor" aria-label="anchor" href="#arg-endpoint-auth-metadata"></a></dt>
-<dd><p>Named list of independent <code>introspection</code> and
-<code>revocation</code> authentication metadata. Each entry has <code>methods</code> and
+<dd><p>Named list of endpoint authentication metadata.
+The <code>introspection</code> and <code>revocation</code> entries can contain <code>methods</code> and
 <code>signing_algs</code> character vectors (or <code>NULL</code> for omitted metadata).
 Discovery retains these fields and applies the RFC 8414 Basic-auth default
 for omitted revocation methods. Omitted introspection methods have no default.
-Discovery also records missing algorithm lists for JWT authentication so
-they can be checked when the client selects that method.</p></dd>
+Discovery can set <code>require_signing_algs = TRUE</code> for <code>token</code>, <code>introspection</code>,
+or <code>revocation</code> when an advertised JWT authentication method requires a
+missing algorithm list. The check runs when a client uses that method.
+For <code>token</code>, the list comes from <code>token_endpoint_auth_signing_alg_values_supported</code>.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>

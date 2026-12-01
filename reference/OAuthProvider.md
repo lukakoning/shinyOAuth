@@ -245,7 +245,9 @@ OAuthProvider(
   omitted per OIDC Discovery/RFC 8414. Generic providers may leave this
   empty when capabilities are not known. Provider metadata may include
   response modes that shinyOAuth does not implement. Requesting an
-  unsupported mode raises an error.
+  unsupported mode raises an error. Advertised values retain their exact
+  case and whitespace; caller `response_mode` options are normalized
+  separately.
 
 - issuer:
 
@@ -583,18 +585,16 @@ OAuthProvider(
 
 - endpoint_auth_metadata:
 
-  Named list of independent `introspection` and `revocation`
-  authentication metadata. Each entry has `methods` and `signing_algs`
+  Named list of endpoint authentication metadata. The `introspection`
+  and `revocation` entries can contain `methods` and `signing_algs`
   character vectors (or `NULL` for omitted metadata). Discovery retains
   these fields and applies the RFC 8414 Basic-auth default for omitted
   revocation methods. Omitted introspection methods have no default.
-  Discovery also records missing algorithm lists for JWT authentication
-  so they can be checked when the client selects that method.
-
-- discovery_problems:
-
-  Named character vector of configuration problems recorded by discovery
-  for features that need additional validation.
+  Discovery can set `require_signing_algs = TRUE` for `token`,
+  `introspection`, or `revocation` when an advertised JWT authentication
+  method requires a missing algorithm list. The check runs when a client
+  uses that method. For `token`, the list comes from
+  `token_endpoint_auth_signing_alg_values_supported`.
 
 - allowed_algs:
 
@@ -640,6 +640,11 @@ OAuthProvider(
   function body that affect identity selection. These form part of the
   client's policy: a new version ID lets pending logins and saved
   connections detect a change.
+
+- discovery_problems:
+
+  Named character vector of configuration problems recorded by discovery
+  for features that need additional validation.
 
 ## Value
 

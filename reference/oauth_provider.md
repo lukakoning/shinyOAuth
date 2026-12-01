@@ -561,13 +561,16 @@ userinfo[["sub"]]
 
 - endpoint_auth_metadata:
 
-  Named list of independent `introspection` and `revocation`
-  authentication metadata. Each entry has `methods` and `signing_algs`
+  Named list of endpoint authentication metadata. The `introspection`
+  and `revocation` entries can contain `methods` and `signing_algs`
   character vectors (or `NULL` for omitted metadata). Discovery retains
   these fields and applies the RFC 8414 Basic-auth default for omitted
   revocation methods. Omitted introspection methods have no default.
-  Discovery also records missing algorithm lists for JWT authentication
-  so they can be checked when the client selects that method.
+  Discovery can set `require_signing_algs = TRUE` for `token`,
+  `introspection`, or `revocation` when an advertised JWT authentication
+  method requires a missing algorithm list. The check runs when a client
+  uses that method. For `token`, the list comes from
+  `token_endpoint_auth_signing_alg_values_supported`.
 
 - ...:
 

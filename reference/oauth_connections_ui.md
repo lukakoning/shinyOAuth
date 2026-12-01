@@ -83,6 +83,11 @@ With `shinyApp(..., uiPattern = ".*")`, callback paths reach the
 wrapper. With browser retention, a cookie lets the returning browser
 find its saved connections.
 
+The wrapper handles rejected callbacks like
+[`oauth_ui()`](https://lukakoning.github.io/shinyOAuth/reference/oauth_ui.md).
+It redirects to a single-use error URL before returning the rejection
+status and message.
+
 ## Advanced browser and proxy requirements
 
 With Strict cookies, returning from another site may briefly show an

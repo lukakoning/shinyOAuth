@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">shinyOAuth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,19 +45,19 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="shinyoauth-development-version">shinyOAuth (development version)<a class="anchor" aria-label="anchor" href="#shinyoauth-development-version"></a></h2>
-<ul><li><p>When shinyOAuth rejects a login callback, <code><a href="../reference/oauth_ui.html">oauth_ui()</a></code>, <code><a href="../reference/oauth_form_post_ui.html">oauth_form_post_ui()</a></code> and <code><a href="../reference/oauth_connections_ui.html">oauth_connections_ui()</a></code> now redirect the browser before showing the error, clearing sensitive callback data such as authorization codes from the address bar.</p></li>
+<h2 class="pkg-version" data-toc-text="0.9.0" id="shinyoauth-090">shinyOAuth 0.9.0<a class="anchor" aria-label="anchor" href="#shinyoauth-090"></a></h2>
+<ul><li><p>OAuth and OpenID Connect discovery now match advertised token endpoint authentication and PKCE methods case-sensitively. Advertised response modes require exact case and spacing, including in <code><a href="../reference/oauth_provider.html">oauth_provider()</a></code>’s <code>response_modes_supported</code>. Use protocol spellings such as <code>client_secret_basic</code>, <code>S256</code>, and <code>form_post</code>.</p></li>
+<li><p>When the Shiny callback handler rejects a request, <code><a href="../reference/oauth_ui.html">oauth_ui()</a></code>, <code><a href="../reference/oauth_form_post_ui.html">oauth_form_post_ui()</a></code>, and <code><a href="../reference/oauth_connections_ui.html">oauth_connections_ui()</a></code> redirect the browser to a single-use error URL before showing the error. This clears sensitive callback data such as authorization codes from the address bar. The callback query parameter <code>shinyOAuth_callback_error</code> is now reserved for these redirects.</p></li>
 <li><p>Fixed an OpenID Connect token refresh failure after restoring a saved authorization with <code>offline_access</code> consent.</p></li>
 <li>
-<p>Provider discovery is more forgiving of incomplete or conflicting metadata for optional features which a client may not use:</p>
-<ul><li>Apps using HTTP Basic can discover providers that advertise JWT client authentication without listing its signing algorithms.</li>
-<li>Discovery reports conflicting settings for signed or encrypted authorization responses (JARM) when the app selects the affected feature. With standard OpenID Connect discovery, incompatible ID token signing algorithms surface when you set up a client that validates ID tokens.</li>
+<p>Provider discovery accepts more incomplete or conflicting metadata for optional features. The required settings are checked when the app uses the feature.</p>
+<ul><li>Providers such as Okta can advertise JWT client authentication without listing signing algorithms and still be discovered by apps using HTTP Basic or client secrets in the request body (<a href="https://github.com/lukakoning/shinyOAuth/issues/27" class="external-link">#27</a>).</li>
+<li>Conflicting metadata for signed or encrypted authorization responses (JARM) is reported when the client selects the affected feature. With the standard OpenID Connect discovery profile, incompatible ID token signing algorithms are reported when the client is configured to validate ID tokens.</li>
 <li>Discovery can proceed if an unused mutual TLS (mTLS) endpoint falls outside the app’s allowed hosts. Any endpoint the app uses must pass its host policy.</li>
 <li>
 <code><a href="../reference/smart_discover.html">smart_discover()</a></code> accepts SMART on FHIR providers with incomplete metadata for OpenID Connect identity or private-key authentication. <code><a href="../reference/smart_client.html">smart_client()</a></code> checks the required metadata when you select either feature.</li>
-<li>Discovery ignores vendor-specific signing and encryption metadata, so providers can use their own conventions in those fields.</li>
+<li>Values in vendor-specific signing and encryption fields no longer have to follow the conventions of standard metadata fields.</li>
 </ul></li>
-<li><p>OAuth and OpenID Connect discovery now match advertised client authentication and PKCE methods case-sensitively. Advertised response modes also require exact case and spacing. Use the protocol spelling, such as <code>form_post</code>, in discovery metadata and when listing supported modes in <code><a href="../reference/oauth_provider.html">oauth_provider()</a></code>.</p></li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.8.0" id="shinyoauth-080">shinyOAuth 0.8.0<a class="anchor" aria-label="anchor" href="#shinyoauth-080"></a></h2><p class="text-muted">CRAN release: 2026-11-17</p>
