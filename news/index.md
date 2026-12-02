@@ -24,12 +24,11 @@
 
 - Provider discovery accepts more incomplete or conflicting metadata for
   optional features. The required settings are checked when the app uses
-  the feature.
+  the feature:
 
   - Providers such as Okta can advertise JWT client authentication
     without listing signing algorithms and still be discovered by apps
-    using HTTP Basic or client secrets in the request body
-    ([\#27](https://github.com/lukakoning/shinyOAuth/issues/27)).
+    using HTTP Basic or client secrets in the request body.
   - Conflicting metadata for signed or encrypted authorization responses
     (JARM) is reported when the client selects the affected feature.
     With the standard OpenID Connect discovery profile, incompatible ID

@@ -50,8 +50,8 @@
 <li><p>When the Shiny callback handler rejects a request, <code><a href="../reference/oauth_ui.html">oauth_ui()</a></code>, <code><a href="../reference/oauth_form_post_ui.html">oauth_form_post_ui()</a></code>, and <code><a href="../reference/oauth_connections_ui.html">oauth_connections_ui()</a></code> redirect the browser to a single-use error URL before showing the error. This clears sensitive callback data such as authorization codes from the address bar. The callback query parameter <code>shinyOAuth_callback_error</code> is now reserved for these redirects.</p></li>
 <li><p>Fixed an OpenID Connect token refresh failure after restoring a saved authorization with <code>offline_access</code> consent.</p></li>
 <li>
-<p>Provider discovery accepts more incomplete or conflicting metadata for optional features. The required settings are checked when the app uses the feature.</p>
-<ul><li>Providers such as Okta can advertise JWT client authentication without listing signing algorithms and still be discovered by apps using HTTP Basic or client secrets in the request body (<a href="https://github.com/lukakoning/shinyOAuth/issues/27" class="external-link">#27</a>).</li>
+<p>Provider discovery accepts more incomplete or conflicting metadata for optional features. The required settings are checked when the app uses the feature:</p>
+<ul><li>Providers such as Okta can advertise JWT client authentication without listing signing algorithms and still be discovered by apps using HTTP Basic or client secrets in the request body.</li>
 <li>Conflicting metadata for signed or encrypted authorization responses (JARM) is reported when the client selects the affected feature. With the standard OpenID Connect discovery profile, incompatible ID token signing algorithms are reported when the client is configured to validate ID tokens.</li>
 <li>Discovery can proceed if an unused mutual TLS (mTLS) endpoint falls outside the app’s allowed hosts. Any endpoint the app uses must pass its host policy.</li>
 <li>
