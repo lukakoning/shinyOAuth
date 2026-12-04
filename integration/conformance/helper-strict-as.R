@@ -1,7 +1,8 @@
 strict_as_fixture <- function(
   alg,
   authentication = "legacy",
-  .env = parent.frame()
+  .env = parent.frame(),
+  client_secret = NULL
 ) {
   python <- Sys.getenv("SHINYOAUTH_TEST_PYTHON", unset = Sys.which("python"))
   testthat::expect_true(nzchar(python))
@@ -13,6 +14,9 @@ strict_as_fixture <- function(
     openssl::write_pem(as.list(signing_key)[["pubkey"]]),
     file.path(root, "registered.pem")
   )
+  if (!is.null(client_secret)) {
+    writeBin(charToRaw(client_secret), file.path(root, "registered-secret"))
+  }
   server <- processx::process[["new"]](
     python,
     c("strict_as.py", root, alg, authentication),

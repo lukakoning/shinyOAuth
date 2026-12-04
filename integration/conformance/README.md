@@ -47,6 +47,10 @@ Assertions must have fresh IDs and valid signatures, lifetimes and client
 identifiers, with no competing client authentication. The newer configuration
 passes `check_oauth21()`'s mandatory configuration checks before exchange; the
 legacy profile remains usable while its audience receives a draft finding.
+The fixture also verifies HS256 `client_secret_jwt` over HTTPS with the issuer
+audience and explicit assertion type. It uses a fresh shared secret for each
+fixture and exercises code exchange, refresh, introspection, and revocation,
+with and without PAR.
 Requests explicitly select the default TLS 1.2 minimum and use a local custom CA.
 
 `test-mtls-resource.R` adds a protected resource that binds each opaque token

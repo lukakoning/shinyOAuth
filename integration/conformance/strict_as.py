@@ -5,6 +5,7 @@ not an authorization server for deployment or a certification suite.
 """
 import base64
 import hashlib
+import hmac
 import json
 import secrets
 import ssl
@@ -49,6 +50,8 @@ jws_hash = {'RS256': hashes.SHA256, 'RS384': hashes.SHA384}[jws_alg]
 registered_key = serialization.load_pem_public_key((root / 'registered.pem').read_bytes())
 require(isinstance(registered_key, rsa.RSAPublicKey) and registered_key.key_size >= 2048,
         'registered_rsa_key')
+secret_path = root / 'registered-secret'
+registered_secret = secret_path.read_bytes() if secret_path.is_file() else None
 ca_key = rsa.generate_private_key(65537, 2048)
 server_key = rsa.generate_private_key(65537, 2048)
 client_key = rsa.generate_private_key(65537, 2048)
@@ -124,12 +127,22 @@ def validate_client_assertion(params, path, profile):
     h, p, s = params['client_assertion'].split('.')
     header, claims = json.loads(unb64(h)), json.loads(unb64(p))
     require(isinstance(header, dict) and isinstance(claims, dict), 'assertion_format')
-    require(header.get('alg') == jws_alg, 'assertion_algorithm')
-    expected_type = 'client-authentication+jwt' if profile == 'oauth21' else 'JWT'
+    symmetric = profile == 'oauth21-hmac'
+    issuer_audience = profile in ('oauth21', 'oauth21-hmac')
+    require(header.get('alg') == ('HS256' if symmetric else jws_alg), 'assertion_algorithm')
+    expected_type = 'client-authentication+jwt' if issuer_audience else 'JWT'
     require(header.get('typ') == expected_type, 'assertion_header_type')
-    registered_key.verify(unb64(s), (h + '.' + p).encode(), padding.PKCS1v15(), jws_hash())
+    signed = (h + '.' + p).encode()
+    signature = unb64(s)
+    if symmetric:
+        require(registered_secret is not None and len(registered_secret) >= 32,
+                'assertion_registration')
+        expected = hmac.digest(registered_secret, signed, 'sha256')
+        require(hmac.compare_digest(signature, expected), 'assertion_signature')
+    else:
+        registered_key.verify(signature, signed, padding.PKCS1v15(), jws_hash())
     require(claims.get('iss') == 'client' and claims.get('sub') == 'client', 'assertion_client')
-    expected_audience = issuer if profile == 'oauth21' or path == '/par' else issuer + path
+    expected_audience = issuer if issuer_audience or path == '/par' else issuer + path
     require(claims.get('aud') == expected_audience, 'assertion_audience')
     now = time.time()
     require(now < claims.get('exp', 0) <= now + 305, 'assertion_expiry')
@@ -140,6 +153,8 @@ def validate_client_assertion(params, path, profile):
 
 def assertion_profile(claims):
     scopes = claims.get('scope', '').split()
+    if 'jwt-oauth21-hmac' in scopes:
+        return 'oauth21-hmac'
     if 'jwt-oauth21' in scopes:
         return 'oauth21'
     if 'jwt-legacy' in scopes:
@@ -345,7 +360,10 @@ class Handler(BaseHTTPRequestHandler):
                     cnf = {'x5t#S256': b64(hashlib.sha256(peer).digest())}
                 del codes[params['code']]
                 return self.respond(200, token_response(claims, cnf, peer))
-            if path in ('/legacy/introspect', '/oauth21/introspect', '/legacy/revoke', '/oauth21/revoke'):
+            if path in (
+                '/legacy/introspect', '/oauth21/introspect', '/oauth21-hmac/introspect',
+                '/legacy/revoke', '/oauth21/revoke', '/oauth21-hmac/revoke',
+            ):
                 profile = path.split('/')[1]
                 verify_client_assertion(params, path, profile, self.headers.get('Authorization'))
                 if path.endswith('/introspect'):

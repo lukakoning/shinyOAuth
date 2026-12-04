@@ -38,10 +38,10 @@ and [§5](https://www.rfc-editor.org/rfc/rfc10070.html#section-5).
 including overrides. [The assertion tests](../../tests/testthat/test-client-assertion-typ.R)
 verify the signature, audience, and type on requests for code exchange, refresh,
 PAR, introspection, and revocation with mocked HTTP. The independent Python
-server's `jwt-oauth21` and `jwt-oauth21-par` cases also verify those requirements
-over HTTPS for `private_key_jwt`, including refresh, introspection, and
-revocation. Issuer-audience and explicit-type evidence for `client_secret_jwt`
-comes from the request tests. [Independent fixture](../conformance/README.md).
+server verifies those requirements over HTTPS for RS256 and RS384
+`private_key_jwt` and HS256 `client_secret_jwt`. The fixture runs code exchange,
+refresh, introspection, and revocation with and without PAR.
+[Independent fixture](../conformance/README.md).
 
 ## Concrete evidence
 

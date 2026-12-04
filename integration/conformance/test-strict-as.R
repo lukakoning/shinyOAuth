@@ -1,5 +1,6 @@
 run_strict_as <- function(alg) {
-  fixture <- strict_as_fixture(alg)
+  client_secret <- paste(format(openssl::rand_bytes(32L)), collapse = "")
+  fixture <- strict_as_fixture(alg, client_secret = client_secret)
   root <- fixture[["root"]]
   issuer <- fixture[["issuer"]]
   signing_key <- fixture[["signing_key"]]
@@ -175,16 +176,27 @@ run_strict_as <- function(alg) {
       "jwt-legacy",
       "jwt-legacy-par",
       "jwt-oauth21",
-      "jwt-oauth21-par"
+      "jwt-oauth21-par",
+      "jwt-oauth21-hmac",
+      "jwt-oauth21-hmac-par"
     )) {
       configured <- client
       jwt_profile <- startsWith(mode, "jwt-")
       if (jwt_profile) {
-        profile <- if (grepl("oauth21", mode)) "oauth21" else "legacy"
+        profile <- sub("-par$", "", substring(mode, 5L))
+        symmetric <- identical(profile, "oauth21-hmac")
+        assertion_alg <- if (symmetric) "HS256" else alg
+        if (symmetric) {
+          configured@client_secret <- client_secret
+        }
         configured@provider@infer_oidc_from_issuer <- FALSE
-        configured@client_assertion_alg <- alg
-        configured@provider@token_auth_style <- "private_key_jwt"
-        configured@provider@token_endpoint_auth_signing_alg_values_supported <- alg
+        configured@client_assertion_alg <- assertion_alg
+        configured@provider@token_auth_style <- if (symmetric) {
+          "client_secret_jwt"
+        } else {
+          "private_key_jwt"
+        }
+        configured@provider@token_endpoint_auth_signing_alg_values_supported <- assertion_alg
         configured@scopes <- paste0("jwt-", profile)
         configured@provider@introspection_url <- paste0(
           issuer,
@@ -198,7 +210,7 @@ run_strict_as <- function(alg) {
           profile,
           "/revoke"
         )
-        if (profile == "oauth21") {
+        if (profile != "legacy") {
           configured@client_assertion_audience <- issuer
           configured@client_assertion_typ <- "client-authentication+jwt"
         }
@@ -232,7 +244,7 @@ run_strict_as <- function(alg) {
         )
         testthat::expect_identical(
           assessment[["configuration_compliant"]],
-          profile == "oauth21"
+          profile != "legacy"
         )
       }
       configured@authorization_method <- authorization_method
@@ -350,7 +362,7 @@ for (alg in c("RS256", "RS384")) {
     paste(
       "independent AS enforces",
       alg,
-      "JAR and completes protected combinations"
+      "JAR, protected flows and both JWT authentication methods"
     ),
     run_strict_as(alg)
   )
