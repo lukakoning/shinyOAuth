@@ -554,7 +554,7 @@ its own issuer protection without requiring a redundant outer \code{iss}.}
 \item{client_assertion_typ}{JWT header \code{typ} for client authentication.
 Defaults to \code{"JWT"} for existing providers. Use
 \code{"client-authentication+jwt"} with \code{client_assertion_audience} set to the
-provider's trusted issuer identifier for RFC7523bis-11 / OAuth 2.1 draft 16.}
+provider's trusted issuer identifier for RFC 10070 client authentication.}
 
 \item{resource_bases}{Optional named character vector of approved API base
 URLs for \code{\link[=oauth_connection]{oauth_connection()}} and \code{\link[=oauth_connections]{oauth_connections()}}, default \code{character()}.

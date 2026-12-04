@@ -54,7 +54,7 @@
 #' @references
 #' \url{https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-16}
 #'
-#' \url{https://datatracker.ietf.org/doc/html/draft-ietf-oauth-rfc7523bis-11}
+#' \url{https://www.rfc-editor.org/rfc/rfc10070.html}
 #'
 #' \url{https://www.rfc-editor.org/rfc/rfc9207.html}
 #' @examples
@@ -307,12 +307,16 @@ check_oauth21 <- function(
         provider@issuer
       )
     }
+    jwt_reference <- paste0(
+      "https://www.rfc-editor.org/rfc/rfc10070.html#section-",
+      if (endpoint == "par") "5" else "4"
+    )
     add(
       paste0("jwt_audience.", endpoint),
       if (!jwt) "not_applicable" else status(audience_ok),
       "JWT client authentication requires the sole audience to equal the trusted issuer exactly.",
       "Set client_assertion_audience to the trusted issuer, including applicable endpoint overrides.",
-      reference = "https://datatracker.ietf.org/doc/html/draft-ietf-oauth-rfc7523bis-11#section-4"
+      reference = jwt_reference
     )
     add(
       paste0("jwt_typ.", endpoint),
@@ -326,7 +330,7 @@ check_oauth21 <- function(
       "Explicit client-authentication+jwt typing is recommended; legacy JWT typing remains supported.",
       "Select client_assertion_typ = 'client-authentication+jwt' when supported by the server.",
       requirement = "SHOULD",
-      reference = "https://datatracker.ietf.org/doc/html/draft-ietf-oauth-rfc7523bis-11#section-4"
+      reference = jwt_reference
     )
   }
   if (needs_jwks) {

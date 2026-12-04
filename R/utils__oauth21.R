@@ -3,7 +3,7 @@
 oauth21_requirement_source <- function(reference) {
   if (grepl("openid-connect-core", reference, fixed = TRUE)) {
     "oidc"
-  } else if (grepl("oauth-rfc7523bis", reference, fixed = TRUE)) {
+  } else if (grepl("rfc10070", reference, fixed = TRUE)) {
     "jwt_client_authentication"
   } else if (grepl("rfc9207", reference, fixed = TRUE)) {
     "issuer_identification"

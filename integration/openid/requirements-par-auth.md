@@ -26,6 +26,21 @@ registered identifiers, secrets/keys and TLS endpoints. Server rejection tests
 establish only the observed server scenario, while a decoded JWT alone proves
 neither its signature nor AS acceptance.
 
+## RFC 10070 client authentication
+
+RFC 10070 requires the authorization server's issuer identifier as the sole
+JWT client-assertion audience and recommends an explicit `typ`, commonly
+`client-authentication+jwt`. The requirement applies to JWT authentication at
+the token endpoint and at PAR. [RFC 10070, §4](https://www.rfc-editor.org/rfc/rfc10070.html#section-4)
+and [§5](https://www.rfc-editor.org/rfc/rfc10070.html#section-5).
+
+`check_oauth21()` checks each selected endpoint's effective assertion settings,
+including overrides. [The assertion tests](../../tests/testthat/test-client-assertion-typ.R)
+check the signed JWT, issuer audience, and explicit type on requests for code
+exchange, refresh, PAR, introspection, and revocation. They verify the client
+output with mocked HTTP. A live provider run using these settings for code
+exchange, refresh, and PAR is still needed for end-to-end evidence of this profile.
+
 ## Concrete evidence
 
 | ID | Implementation and assertions inspected |

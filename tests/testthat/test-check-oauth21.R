@@ -246,6 +246,11 @@ test_that("JWT audience is mandatory while legacy typing remains an advisory", {
   report <- check_oauth21(client)
   expect_true(report[["configuration_compliant"]])
   type <- oauth21_finding(report, "jwt_typ.token")
+  expect_identical(
+    type[["reference"]],
+    "https://www.rfc-editor.org/rfc/rfc10070.html#section-4"
+  )
+  expect_identical(type[["requirement_source"]], "jwt_client_authentication")
   expect_identical(type[["status"]], "fail")
   expect_identical(type[["requirement"]], "SHOULD")
   expect_false(type[["affects_verdict"]])
@@ -292,6 +297,12 @@ test_that("endpoint scope and effective overrides agree with actual requests", {
   base <- check_oauth21(client)
   expect_true(base[["configuration_compliant"]])
   expect_true("par" %in% base[["operations"]])
+  audience <- oauth21_finding(base, "jwt_audience.par")
+  expect_identical(
+    audience[["reference"]],
+    "https://www.rfc-editor.org/rfc/rfc10070.html#section-5"
+  )
+  expect_identical(audience[["requirement_source"]], "jwt_client_authentication")
   expect_false("revocation" %in% base[["operations"]])
   report <- check_oauth21(
     client,

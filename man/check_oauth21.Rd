@@ -82,7 +82,7 @@ assessment[["checks"]][assessment[["checks"]][["status"]] != "pass", ]
 \references{
 \url{https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-16}
 
-\url{https://datatracker.ietf.org/doc/html/draft-ietf-oauth-rfc7523bis-11}
+\url{https://www.rfc-editor.org/rfc/rfc10070.html}
 
 \url{https://www.rfc-editor.org/rfc/rfc9207.html}
 }

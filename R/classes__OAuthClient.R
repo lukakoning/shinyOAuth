@@ -331,7 +331,7 @@
 #' @param client_assertion_typ JWT header `typ` for client authentication.
 #'   Defaults to `"JWT"` for existing providers. Use
 #'   `"client-authentication+jwt"` with `client_assertion_audience` set to the
-#'   provider's trusted issuer identifier for RFC7523bis-11 / OAuth 2.1 draft 16.
+#'   provider's trusted issuer identifier for RFC 10070 client authentication.
 #'
 #' @param mtls_client_cert_file Optional path to the PEM-encoded client
 #'   certificate (or certificate chain) used for RFC 8705 mutual TLS (mTLS) client
