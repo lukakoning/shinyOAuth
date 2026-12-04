@@ -1105,5 +1105,21 @@ hashes are under `.artifacts/oidf-v5.3.5-candidate-f3360f2/`.
 [December 1 baseline](https://github.com/lukakoning/shinyOAuth/actions/runs/46570311944) and
 [exact-tag baseline](https://github.com/lukakoning/shinyOAuth/actions/runs/47423042504).
 
-The release matrix continues to use `v5.3.4`. The remaining 32 declared
-profile and transport selections still need a run on `v5.3.5`.
+### Extended comparison on the same commit
+
+Seven more Windows selections passed at `f3360f2e`. These were Basic and Form
+Post on `mirai`, full DPoP and Message Signing on `mirai`, the mTLS selection on
+both `sync` and `mirai`, and mTLS client authentication on `mirai`. The Linux
+smoke selection also passed with R 4.5.0 and Chromium 156.0.8078.79.
+
+The 17 local reports passed independent source and assessment replay. All
+269 modules finished with 264 passes and five expected skips. Their module
+variants, verdicts, and coverage limits matched the December 1 baseline.
+The local comparison hashes are in
+`.artifacts/oidf-v5.3.5-candidate-f3360f2/comparison-local-17.json`.
+
+The Windows disk guard deferred 25 selections before startup. The hosted
+comparison now runs all 41 selections and the eight provider companions on
+the unchanged `codex/oidf-v5.3.5` commit. The release matrix on `master`
+continues to use `v5.3.4`.
+[Hosted comparison](https://github.com/lukakoning/shinyOAuth/actions/runs/47440588743).
