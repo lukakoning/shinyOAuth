@@ -1,3 +1,5 @@
+# shinyOAuth (development version)
+
 # shinyOAuth 0.9.0
 
 * OAuth and OpenID Connect discovery now match advertised token endpoint
