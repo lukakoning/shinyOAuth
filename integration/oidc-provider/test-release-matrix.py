@@ -7,6 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 import warnings
 import zipfile
 
@@ -185,6 +186,31 @@ class ProviderReleaseMatrixTest(unittest.TestCase):
                 self.write_archive(changed)
                 with self.assertRaisesRegex(ValueError, "Release summary differs"):
                     self.replay_archive()
+
+    def test_archive_policy_replay_checks_each_original_report_and_propagates_failure(self):
+        self.write_archive(self.archive_members())
+        checked = []
+
+        def replay(command, *, capture_output):
+            self.assertTrue(capture_output)
+            self.assertEqual(command[:4], [
+                "Rscript", str(SCRIPT.with_name("run-release-check.R").resolve()), "--revision", self.revision,
+            ])
+            profile, transport = command[5], command[7]
+            self.assertEqual(Path(command[8]).read_bytes(), self.paths[(profile, transport)].read_bytes())
+            checked.append((profile, transport))
+            return subprocess.CompletedProcess(command, 0)
+
+        args = (self.archive, self.revision, self.run_id, self.attempt)
+        with patch.object(matrix.subprocess, "run", side_effect=replay):
+            self.assertEqual(matrix.replay_archive(*args, recheck_policy=True), matrix.summary_bytes(self.summarize()))
+        self.assertEqual(checked, list(self.paths))
+
+        with patch.object(matrix.subprocess, "run", return_value=subprocess.CompletedProcess(
+            [], 1, stderr=b"Provider report does not match the selected profile",
+        )):
+            with self.assertRaisesRegex(ValueError, "Provider policy replay failed for basic/sync"):
+                matrix.replay_archive(*args, recheck_policy=True)
 
     def test_archive_requires_each_member_and_rejects_old_attempts(self):
         members = self.archive_members()

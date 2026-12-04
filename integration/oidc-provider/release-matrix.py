@@ -6,7 +6,9 @@ import json
 from pathlib import Path
 import re
 import stat
+import subprocess
 import sys
+import tempfile
 import zipfile
 import zlib
 
@@ -180,7 +182,27 @@ def read_member(archive, member):
     return data
 
 
-def replay_archive(path, revision, run_id, attempt):
+def recheck_committed_policy(selections, read_report, revision):
+    checker = Path(__file__).with_name("run-release-check.R").resolve()
+    with tempfile.TemporaryDirectory() as temporary:
+        evidence = Path(temporary) / "evidence.json"
+        for selection in selections:
+            profile, transport = selection["profile"], selection["transport"]
+            name = selection["path"].split("/", 1)[0]
+            _, data = read_report(name)
+            if hashlib.sha256(data).hexdigest() != selection["report_sha256"]:
+                raise ValueError(f"Provider report changed before policy replay for {profile}/{transport}")
+            evidence.write_bytes(data)
+            result = subprocess.run([
+                "Rscript", str(checker), "--revision", revision, "--profile", profile,
+                "--transport", transport, str(evidence),
+            ], capture_output=True)
+            if result.returncode:
+                detail = result.stderr.decode("utf-8", errors="replace").strip()
+                raise ValueError(f"Provider policy replay failed for {profile}/{transport}: {detail}")
+
+
+def replay_archive(path, revision, run_id, attempt, recheck_policy=False):
     expected = expected_artifacts(attempt)
     with zipfile.ZipFile(path) as archive:
         names = set()
@@ -227,9 +249,12 @@ def replay_archive(path, revision, run_id, attempt):
             member = reports[name]
             return member.filename.removeprefix("release-inputs/"), read_member(archive, member)
 
-        verified = summary_bytes(summarize_reports(expected, read_report, revision, run_id, attempt))
+        replayed = summarize_reports(expected, read_report, revision, run_id, attempt)
+        verified = summary_bytes(replayed)
         if read_member(archive, summary) != verified:
             raise ValueError("Release summary differs from the report set")
+        if recheck_policy:
+            recheck_committed_policy(replayed["selections"], read_report, revision)
         return verified
 
 
@@ -246,6 +271,7 @@ def main():
     operation.add_argument("--write-summary", type=Path)
     operation.add_argument("--verify-summary", type=Path)
     operation.add_argument("--archive", type=Path, help="Replay an original provider aggregate ZIP")
+    evidence.add_argument("--recheck-policy", action="store_true", help="Replay the committed R policy for every archived selection")
     args = parser.parse_args()
     if args.command == "selections":
         print(json.dumps({"include": selections()}, separators=(",", ":")))
@@ -254,12 +280,16 @@ def main():
         parser.error("Expected a full lowercase commit SHA and positive run and attempt numbers")
     if args.archive is not None and args.reports is not None:
         parser.error("--archive cannot be combined with --reports")
+    if args.recheck_policy and args.archive is None:
+        parser.error("--recheck-policy requires --archive")
     if args.archive is None and args.reports is None:
         parser.error("--write-summary and --verify-summary require --reports")
 
     try:
         if args.archive is not None:
-            sys.stdout.buffer.write(replay_archive(args.archive, args.revision, args.run_id, args.attempt))
+            sys.stdout.buffer.write(replay_archive(
+                args.archive, args.revision, args.run_id, args.attempt, recheck_policy=args.recheck_policy,
+            ))
             return
         result = summarize(args.reports, args.revision, args.run_id, args.attempt)
         encoded = summary_bytes(result)
