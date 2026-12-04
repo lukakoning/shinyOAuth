@@ -1136,3 +1136,14 @@ comparison now runs all 41 selections and the eight provider companions on
 the unchanged `codex/oidf-v5.3.5` commit. The release matrix on `master`
 continues to use `v5.3.4`.
 [Hosted comparison](https://github.com/lukakoning/shinyOAuth/actions/runs/47440588743).
+
+## Signed run comparison, 2026-12-05
+
+The paired verifier can compare two signed runs after replaying both bundles.
+It found no changed policy fields, selections or coverage when the `v0.9.0`
+bundle was compared with itself. Comparing the earlier 39-selection run with
+`v0.9.0` found the two added Comprehensive UserInfo selections and the
+corresponding matrix-policy hash change. All 39 shared selections matched.
+The comparison is retained locally in
+`.artifacts/comparison-signed-45033763653-47423042504.json`.
+[Comparison command](release-matrix.md#compare-openid-foundation-suite-runs).

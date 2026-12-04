@@ -941,6 +941,39 @@ class ReleaseArtifactTest(unittest.TestCase):
                         self.assertEqual(data, (self.args.pack_paired / name).read_bytes())
             self.assertNotIn(b"\r", bundle.read(verifier.BUNDLE_REPORT))
 
+    def test_paired_comparison_ignores_instance_ids_and_detects_changed_coverage(self):
+        self.summary.update(scope="declared_oidf_client_selections", matrix_sha256="c" * 64)
+        self.summary["entries"][0].update(
+            selection_complete=True, upstream_plan_complete=False, coverage_limitations=["partial"],
+        )
+        result = {
+            "module": "oidcc-client-test", "variant": {"response_mode": "query"},
+            "suite_status": "FINISHED", "suite_result": "SKIPPED", "suite_id": "instance-one",
+        }
+        self.report["results"] = [result]
+        _, digest = self.paired_bundle_fixture()
+        self.args.paired_bundle_input = self.args.bundle_output
+        with self.mock_pair_retention_replay(digest, trusted_root=self.args.attestation_root):
+            verifier.write_paired_bundle(self.args)
+            baseline = verifier.verify_paired_bundle(self.args, compare_coverage=True)
+
+        result["suite_id"] = "instance-two"
+        self.summary["entries"][0]["assessment"]["accepted_non_passed_results"][0]["suite_id"] = "instance-two"
+        self.write_fixture()
+        candidate = verifier.paired_client_coverage(self.args, self.args.archive.parent, {
+            **baseline["source"], "paired_evidence": {
+                "link_sha256": digest, "provider_report_count": 1,
+            },
+        })
+        match = verifier.compare_paired_client_coverage(baseline, candidate)
+        self.assertTrue(match["matches"], match)
+
+        candidate["selections"]["smoke/sync"]["modules"][0]["variant"]["response_mode"] = "form_post"
+        candidate["selections"]["smoke/sync"]["coverage_limitations"] = []
+        difference = verifier.compare_paired_client_coverage(baseline, candidate)
+        self.assertFalse(difference["matches"])
+        self.assertEqual(difference["changed_selections"], {"smoke/sync": ["coverage_limitations", "modules"]})
+
     def test_paired_bundle_rejects_missing_extra_or_compressed_members(self):
         _, digest = self.paired_bundle_fixture()
         members = {path.name: path.read_bytes() for path in self.args.pack_paired.iterdir()}

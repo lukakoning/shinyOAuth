@@ -763,7 +763,87 @@ def write_paired_bundle(args):
         return receipt
 
 
-def verify_paired_bundle(args):
+def paired_client_coverage(args, directory, receipt):
+    with ZipFile(directory / BUNDLE_ORIGINALS["archive"]) as archive:
+        names = archive_report_paths(archive)
+        summary = read_object(read_member(archive, archive.getinfo(SUMMARY)))
+        selections = {}
+        for entry in summary["entries"]:
+            assessment = entry["assessment"]
+            exceptions = [
+                {key: value for key, value in row.items() if key != "suite_id"}
+                for row in assessment["accepted_non_passed_results"]
+            ]
+            selections[f"{entry['profile']}/{entry['transport']}"] = {
+                **{key: entry[key] for key in (
+                    "selection_complete", "upstream_plan_complete", "coverage_complete", "coverage_limitations",
+                )},
+                "assessment": {
+                    **assessment,
+                    "accepted_non_passed_results": sorted(exceptions, key=lambda row: row["module"]),
+                },
+            }
+        for path in names:
+            selection, kind = report_path(path, args.attempt)
+            if kind != "client":
+                continue
+            report = read_object(read_member(archive, archive.getinfo(path)))
+            coverage = selections["/".join(selection)]
+            module_fields = ("module", "variant", "suite_status", "suite_result")
+            coverage["modules"] = sorted(
+                ({field: row[field] for field in module_fields} for row in report["results"]),
+                key=lambda row: row["module"],
+            )
+            coverage["mtls_controls"] = sorted(
+                ({field: row[field] for field in (*module_fields, "mtls_control")}
+                 for row in report.get("mtls_controls", [])),
+                key=lambda row: (row["module"], row["mtls_control"]["kind"]),
+            )
+    lock, plans = read_suite_policy(args.revision)
+    return {
+        "source": {
+            **{key: receipt[key] for key in (
+                "repository", "run_id", "attempt", "revision", "artifact_sha256", "summary_sha256",
+            )},
+            "link_sha256": receipt["paired_evidence"]["link_sha256"],
+            "suite_source_revision": lock["source_revision"],
+            "suite_source_description": lock["source_description"],
+            "selection_count": len(selections),
+            "provider_report_count": receipt["paired_evidence"]["provider_report_count"],
+        },
+        "policy": {
+            **{key: summary[key] for key in ("matrix_id", "scope", "callback_rejection_policy", "matrix_sha256")},
+            "plan_inventory": plans,
+        },
+        "selections": selections,
+    }
+
+
+def compare_paired_client_coverage(baseline, candidate):
+    before, after = baseline["selections"], candidate["selections"]
+    removed = sorted(before.keys() - after.keys())
+    added = sorted(after.keys() - before.keys())
+    changed = {}
+    for selection in sorted(before.keys() & after.keys()):
+        left, right = before[selection], after[selection]
+        fields = sorted(key for key in left.keys() | right.keys() if left.get(key) != right.get(key))
+        if fields:
+            changed[selection] = fields
+    policy_changes = sorted(
+        key for key in baseline["policy"] if baseline["policy"][key] != candidate["policy"][key]
+    )
+    return {
+        "baseline": baseline["source"],
+        "candidate": candidate["source"],
+        "matches": not (policy_changes or removed or added or changed),
+        "changed_matrix_policy": policy_changes,
+        "removed_selections": removed,
+        "added_selections": added,
+        "changed_selections": changed,
+    }
+
+
+def verify_paired_bundle(args, compare_coverage=False):
     with ZipFile(args.paired_bundle_input) as bundle, tempfile.TemporaryDirectory() as tmp:
         members = bundle.infolist()
         if (
@@ -780,7 +860,10 @@ def verify_paired_bundle(args):
                     shutil.copyfileobj(source, copied)
             else:
                 target.write_bytes(read_member(bundle, member))
-        return replay_paired_bundle_files(args, directory, directory / "replayed-release-report.md")
+        receipt = replay_paired_bundle_files(args, directory, directory / "replayed-release-report.md")
+        if compare_coverage:
+            return paired_client_coverage(args, directory, receipt)
+        return receipt
 
 
 def write_release_bundle(args):
@@ -1016,6 +1099,10 @@ def main():
     inputs.add_argument(
         "--paired-bundle-input", type=Path, help="Verify a portable paired release ZIP offline"
     )
+    parser.add_argument(
+        "--baseline-paired-bundle", nargs=4, metavar=("ZIP", "REVISION", "RUN_ID", "ATTEMPT"),
+        help="Compare OpenID client coverage after replaying both signed paired bundles",
+    )
     parser.add_argument("--provider-archive", type=Path, help="Original provider aggregate ZIP for paired replay")
     parser.add_argument(
         "--failed-attempt", action="store_true", help="Replay a failed client aggregate and its diagnostics"
@@ -1048,6 +1135,18 @@ def main():
         parser.error("--revision requires a full lowercase Git commit SHA")
     if args.attempt <= 0 or (args.run_id is not None and args.run_id <= 0):
         parser.error("--run-id and --attempt must be positive")
+    if args.baseline_paired_bundle is not None:
+        if args.paired_bundle_input is None:
+            parser.error("--baseline-paired-bundle requires --paired-bundle-input for the candidate")
+        bundle, revision, run_id, attempt = args.baseline_paired_bundle
+        if not re.fullmatch(r"[a-f0-9]{40}", revision) or not all(
+            re.fullmatch(r"[1-9][0-9]*", value) for value in (run_id, attempt)
+        ):
+            parser.error("The baseline requires a full lowercase commit SHA and positive run ID and attempt")
+        baseline_args = argparse.Namespace(**{
+            **vars(args), "paired_bundle_input": Path(bundle), "revision": revision,
+            "run_id": int(run_id), "attempt": int(attempt),
+        })
     paired = args.paired_link is not None
     pack_paired = args.pack_paired is not None
     paired_bundle = pack_paired or args.paired_bundle_input is not None
@@ -1125,7 +1224,14 @@ def main():
         elif pack_paired:
             print(json.dumps(write_paired_bundle(args), indent=2))
         elif args.paired_bundle_input is not None:
-            print(json.dumps(verify_paired_bundle(args), indent=2))
+            if args.baseline_paired_bundle is None:
+                print(json.dumps(verify_paired_bundle(args), indent=2))
+            else:
+                baseline = verify_paired_bundle(baseline_args, compare_coverage=True)
+                candidate = verify_paired_bundle(args, compare_coverage=True)
+                comparison = compare_paired_client_coverage(baseline, candidate)
+                print(json.dumps(comparison, indent=2))
+                return 0 if comparison["matches"] else 1
         elif paired:
             print(json.dumps(verify_paired_evidence(args), indent=2))
         elif args.bundle_output is not None:
@@ -1139,4 +1245,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

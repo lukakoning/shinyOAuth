@@ -306,6 +306,25 @@ recomputes both report outputs.
 python integration/openid/verify-release-artifact.py --repository OWNER/REPO --revision FULL_COMMIT_SHA --run-id RUN_ID --attempt ATTEMPT_NUMBER --paired-bundle-input "PATH_TO_PAIRED_RELEASE.zip" --attestation-root "PATH_TO_TRUSTED_ROOT.jsonl"
 ```
 
+### Compare OpenID Foundation suite runs
+
+To compare two signed runs from the same repository, keep both commits in
+the checkout and provide the baseline ZIP, commit, run ID and attempt.
+The verifier authenticates each bundle and replays its two aggregates before
+comparing the Foundation plan inventory, selections, module variants and
+verdicts, accepted exceptions, coverage limits and recorded mTLS controls.
+
+```sh
+python integration/openid/verify-release-artifact.py --repository OWNER/REPO --revision CANDIDATE_COMMIT_SHA --run-id CANDIDATE_RUN_ID --attempt CANDIDATE_ATTEMPT --paired-bundle-input "CANDIDATE.zip" --attestation-root "PATH_TO_TRUSTED_ROOT.jsonl" --baseline-paired-bundle "BASELINE.zip" BASELINE_COMMIT_SHA BASELINE_RUN_ID BASELINE_ATTEMPT
+```
+
+The JSON identifies both runs and reports changed policy fields, selections
+and coverage fields. The command exits with status 1 when the comparison
+finds a difference. A verification failure reports the error before emitting
+any comparison JSON. Runtime versions and generated instance IDs are excluded
+from the coverage comparison. The provider selections pass their own replay
+gate for each bundle.
+
 ## Package a verified attempt for release storage
 
 From the repository root, pack the three original files of a passing attempt
