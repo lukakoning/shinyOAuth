@@ -1046,5 +1046,26 @@ scheduled execution is pending.
 ## Scheduled matrix status, 2026-11-25
 
 The first scheduled matrix attempt ran on 2026-11-24 at `e168ed71` and
-was cancelled. The first successful weekly run remains pending.
+was cancelled.
 [Scheduled attempt](https://github.com/lukakoning/shinyOAuth/actions/runs/45319991873).
+
+## Verified weekly and signed paired evidence, 2026-12-04
+
+The December 1 weekly run passed all 41 declared Foundation selections and
+all eight second-provider selections at `32b2a4c7`. The Foundation reports
+record 378 `PASSED`, six accepted `WARNING`, and six accepted `SKIPPED` results.
+Twenty-five selections ran every module in their exact upstream plan and
+variant. The provider reports cover 36 browser cases. Both original ZIPs matched
+their GitHub artifact digests, and local replay reproduced both summaries.
+[December 1 run](https://github.com/lukakoning/shinyOAuth/actions/runs/46570311944).
+
+The November 22 manual run at `a65cdaea` produced its signed link. The paired
+collector verified the signing proof and replayed all 39 Foundation selections
+and eight provider selections. Two packages of the retained evidence had
+identical bytes. Replay of the package succeeded with saved proof and
+independently obtained trusted roots.
+[November 22 paired run](https://github.com/lukakoning/shinyOAuth/actions/runs/45033763653).
+
+The first paired run on the `v0.9.0` release tag uses `1d31dded` and the
+existing `release-v5.3.4` suite pin. The exact-tag result and its durable
+archive are tracked in the [release run](https://github.com/lukakoning/shinyOAuth/actions/runs/47423042504).
