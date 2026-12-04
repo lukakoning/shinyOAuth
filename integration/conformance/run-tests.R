@@ -92,6 +92,7 @@ run_conformance_tests <- function() {
   report[["tests"]] <- lapply(seq_len(nrow(summary)), function(i) {
     list(
       file = basename(summary[["file"]][[i]]),
+      test = summary[["test"]][[i]],
       assertions = summary[["nb"]][[i]],
       failed = summary[["failed"]][[i]],
       error = summary[["error"]][[i]],

@@ -36,10 +36,12 @@ and [§5](https://www.rfc-editor.org/rfc/rfc10070.html#section-5).
 
 `check_oauth21()` checks each selected endpoint's effective assertion settings,
 including overrides. [The assertion tests](../../tests/testthat/test-client-assertion-typ.R)
-check the signed JWT, issuer audience, and explicit type on requests for code
-exchange, refresh, PAR, introspection, and revocation. They verify the client
-output with mocked HTTP. A live provider run using these settings for code
-exchange, refresh, and PAR is still needed for end-to-end evidence of this profile.
+verify the signature, audience, and type on requests for code exchange, refresh,
+PAR, introspection, and revocation with mocked HTTP. The independent Python
+server's `jwt-oauth21` and `jwt-oauth21-par` cases also verify those requirements
+over HTTPS for `private_key_jwt`, including refresh, introspection, and
+revocation. Issuer-audience and explicit-type evidence for `client_secret_jwt`
+comes from the request tests. [Independent fixture](../conformance/README.md).
 
 ## Concrete evidence
 

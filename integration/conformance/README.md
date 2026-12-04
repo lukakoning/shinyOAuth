@@ -15,7 +15,8 @@ The R package openssl must be version 2.6.0 or later, available from CRAN.
 Any warnings during the tests fail the run.
 
 Each run writes a sanitized `evidence.json` with its checkout revision, dirty
-flag, dependency versions, package-installation check and assertion counts.
+flag, dependency versions, package-installation check, and named test results
+with assertion counts.
 CI uploads only those JSON files. Libraries and installation logs stay private.
 Set `SHINYOAUTH_CONFORMANCE_ARTIFACTS` to move local artifacts, for example when
 a deeply nested Windows checkout would exceed path limits. Reports keep
