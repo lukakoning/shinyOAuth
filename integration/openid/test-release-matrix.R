@@ -128,7 +128,7 @@ testthat::test_that("release entries identify recorded R and browser runtimes", 
     check[["entries"]][[1L]][["runtime"]]
   )
 
-  report[["results"]][[1L]][["browser_version"]] <- NULL
+  report[["results"]][[1L]][["browser_version"]] <- "Chrome stable"
   f[["reports"]][[1L]] <- report
   check <- release_matrix_test_check(f)
   release_matrix_test_failed(check)
