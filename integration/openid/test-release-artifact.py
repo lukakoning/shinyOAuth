@@ -232,10 +232,26 @@ class ReleaseArtifactTest(unittest.TestCase):
         original = report.read_bytes()
         self.assertTrue(original.startswith(b"# OpenID client release evidence\n"))
         self.assertNotIn(b"\r\n", original)
+        self.assertNotIn(b"Recorded execution environments", original)
 
         with self.mock_replay(self.summary), self.assertRaises(FileExistsError):
             verifier.verify(self.args, report_path=report)
         self.assertEqual(report.read_bytes(), original)
+
+    def test_release_report_lists_recorded_execution_environments(self):
+        self.summary["entries"][0]["runtime"] = {
+            "r_platform": "x86_64-pc-linux-gnu", "r_version": "4.5.1",
+            "browser_versions": ["Chrome/158.0.0.0", "Chrome/159.0.0.0"],
+        }
+        self.write_fixture()
+        report = self.args.archive.parent / "release-report.md"
+        with self.mock_replay(self.summary):
+            verifier.verify(self.args, report_path=report)
+        self.assertIn(
+            "| `smoke/sync` | `x86_64-pc-linux-gnu` | `4.5.1` "
+            "| `Chrome/158.0.0.0`, `Chrome/159.0.0.0` |",
+            report.read_text(encoding="utf-8"),
+        )
 
     def test_release_bundle_round_trip_preserves_originals_and_is_reproducible(self):
         self.write_fixture()

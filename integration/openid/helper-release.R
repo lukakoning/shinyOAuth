@@ -128,6 +128,40 @@ openid_release_recheck <- function(report, matrix, manifest, selection = NULL) {
   check
 }
 
+openid_release_runtime <- function(report) {
+  if (!"r_platform" %in% names(report)) {
+    return(NULL)
+  }
+  platform <- report[["r_platform"]]
+  version <- report[["r_version"]]
+  if (
+    !openid_string(platform) || !grepl("^[a-zA-Z0-9._-]+$", platform) ||
+      !openid_string(version) || !grepl("^[0-9]+([.][0-9]+)+$", version)
+  ) {
+    stop("Invalid R runtime in release report")
+  }
+  results <- if (identical(report[["profile"]], "shared-pool")) {
+    unlist(lapply(report[["selections"]], `[[`, "results"), recursive = FALSE)
+  } else {
+    report[["results"]]
+  }
+  if (!length(results)) {
+    stop("Missing browser runtime in release report")
+  }
+  browsers <- vapply(results, function(result) {
+    version <- result[["browser_version"]]
+    if (!openid_string(version) || !grepl("^[a-zA-Z0-9._/-]+$", version)) {
+      stop("Invalid browser runtime in release report")
+    }
+    version
+  }, character(1), USE.NAMES = FALSE)
+  list(
+    r_platform = platform,
+    r_version = version,
+    browser_versions = as.list(sort(unique(browsers), method = "radix"))
+  )
+}
+
 openid_check_release <- function(
   reports,
   matrix,
@@ -199,7 +233,7 @@ openid_check_release <- function(
         report <- reports[[index]]
         selection <- matrix[["selections"]][[i]]
         check <- openid_release_recheck(report, matrix, manifest, selection)
-        list(
+        entry <- list(
           profile = selection[["profile"]],
           transport = selection[["transport"]],
           report_index = index,
@@ -209,6 +243,8 @@ openid_check_release <- function(
           coverage_limitations = check[["coverage_limitations"]],
           assessment = check[["assessment"]]
         )
+        entry[["runtime"]] <- openid_release_runtime(report)
+        entry
       })
       list(
         schema_version = 1L,

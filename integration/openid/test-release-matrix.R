@@ -94,6 +94,47 @@ release_matrix_test_failed <- function(check, info = NULL) {
   testthat::expect_identical(check[["certification_status"]], "not_assessed")
 }
 
+testthat::test_that("release entries identify recorded R and browser runtimes", {
+  f <- release_matrix_test_fixture()
+  report <- f[["reports"]][[1L]]
+  report[["r_platform"]] <- "x86_64-pc-linux-gnu"
+  report[["r_version"]] <- "4.5.1"
+  for (i in seq_along(report[["results"]])) {
+    report[["results"]][[i]][["browser_version"]] <- "Chrome/158.0.0.0"
+  }
+  report[["results"]][[1L]][["browser_version"]] <- "Chrome/159.0.0.0"
+  f[["reports"]][[1L]] <- report
+  check <- release_matrix_test_check(f)
+  testthat::expect_true(check[["gate_passed"]])
+  testthat::expect_identical(check[["entries"]][[1L]][["runtime"]], list(
+    r_platform = "x86_64-pc-linux-gnu",
+    r_version = "4.5.1",
+    browser_versions = list("Chrome/158.0.0.0", "Chrome/159.0.0.0")
+  ))
+  testthat::expect_false("runtime" %in% names(check[["entries"]][[2L]]))
+  testthat::expect_identical(check[["platform_coverage"]], "not_assessed")
+
+  shared <- list(
+    profile = "shared-pool",
+    r_platform = report[["r_platform"]],
+    r_version = report[["r_version"]],
+    selections = list(
+      list(results = list(report[["results"]][[1L]])),
+      list(results = report[["results"]][-1L])
+    )
+  )
+  testthat::expect_identical(
+    openid_release_runtime(shared),
+    check[["entries"]][[1L]][["runtime"]]
+  )
+
+  report[["results"]][[1L]][["browser_version"]] <- NULL
+  f[["reports"]][[1L]] <- report
+  check <- release_matrix_test_check(f)
+  release_matrix_test_failed(check)
+  testthat::expect_match(check[["reason"]], "Invalid browser runtime")
+})
+
 testthat::test_that("failed receipts diagnose each declared selection independently", {
   f <- release_matrix_test_fixture()
   matrix <- release_matrix_test_matrix(list(

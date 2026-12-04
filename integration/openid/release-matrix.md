@@ -151,9 +151,11 @@ preserves the original ZIP bytes on PowerShell and POSIX shells.
 `release-report.md` is the publication summary for that verified attempt. It
 records the package and suite revisions, locked images, fixture configuration,
 and every profile and transport's finished and available module counts,
-verdicts, and coverage limits. It also lists accepted suite warnings and skips
-with the policy checked by the verifier. Keep the summary with the original
-bundle so the results can be checked against the artifact digest.
+verdicts, and coverage limits. For reports that record the R build platform,
+the summary lists that platform, R version, and browser versions observed in
+the cases. This documents the environment that ran each selection. Older
+archives keep their original reports. Keep the summary and the original bundle
+together so the results can be checked against the artifact digest.
 
 The three original input files can also be collected manually. To replay a
 saved bundle offline, supply those files and the same run identifiers.

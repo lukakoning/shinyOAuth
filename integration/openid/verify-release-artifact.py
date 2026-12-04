@@ -446,6 +446,7 @@ def release_report(summary, lock, receipt):
         "| --- | --- | ---: | ---: | ---: | ---: | --- | --- |",
     ))
     exceptions = []
+    runtimes = []
     for entry in summary["entries"]:
         profile, transport = entry["profile"], entry["transport"]
         assessment = entry["assessment"]
@@ -459,11 +460,27 @@ def release_report(summary, lock, receipt):
             f"| {verdicts['PASSED']} | {verdicts['WARNING']} | {verdicts['SKIPPED']} "
             f"| {coverage} | {recorded} |"
         )
+        if "runtime" in entry:
+            runtime = entry["runtime"]
+            browsers = ", ".join(f"`{version}`" for version in runtime["browser_versions"])
+            runtimes.append(
+                f"| `{profile}/{transport}` | `{runtime['r_platform']}` "
+                f"| `{runtime['r_version']}` | {browsers} |"
+            )
         for result in assessment["accepted_non_passed_results"]:
             exceptions.append(
                 f"| `{profile}/{transport}` | `{result['module']}` "
                 f"| `{result['suite_result']}` | `{result['policy']}` |"
             )
+    if runtimes:
+        lines.extend((
+            "",
+            "## Recorded execution environments",
+            "",
+            "| Selection | R build platform | R version | Browser versions |",
+            "| --- | --- | --- | --- |",
+            *runtimes,
+        ))
     if exceptions:
         lines.extend((
             "",

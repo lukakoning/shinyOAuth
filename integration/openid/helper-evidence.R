@@ -1311,6 +1311,7 @@ openid_report_context <- function(root, profile, transport, package_version) {
     callback_rejection_policy = "opaque_error_v1",
     package_version = package_version,
     r_version = as.character(getRversion()),
+    r_platform = R.version[["platform"]],
     dependency_versions = setNames(
       lapply(
         dependencies,
