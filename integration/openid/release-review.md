@@ -1069,3 +1069,19 @@ independently obtained trusted roots.
 The first paired run on the `v0.9.0` release tag uses `1d31dded` and the
 existing `release-v5.3.4` suite pin. The exact-tag result and its durable
 archive are tracked in the [release run](https://github.com/lukakoning/shinyOAuth/actions/runs/47423042504).
+
+## OIDF v5.3.5 comparison, 2026-12-04
+
+Comparison commit `f3360f2e` starts from `v0.9.0` and updates the suite image
+digests and the pinned source revision to `246b2c14`. Local preflight verified
+the images, the source embedded in the server JAR, HTTPS, and cleanup. The
+API check matched all 16 plan and variant inventories against the existing
+module lists. Both checks ran in the comparison checkout before committing
+the pin.
+
+The clean comparison commit then passed the full `basic/sync` plan in Chrome
+on Windows. All 14 modules finished with 13 passes and the expected
+unsigned-ID-token skip. The report verified the source and confirmed full
+upstream plan completion. Local reports are under
+`.artifacts/oidf-v5.3.5-candidate-f3360f2/`. The remaining comparison includes
+Form Post, Configuration, refresh, and FAPI across the declared matrix.
