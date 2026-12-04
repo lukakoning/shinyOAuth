@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "source_repository": "https://gitlab.com/openid/conformance-suite",
-  "source_revision": "23353b36957d6466010de767c812d2c91ed37638",
-  "source_description": "release-v5.3.4",
+  "source_revision": "246b2c14b8562012b02d0ac462d667fe49e1a937",
+  "source_description": "release-v5.3.5",
   "images": {
-    "server": "registry.gitlab.com/openid/conformance-suite@sha256:dcc4bd1fb7e9c00f048a67373fe2bec5ecf9feb45a6b5d55e237e5c30e5312c6",
-    "proxy": "registry.gitlab.com/openid/conformance-suite/nginx@sha256:9a7850826fcc8690cd43373528f50e9551ba33bf8e4a40b67b13267b0aca3675",
+    "server": "registry.gitlab.com/openid/conformance-suite@sha256:576ad9d6ea4230a6d58623a03c17c74e2ae1438cceec252f8721daa53a705961",
+    "proxy": "registry.gitlab.com/openid/conformance-suite/nginx@sha256:fd5ae05bf2a8f246f600b16a198dd670051bbad44f0b59d903da6e294e02707d",
     "database": "mongo:6.0.13@sha256:b415b12f638e2685d06c58ab7fb5943577c50fadec6d9340ef67d21aeac72070"
   },
   "required_plans": [
@@ -18,8 +18,8 @@
     "fapi2-message-signing-final-client-test-plan"
   ],
   "provenance": {
-    "checked_on": "2026-11-18",
-    "release_tag": "release-v5.3.4",
+    "checked_on": "2026-12-04",
+    "release_tag": "release-v5.3.5",
     "method": "Extracted BOOT-INF/classes/git.properties from the digest-pinned server jar; git.commit.id matches source_revision and git.dirty is false.",
     "upstream_verification_modified": false,
     "proxy_configuration": "Local transport configuration; temporary certificate and mapped loopback ports. No suite assertions are changed."
