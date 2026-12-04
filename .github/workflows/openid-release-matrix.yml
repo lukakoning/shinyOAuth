@@ -1,6 +1,14 @@
 name: OpenID declared release matrix
 
 on:
+  pull_request:
+    paths:
+      - "integration/openid/**"
+      - "integration/oidc-provider/**"
+      - ".github/workflows/openid-conformance.yml"
+      - ".github/workflows/openid-release-matrix.yml"
+      - ".github/workflows/oidc-provider.yml"
+      - ".github/workflows/oidc-provider-release-matrix.yml"
   schedule:
     - cron: "23 3 * * 2"
   workflow_dispatch:
@@ -34,7 +42,7 @@ jobs:
           python3 -B integration/openid/test-paired-evidence.py -v
 
       - name: Test provider archive replay in report-only runs
-        if: ${{ inputs.report_checks_only && inputs.provider_companions }}
+        if: ${{ github.event_name == 'pull_request' || (inputs.report_checks_only && inputs.provider_companions) }}
         run: python3 -B integration/oidc-provider/test-release-matrix.py -v
 
       - name: Set up R
@@ -62,7 +70,7 @@ jobs:
           cat("selections=", selections, "\n", sep = "", file = Sys.getenv("GITHUB_OUTPUT"), append = TRUE)
 
   selections:
-    if: ${{ !inputs.report_checks_only }}
+    if: ${{ github.event_name != 'pull_request' && !inputs.report_checks_only }}
     needs: prepare
     strategy:
       fail-fast: false
@@ -74,12 +82,12 @@ jobs:
       transport: ${{ matrix.transport }}
 
   provider:
-    if: ${{ github.event_name == 'schedule' || (inputs.provider_companions && !inputs.report_checks_only) }}
+    if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.provider_companions && !inputs.report_checks_only) }}
     needs: prepare
     uses: ./.github/workflows/oidc-provider-release-matrix.yml
 
   aggregate:
-    if: ${{ always() && !inputs.report_checks_only && needs.prepare.result == 'success' }}
+    if: ${{ always() && github.event_name != 'pull_request' && !inputs.report_checks_only && needs.prepare.result == 'success' }}
     needs: [prepare, selections]
     runs-on: ubuntu-latest
     timeout-minutes: 15
