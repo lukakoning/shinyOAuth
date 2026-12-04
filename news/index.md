@@ -2,6 +2,8 @@
 
 ## shinyOAuth 0.9.0
 
+CRAN release: 2026-12-02
+
 - OAuth and OpenID Connect discovery now match advertised token endpoint
   authentication and PKCE methods case-sensitively. Advertised response
   modes require exact case and spacing, including in

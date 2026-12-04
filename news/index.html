@@ -41,11 +41,11 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/lukakoning/shinyOAuth/blob/master/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/lukakoning/shinyOAuth/blob/v0.9.0/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.9.0" id="shinyoauth-090">shinyOAuth 0.9.0<a class="anchor" aria-label="anchor" href="#shinyoauth-090"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.9.0" id="shinyoauth-090">shinyOAuth 0.9.0<a class="anchor" aria-label="anchor" href="#shinyoauth-090"></a></h2><p class="text-muted">CRAN release: 2026-12-02</p>
 <ul><li><p>OAuth and OpenID Connect discovery now match advertised token endpoint authentication and PKCE methods case-sensitively. Advertised response modes require exact case and spacing, including in <code><a href="../reference/oauth_provider.html">oauth_provider()</a></code>’s <code>response_modes_supported</code>. Use protocol spellings such as <code>client_secret_basic</code>, <code>S256</code>, and <code>form_post</code>.</p></li>
 <li><p>When the Shiny callback handler rejects a request, <code><a href="../reference/oauth_ui.html">oauth_ui()</a></code>, <code><a href="../reference/oauth_form_post_ui.html">oauth_form_post_ui()</a></code>, and <code><a href="../reference/oauth_connections_ui.html">oauth_connections_ui()</a></code> redirect the browser to a single-use error URL before showing the error. This clears sensitive callback data such as authorization codes from the address bar. The callback query parameter <code>shinyOAuth_callback_error</code> is now reserved for these redirects.</p></li>
 <li><p>Fixed an OpenID Connect token refresh failure after restoring a saved authorization with <code>offline_access</code> consent.</p></li>
