@@ -1079,9 +1079,31 @@ API check matched all 16 plan and variant inventories against the existing
 module lists. Both checks ran in the comparison checkout before committing
 the pin.
 
-The clean comparison commit then passed the full `basic/sync` plan in Chrome
-on Windows. All 14 modules finished with 13 passes and the expected
-unsigned-ID-token skip. The report verified the source and confirmed full
-upstream plan completion. Local reports are under
-`.artifacts/oidf-v5.3.5-candidate-f3360f2/`. The remaining comparison includes
-Form Post, Configuration, refresh, and FAPI across the declared matrix.
+The clean comparison commit passed nine selections in Chrome on Windows. The
+suite recorded 120 passes and three expected unsigned-ID-token skips across
+123 module executions. Independent replay checked all nine reports against
+the comparison commit and recomputed their assessments.
+
+| Selection | Transport | Passed | Expected skips |
+| --- | --- | ---: | ---: |
+| `basic` | `sync` | 13 | 1 |
+| `config` | `mirai` | 5 | 1 |
+| `refresh` | `mirai` | 3 | 0 |
+| `form-post` | `sync` | 13 | 1 |
+| `form-post-cross-site` | `mirai` | 2 | 0 |
+| `fapi-dpop-full` | `sync` | 23 | 0 |
+| `fapi-oauth-dpop-reference` | `mirai` | 11 | 0 |
+| `fapi-mtls-auth` | `sync` | 21 | 0 |
+| `fapi-message-signing` | `sync` | 29 | 0 |
+
+Every module variant, raw verdict, accepted exception, and coverage limit
+matched the corresponding `v5.3.4` report from the December 1 weekly run.
+Basic and Configuration also matched the original `v5.3.4` artifacts for the
+exact `v0.9.0` tag. The Configuration signing-key cache limit and the mTLS
+fixture's server-enforcement limits still apply. Local reports and comparison
+hashes are under `.artifacts/oidf-v5.3.5-candidate-f3360f2/`.
+[December 1 baseline](https://github.com/lukakoning/shinyOAuth/actions/runs/46570311944) and
+[exact-tag baseline](https://github.com/lukakoning/shinyOAuth/actions/runs/47423042504).
+
+The release matrix continues to use `v5.3.4`. The remaining 32 declared
+profile and transport selections still need a run on `v5.3.5`.
