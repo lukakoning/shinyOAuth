@@ -290,8 +290,8 @@ Run the same command with `--recheck-policy` from the repository root to
 apply the R release checker to every archived report. This uses the named
 commit's case manifests and fixture hashes, verifies the installation
 archive, and recomputes the rejection controls. The command needs R with
-`jsonlite`, `openssl` and `processx`. It emits the original summary bytes
-after all checks pass.
+`jsonlite`, `openssl` and `processx`. It runs up to three report checks at a
+time and emits the original summary bytes after all checks pass.
 
 For an already extracted archive, point the verifier to the reports and
 stored summary.

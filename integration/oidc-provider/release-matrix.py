@@ -1,6 +1,7 @@
 """Declare the provider browser release selections and summarize their verified reports."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
@@ -184,14 +185,14 @@ def read_member(archive, member):
 
 def recheck_committed_policy(selections, read_report, revision):
     checker = Path(__file__).with_name("run-release-check.R").resolve()
-    with tempfile.TemporaryDirectory() as temporary:
-        evidence = Path(temporary) / "evidence.json"
-        for selection in selections:
+    with tempfile.TemporaryDirectory() as temporary, ThreadPoolExecutor(max_workers=3) as executor:
+        def recheck(selection):
             profile, transport = selection["profile"], selection["transport"]
             name = selection["path"].split("/", 1)[0]
             _, data = read_report(name)
             if hashlib.sha256(data).hexdigest() != selection["report_sha256"]:
                 raise ValueError(f"Provider report changed before policy replay for {profile}/{transport}")
+            evidence = Path(temporary) / f"{profile}-{transport}.json"
             evidence.write_bytes(data)
             result = subprocess.run([
                 "Rscript", str(checker), "--revision", revision, "--profile", profile,
@@ -200,6 +201,8 @@ def recheck_committed_policy(selections, read_report, revision):
             if result.returncode:
                 detail = result.stderr.decode("utf-8", errors="replace").strip()
                 raise ValueError(f"Provider policy replay failed for {profile}/{transport}: {detail}")
+
+        list(executor.map(recheck, selections))
 
 
 def replay_archive(path, revision, run_id, attempt, recheck_policy=False):

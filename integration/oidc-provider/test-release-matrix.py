@@ -204,7 +204,7 @@ class ProviderReleaseMatrixTest(unittest.TestCase):
         args = (self.archive, self.revision, self.run_id, self.attempt)
         with patch.object(matrix.subprocess, "run", side_effect=replay):
             self.assertEqual(matrix.replay_archive(*args, recheck_policy=True), matrix.summary_bytes(self.summarize()))
-        self.assertEqual(checked, list(self.paths))
+        self.assertCountEqual(checked, self.paths)
 
         with patch.object(matrix.subprocess, "run", return_value=subprocess.CompletedProcess(
             [], 1, stderr=b"Provider report does not match the selected profile",
