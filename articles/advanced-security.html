@@ -394,16 +394,16 @@ handling.</p>
 <div class="section level2">
 <h2 id="endpoint-specific-authentication">Endpoint-specific authentication<a class="anchor" aria-label="anchor" href="#endpoint-specific-authentication"></a>
 </h2>
-<p>For the client assertion profile referenced by OAuth 2.1 draft 16,
-use the trusted issuer as the audience and optionally select the
-recommended type:</p>
+<p>For RFC 10070 client authentication, use the trusted issuer as the
+sole audience and select the recommended explicit type when the provider
+supports it.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">client</span><span class="op">@</span><span class="va">client_assertion_audience</span> <span class="op">&lt;-</span> <span class="va">provider</span><span class="op">@</span><span class="va">issuer</span></span>
 <span><span class="va">client</span><span class="op">@</span><span class="va">client_assertion_typ</span> <span class="op">&lt;-</span> <span class="st">"client-authentication+jwt"</span></span></code></pre></div>
-<p><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-rfc7523bis-11#section-4" class="external-link">RFC7523bis
-draft 11 section 4</a> describes these settings. They apply to client
-authentication assertions, not JAR, JARM or ID token headers. Match them
-to your provider’s registration.</p>
+<p>Apply these settings to client authentication assertions and match
+them to your provider’s registration. <a href="https://www.rfc-editor.org/rfc/rfc10070.html#section-4" class="external-link">RFC 10070,
+§4</a> and <a href="https://www.rfc-editor.org/rfc/rfc10070.html#section-5" class="external-link">§5 for
+PAR</a>.</p>
 <p>PAR, introspection and revocation can each require different
 authentication:</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">

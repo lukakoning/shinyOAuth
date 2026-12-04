@@ -125,11 +125,12 @@ public variant limit. C06 retains the original OIDF/Keycloak header
 limits and no shared-worker-cache claim. SA07 implements
 rejected-callback URL cleanup and selected HTTPS cross-site Form Post
 success/denial with versioned browser evidence; broader
-deployment/browser policies remain open. SA08 has a passing hosted
-matrix and independently verified bundle for all declared OIDF pairs at
-`92bedf1d`. Shared retention and wider release evidence remain open.
-SA03 remains conditional. See the [release
-review](https://lukakoning.github.io/integration/openid/release-review.md).
+deployment/browser policies remain open. SA08 has verified weekly
+evidence for 41 OIDF and eight provider selections at `32b2a4c7` and a
+verified signed paired archive for the older `a65cdaea` run. Shared
+retention and evidence for the exact release tag remain open. SA03
+remains conditional. [Release
+review](https://lukakoning.github.io/integration/openid/release-review.html#verified-weekly-and-signed-paired-evidence-2026-12-04).
 
 | Milestone | Current implemented scope | Remaining boundary |
 |----|----|----|
@@ -140,7 +141,7 @@ review](https://lukakoning.github.io/integration/openid/release-review.md).
 | C11-C12 | Four full mTLS selections and the 29-module Message Signing selection | mTLS simulated-server enforcement/registration limits and exact signing/callback configurations remain explicit. |
 | C13-C14 | Pinned second-provider public/confidential code/refresh/browser flows and the declared advanced-flow/lifecycle selections | All four browser selections record verified source and private installation identity. Provider interoperability evidence remains scoped to each tested revision. |
 | C15 | Rejected-callback URL cleanup, selected HTTPS cross-site success/denial, provider request counts before the FAPI login click and requirement-selected regressions | Production consent and initiation controls, other proxy/browser/cookie-policy cases and named cryptography gaps stay open. |
-| C16 / SA08 | PR smoke and baseline, weekly full OIDF and provider matrices, manual release gates, a verified 39-selection OIDF matrix at `92bedf1d`, and signed release tooling | First successful weekly execution and signed production replay are pending. Shared storage and matching evidence for the chosen release revision remain open. |
+| C16 / SA08 | PR smoke, provider baseline and report checks. The weekly matrices passed at `32b2a4c7`, and the earlier signed paired archive passed replay. | The `v0.9.0` exact-tag run and durable release storage remain open. |
 
 Use the implemented commands in the [environment
 README](https://lukakoning.github.io/integration/openid/README.md).

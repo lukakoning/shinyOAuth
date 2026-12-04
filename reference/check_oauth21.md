@@ -88,7 +88,7 @@ exception (section 7.5.1.1).
 
 <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-16>
 
-<https://datatracker.ietf.org/doc/html/draft-ietf-oauth-rfc7523bis-11>
+<https://www.rfc-editor.org/rfc/rfc10070.html>
 
 <https://www.rfc-editor.org/rfc/rfc9207.html>
 
@@ -178,8 +178,8 @@ assessment[["checks"]][assessment[["checks"]][["status"]] != "pass", ]
 #> 42                                                                                       Obtain deployment or server evidence.
 #>                                                                         reference
 #> 5                         https://www.rfc-editor.org/rfc/rfc9700.html#section-2.5
-#> 6  https://datatracker.ietf.org/doc/html/draft-ietf-oauth-rfc7523bis-11#section-4
-#> 7  https://datatracker.ietf.org/doc/html/draft-ietf-oauth-rfc7523bis-11#section-4
+#> 6                          https://www.rfc-editor.org/rfc/rfc10070.html#section-4
+#> 7                          https://www.rfc-editor.org/rfc/rfc10070.html#section-4
 #> 10     https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-16#section-1.5
 #> 13        https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation
 #> 14 https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-16#section-7.5.1.1

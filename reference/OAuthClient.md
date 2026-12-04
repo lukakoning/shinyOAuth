@@ -695,7 +695,7 @@ OAuthClient(
   JWT header `typ` for client authentication. Defaults to `"JWT"` for
   existing providers. Use `"client-authentication+jwt"` with
   `client_assertion_audience` set to the provider's trusted issuer
-  identifier for RFC7523bis-11 / OAuth 2.1 draft 16.
+  identifier for RFC 10070 client authentication.
 
 - resource_bases:
 

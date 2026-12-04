@@ -338,9 +338,9 @@ supply their own browser-binding and HTTP handling.
 
 ## Endpoint-specific authentication
 
-For the client assertion profile referenced by OAuth 2.1 draft 16, use
-the trusted issuer as the audience and optionally select the recommended
-type:
+For RFC 10070 client authentication, use the trusted issuer as the sole
+audience and select the recommended explicit type when the provider
+supports it.
 
 ``` r
 
@@ -348,11 +348,10 @@ client@client_assertion_audience <- provider@issuer
 client@client_assertion_typ <- "client-authentication+jwt"
 ```
 
-[RFC7523bis draft 11 section
-4](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-rfc7523bis-11#section-4)
-describes these settings. They apply to client authentication
-assertions, not JAR, JARM or ID token headers. Match them to your
-provider’s registration.
+Apply these settings to client authentication assertions and match them
+to your provider’s registration. [RFC 10070,
+§4](https://www.rfc-editor.org/rfc/rfc10070.html#section-4) and [§5 for
+PAR](https://www.rfc-editor.org/rfc/rfc10070.html#section-5).
 
 PAR, introspection and revocation can each require different
 authentication:
