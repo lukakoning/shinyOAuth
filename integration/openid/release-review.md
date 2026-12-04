@@ -1066,9 +1066,22 @@ identical bytes. Replay of the package succeeded with saved proof and
 independently obtained trusted roots.
 [November 22 paired run](https://github.com/lukakoning/shinyOAuth/actions/runs/45033763653).
 
-The first paired run on the `v0.9.0` release tag uses `1d31dded` and the
-existing `release-v5.3.4` suite pin. The exact-tag result and its durable
-archive are tracked in the [release run](https://github.com/lukakoning/shinyOAuth/actions/runs/47423042504).
+## Signed v0.9.0 release evidence, 2026-12-04
+
+Attempt 1 of the paired release run passed all 41 declared Foundation
+selections and all eight second-provider selections on the exact `v0.9.0` tag
+at `1d31dded`. It used the locked Foundation suite `release-v5.3.4`. The
+Foundation recorded 378 passes, six accepted warnings, and six expected
+skips. Twenty-five selections ran every module in their exact upstream plan
+and variant. The second provider passed 36 browser cases. The report records
+certification status as `not_assessed`.
+[Exact-tag run](https://github.com/lukakoning/shinyOAuth/actions/runs/47423042504).
+
+The paired collector verified the signed link and original aggregate hashes,
+then replayed both reports. Packaging and replay with saved signing proof and
+independently obtained trusted roots succeeded. The local bundle is
+`.artifacts/openid-paired-v0.9.0-47423042504-attempt-1.zip`, with SHA-256
+`5763749fd29a4c4d1d195c952f3fb74dbcb91bbe78f563888bae76a457336eb1`.
 
 ## OIDF v5.3.5 comparison, 2026-12-04
 
@@ -1114,9 +1127,9 @@ smoke selection also passed with R 4.5.0 and Chromium 156.0.8078.79.
 
 The 17 local reports passed independent source and assessment replay. All
 269 modules finished with 264 passes and five expected skips. Their module
-variants, verdicts, and coverage limits matched the December 1 baseline.
-The local comparison hashes are in
-`.artifacts/oidf-v5.3.5-candidate-f3360f2/comparison-local-17.json`.
+variants, verdicts, coverage limits, and mTLS control outcomes matched the
+signed `v0.9.0` baseline. The report hashes for that comparison are in
+`.artifacts/oidf-v5.3.5-candidate-f3360f2/comparison-exact-tag-local-17.json`.
 
 The Windows disk guard deferred 25 selections before startup. The hosted
 comparison now runs all 41 selections and the eight provider companions on

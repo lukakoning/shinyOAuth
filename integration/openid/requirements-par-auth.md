@@ -43,6 +43,10 @@ server verifies those requirements over HTTPS for RS256 and RS384
 refresh, introspection, and revocation with and without PAR.
 [Independent fixture](../conformance/README.md).
 
+A clean run at `16783b5c` passed 3,502 assertions. Its two strict-provider
+groups passed 271 assertions each. The named results are retained locally
+in `.artifacts/independent-16783b5c.json`.
+
 ## Concrete evidence
 
 | ID | Implementation and assertions inspected |

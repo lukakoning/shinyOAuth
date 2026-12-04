@@ -104,11 +104,11 @@ now distinguishes completed public/S256 interoperability from the OIDF public
 variant limit. C06 retains the original OIDF/Keycloak header limits and no
 shared-worker-cache claim. SA07 implements rejected-callback URL cleanup and
 selected HTTPS cross-site Form Post success/denial with versioned browser
-evidence; broader deployment/browser policies remain open. SA08 has verified
-weekly evidence for 41 OIDF and eight provider selections at `32b2a4c7` and a
-verified signed paired archive for the older `a65cdaea` run. Shared retention and
-evidence for the exact release tag remain open. SA03 remains conditional.
-[Release review](../integration/openid/release-review.md#verified-weekly-and-signed-paired-evidence-2026-12-04).
+evidence; broader deployment/browser policies remain open. SA08 has a locally
+retained signed paired archive for the exact `v0.9.0` tag at `1d31dded`. Its
+portable replay verified all 41 declared OIDF and eight provider selections.
+Shared publication remains open. SA03 remains conditional.
+[Release review](../integration/openid/release-review.md#signed-v090-release-evidence-2026-12-04).
 
 | Milestone | Current implemented scope | Remaining boundary |
 | --- | --- | --- |
@@ -119,7 +119,7 @@ evidence for the exact release tag remain open. SA03 remains conditional.
 | C11-C12 | Four full mTLS selections and the 29-module Message Signing selection | mTLS simulated-server enforcement/registration limits and exact signing/callback configurations remain explicit. |
 | C13-C14 | Pinned second-provider public/confidential code/refresh/browser flows and the declared advanced-flow/lifecycle selections | All four browser selections record verified source and private installation identity. Provider interoperability evidence remains scoped to each tested revision. |
 | C15 | Rejected-callback URL cleanup, selected HTTPS cross-site success/denial, provider request counts before the FAPI login click and requirement-selected regressions | Production consent and initiation controls, other proxy/browser/cookie-policy cases and named cryptography gaps stay open. |
-| C16 / SA08 | PR smoke, provider baseline and report checks. The weekly matrices passed at `32b2a4c7`, and the earlier signed paired archive passed replay. | The `v0.9.0` exact-tag run and durable release storage remain open. |
+| C16 / SA08 | PR smoke, provider baseline and report checks. The weekly matrices passed at `32b2a4c7`. The signed `v0.9.0` archive passed portable replay. | Shared publication of the archive and the complete `v5.3.5` comparison remain open. |
 
 Use the implemented commands in the [environment README](../integration/openid/README.md).
 `core`, `extended` and `fapi-signing` below are historical planning aliases,
