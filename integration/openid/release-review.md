@@ -1137,6 +1137,30 @@ the unchanged `codex/oidf-v5.3.5` commit. The release matrix on `master`
 continues to use `v5.3.4`.
 [Hosted comparison](https://github.com/lukakoning/shinyOAuth/actions/runs/47440588743).
 
+### First hosted artifacts, 2026-12-05
+
+Fourteen published Foundation job artifacts passed digest checks, preflight
+and API report validation, and source and assessment replay. These cover
+Basic, Configuration, Comprehensive UserInfo, the selected FAPI DPoP modules,
+and three confidential-client authentication methods on `sync` and `mirai`.
+The 60 passes and four expected skips match the corresponding signed
+`v0.9.0` results. With the earlier local checks, 28 of the 41 declared
+Foundation selections have matched the signed baseline. The full signed
+comparison awaits the final aggregate.
+
+The provider aggregate matched GitHub SHA-256
+`3e0a34827953c2a343c849a4b3ed7b1932d0474ccd7ad8f540d108f2f27464c0`.
+Its eight browser reports matched the signed `v0.9.0` reports on all 36 named
+cases, 3,556 report rejection controls, provider pins and fixture hashes.
+The original provider ZIP and partial Foundation comparison are retained under
+`.artifacts/oidf-v5.3.5-candidate-f3360f2/`.
+
+The provider archive verifier replayed the committed R policy for all eight
+candidate reports. A local negative control changed a named Basic case and
+recomputed the unsigned test archive's summary. The archive replay reproduced
+the summary, and the committed policy rejected the substituted case.
+[Provider policy replay](../oidc-provider/README.md#run-the-provider-release-matrix).
+
 ## Signed run comparison, 2026-12-05
 
 The paired verifier can compare two signed runs after replaying both bundles.

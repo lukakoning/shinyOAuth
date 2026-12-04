@@ -420,8 +420,10 @@ marked missing. Malformed JSON or an unavailable committed policy can fail
 before aggregation. Earlier successful summary formats remain suitable for
 offline replay.
 
-Individual selection workflows retain artifacts for seven days; the manual
-matrix workflow requests 90 days for its aggregate. Permanent release storage,
-signed provenance, operating-system coverage and second-provider selections
-remain separate SA08 work. Acceptance requires an actual completed matrix and
-a verified receipt for its selected revision.
+Individual selection workflows retain artifacts for seven days. The manual
+matrix workflow requests 90 days for its aggregate. The exact `v0.9.0` tag has
+a verified portable bundle with signed evidence for the Foundation and
+second-provider selections. Shared publication and evidence for additional
+operating systems remain open. A verified release receipt identifies the
+completed matrix for its selected revision.
+[Exact-tag release evidence](release-review.md#signed-v090-release-evidence-2026-12-04).
