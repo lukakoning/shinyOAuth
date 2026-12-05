@@ -1,4 +1,4 @@
-testthat::test_that("get_userinfo errors consistently on malformed/non-JSON responses and audits", {
+test_that("get_userinfo errors consistently on malformed/non-JSON responses and audits", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@userinfo_url <- "https://example.com/userinfo"
 
@@ -10,7 +10,7 @@ testthat::test_that("get_userinfo errors consistently on malformed/non-JSON resp
   })
   on.exit(options(shinyOAuth.audit_hook = old_hook), add = TRUE)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -22,7 +22,7 @@ testthat::test_that("get_userinfo errors consistently on malformed/non-JSON resp
     .package = "shinyOAuth"
   )
 
-  testthat::expect_error(
+  expect_error(
     get_userinfo(cli, token = "access-token"),
     class = "shinyOAuth_userinfo_error",
     regexp = "parse|JSON|json"
@@ -34,7 +34,7 @@ testthat::test_that("get_userinfo errors consistently on malformed/non-JSON resp
     function(e) e[["type"]] %||% NA_character_,
     character(1)
   )
-  testthat::expect_true(any(types == "audit_userinfo"))
+  expect_true(any(types == "audit_userinfo"))
 
   ui_events <- events[types == "audit_userinfo"]
   # Our failure path sets status = "parse_error"
@@ -43,10 +43,10 @@ testthat::test_that("get_userinfo errors consistently on malformed/non-JSON resp
     function(e) e[["status"]] %||% NA_character_,
     character(1)
   )
-  testthat::expect_true(any(statuses == "parse_error"))
+  expect_true(any(statuses == "parse_error"))
 })
 
-testthat::test_that("UserInfo parser diagnostics do not expose response data", {
+test_that("UserInfo parser diagnostics do not expose response data", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   sentinel_json <- "USERINFO_JSON_SECRET_8472"
@@ -63,7 +63,7 @@ testthat::test_that("UserInfo parser diagnostics do not expose response data", {
     shinyOAuth.otel_logging_enabled = TRUE,
     shinyOAuth.expose_error_body = FALSE
   ))
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -75,7 +75,7 @@ testthat::test_that("UserInfo parser diagnostics do not expose response data", {
     .package = "shinyOAuth"
   )
 
-  errors <- testthat::with_mocked_bindings(
+  errors <- with_mocked_bindings(
     log = function(msg, severity, attributes = NULL, ...) {
       log_calls[[length(log_calls) + 1L]] <<- list(
         msg = msg,
@@ -118,25 +118,25 @@ testthat::test_that("UserInfo parser diagnostics do not expose response data", {
     ),
     collapse = "\n"
   )
-  testthat::expect_no_match(rendered, sentinel_json, fixed = TRUE)
-  testthat::expect_no_match(rendered, sentinel_jwt, fixed = TRUE)
-  testthat::expect_true(any(vapply(
+  expect_no_match(rendered, sentinel_json, fixed = TRUE)
+  expect_no_match(rendered, sentinel_jwt, fixed = TRUE)
+  expect_true(any(vapply(
     events,
     function(event) is_valid_string(event[["body_digest"]]),
     logical(1)
   )))
-  testthat::expect_true(any(vapply(
+  expect_true(any(vapply(
     events,
     function(event) identical(event[["reason"]], "parse_error"),
     logical(1)
   )))
 })
 
-testthat::test_that("get_userinfo rejects duplicate sub members in JSON responses", {
+test_that("get_userinfo rejects duplicate sub members in JSON responses", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@userinfo_url <- "https://example.com/userinfo"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -148,18 +148,18 @@ testthat::test_that("get_userinfo rejects duplicate sub members in JSON response
     .package = "shinyOAuth"
   )
 
-  testthat::expect_error(
+  expect_error(
     get_userinfo(cli, token = "access-token"),
     class = "shinyOAuth_userinfo_error",
     regexp = "Failed to parse userinfo response as JSON"
   )
 })
 
-testthat::test_that("get_userinfo rejects non-object JSON responses", {
+test_that("get_userinfo rejects non-object JSON responses", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@userinfo_url <- "https://example.com/userinfo"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -171,7 +171,7 @@ testthat::test_that("get_userinfo rejects non-object JSON responses", {
     .package = "shinyOAuth"
   )
 
-  testthat::expect_error(
+  expect_error(
     get_userinfo(cli, token = "access-token"),
     class = "shinyOAuth_userinfo_error",
     regexp = "Failed to parse userinfo response as JSON"

@@ -1,5 +1,5 @@
 test_that("Unknown kid triggers at most one forced JWKS refresh per interval", {
-  testthat::skip_if_not_installed("jose")
+  skip_if_not_installed("jose")
 
   now <- as.numeric(Sys.time())
   base <- "http://localhost"
@@ -48,7 +48,7 @@ test_that("Unknown kid triggers at most one forced JWKS refresh per interval", {
   force_refresh_true <- 0L
   total_fetches <- 0L
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(
       issuer,
       jwks_cache,
@@ -86,7 +86,7 @@ test_that("Unknown kid triggers at most one forced JWKS refresh per interval", {
 })
 
 test_that("ID token verification refreshes rotated key material with the same kid", {
-  testthat::skip_if_not_installed("jose")
+  skip_if_not_installed("jose")
 
   old_key <- openssl::rsa_keygen(bits = 2048)
   new_key <- openssl::rsa_keygen(bits = 2048)
@@ -125,7 +125,7 @@ test_that("ID token verification refreshes rotated key material with the same ki
   )
   fetches <- 0L
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(..., force_refresh = FALSE) {
       fetches <<- fetches + 1L
       if (isTRUE(force_refresh)) fresh_jwks else stale_jwks
@@ -150,7 +150,7 @@ test_that("RSA to EC rotations refresh absent and retained kid candidates once",
     jwk
   }
   forced <- 0L
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(..., force_refresh = FALSE) {
       if (force_refresh) {
         forced <<- forced + 1L

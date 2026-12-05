@@ -64,14 +64,14 @@ test_that("token exchange uses mTLS alias, client certificate options, and clien
 
   captured_req <- NULL
   captured_form <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_body_form = function(req, ...) {
       captured_form <<- list(...)
       req
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(req, ...) {
       captured_req <<- req
       httr2::response(
@@ -136,7 +136,7 @@ test_that("public clients keep the standard token endpoint by default", {
   )
 
   captured_req <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(req, ...) {
       captured_req <<- req
       httr2::response(
@@ -196,14 +196,14 @@ test_that("public clients use mTLS token aliases when they explicitly request ce
 
   captured_req <- NULL
   captured_form <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_body_form = function(req, ...) {
       captured_form <<- list(...)
       req
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(req, ...) {
       captured_req <<- req
       httr2::response(
@@ -264,7 +264,7 @@ test_that("public clients reject missing cnf when they explicitly request certif
     mtls_certificate_bound_access_tokens = TRUE
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(req, ...) {
       httr2::response(
         url = req[["url"]],
@@ -340,7 +340,7 @@ test_that("requested certificate-bound login can backfill cnf from introspection
   payload <- parse_query_param(auth_url, "state")
   captured_userinfo_req <- NULL
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "opaque-access-token",
@@ -382,9 +382,9 @@ test_that("requested certificate-bound login can backfill cnf from introspection
         browser_token = browser_token
       )
 
-      testthat::expect_identical(token@cnf[["x5t#S256"]], thumbprint)
-      testthat::expect_identical(token@userinfo[["sub"]], "user-1")
-      testthat::expect_identical(
+      expect_identical(token@cnf[["x5t#S256"]], thumbprint)
+      expect_identical(token@userinfo[["sub"]], "user-1")
+      expect_identical(
         captured_userinfo_req[["url"]],
         "https://example.com/mtls/userinfo"
       )
@@ -422,14 +422,14 @@ test_that("PAR uses mTLS alias when the client explicitly requests certificate-b
 
   captured_req <- NULL
   captured_form <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_body_form = function(req, ...) {
       captured_form <<- list(...)
       req
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       captured_req <<- req
       httr2::response(
@@ -494,14 +494,14 @@ test_that("PAR JWT client assertions keep the issuer audience on mTLS aliases", 
 
   captured_req <- NULL
   captured_form <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_body_form = function(req, ...) {
       captured_form <<- list(...)
       req
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       captured_req <<- req
       httr2::response(
@@ -563,7 +563,7 @@ test_that("explicit certificate-bound requests honor the standard PAR alias name
   )
 
   captured_req <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       captured_req <<- req
       httr2::response(
@@ -630,14 +630,14 @@ test_that("refresh token uses mTLS alias and preserves confirmation claims", {
 
   captured_req <- NULL
   captured_form <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_body_form = function(req, ...) {
       captured_form <<- list(...)
       req
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(req, ...) {
       captured_req <<- req
       httr2::response(
@@ -706,7 +706,7 @@ test_that("refresh token derives confirmation claims from JWT access tokens", {
     cnf = list(`x5t#S256` = thumbprint)
   ))
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(req, ...) {
       httr2::response(
         url = req[["url"]],
@@ -767,7 +767,7 @@ test_that("refresh rejects mismatched certificate-bound token responses", {
     userinfo = list()
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(req, ...) {
       httr2::response(
         url = req[["url"]],
@@ -828,7 +828,7 @@ test_that("refresh uses the mTLS token alias when the client explicitly requests
   )
 
   captured_req <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(req, ...) {
       captured_req <<- req
       httr2::response(
@@ -889,7 +889,7 @@ test_that("requested certificate-bound refresh rejects token responses missing c
     userinfo = list()
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(req, ...) {
       httr2::response(
         url = req[["url"]],
@@ -951,7 +951,7 @@ test_that("requested certificate-bound refresh can backfill cnf from introspecti
     userinfo = list()
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(req, ...) {
       httr2::response(
         url = req[["url"]],
@@ -1028,7 +1028,7 @@ test_that("requested certificate-bound refresh rejects stale prior cnf after int
     cnf = list(`x5t#S256` = thumbprint)
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(req, ...) {
       httr2::response(
         url = req[["url"]],
@@ -1090,7 +1090,7 @@ test_that("refresh uses prior token cnf for the token endpoint but does not keep
   )
 
   captured_req <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     tls_client_cert_thumbprint_s256 = function(...) {
       stop("thumbprint check should not run for token endpoint calls")
     },
@@ -1154,7 +1154,7 @@ test_that("revoke uses token cnf to choose mTLS alias without local thumbprint v
   )
 
   captured_req <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     tls_client_cert_thumbprint_s256 = function(...) {
       stop("thumbprint check should not run for revocation")
     },
@@ -1221,7 +1221,7 @@ test_that("introspect uses token cnf to choose mTLS alias without local thumbpri
   )
 
   captured_req <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     tls_client_cert_thumbprint_s256 = function(...) {
       stop("thumbprint check should not run for introspection")
     },
@@ -1321,7 +1321,7 @@ test_that("client bearer requests still enforce certificate thumbprint binding",
     cnf = list(`x5t#S256` = "IQY7R9AQAHQ36DwDrDXM1Ganuo0jdHUHyVEqmJwXDMQ")
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     tls_client_cert_thumbprint_s256 = function(cert_file, ...) {
       expect_identical(cert_file, files[["cert_file"]])
       "new-thumbprint"
@@ -1329,7 +1329,7 @@ test_that("client bearer requests still enforce certificate thumbprint binding",
     .package = "shinyOAuth"
   )
 
-  testthat::expect_error(
+  expect_error(
     shinyOAuth::resource_req(
       token,
       url = "https://example.com/resource",
@@ -1365,7 +1365,7 @@ test_that("client bearer requests honor cnf in raw JWT access tokens", {
     cnf = list(`x5t#S256` = "iPIdjkTUJxFJKXQE35HK8gcTC_oRZYJAir0E7ebbf1E")
   ))
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     tls_client_cert_thumbprint_s256 = function(cert_file, ...) {
       expect_identical(cert_file, files[["cert_file"]])
       "iPIdjkTUJxFJKXQE35HK8gcTC_oRZYJAir0E7ebbf1E"
@@ -1421,7 +1421,7 @@ test_that("userinfo uses mTLS alias and client certificate for certificate-bound
   )
 
   captured_req <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     tls_client_cert_thumbprint_s256 = function(cert_file, ...) {
       expect_identical(cert_file, files[["cert_file"]])
       "iPIdjkTUJxFJKXQE35HK8gcTC_oRZYJAir0E7ebbf1E"
@@ -1476,7 +1476,7 @@ test_that("userinfo ignores mTLS alias when only provider metadata is present", 
   )
 
   captured_req <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       captured_req <<- req
       httr2::response(
@@ -1545,7 +1545,7 @@ test_that("handle_callback preserves certificate-bound context for automatic use
   ))
 
   captured_req <- NULL
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = jwt_access_token,
@@ -1630,7 +1630,7 @@ test_that("refresh_token preserves certificate-bound context for automatic useri
   ))
 
   captured_req <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(req, ...) {
       httr2::response(
         url = req[["url"]],
@@ -1702,7 +1702,7 @@ test_that("resource_req rejects certificate-bound tokens when thumbprint mismatc
     cnf = list(`x5t#S256` = "s2KBlaeAJVKDyyMaqSYPm3qVL_sQW1gKOw-7b7PwMJw")
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     tls_client_cert_thumbprint_s256 = function(...) {
       "1POTlBzjS6mGixH0v-seKQHwIp2AqnEC0DB9GstICSI"
     },
@@ -1747,7 +1747,7 @@ test_that("resource_req enforces certificate binding from JWT cnf", {
     userinfo = list()
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     tls_client_cert_thumbprint_s256 = function(...) {
       "1POTlBzjS6mGixH0v-seKQHwIp2AqnEC0DB9GstICSI"
     },
@@ -1802,7 +1802,7 @@ test_that("certificate-bound introspection and revocation use mTLS aliases witho
 
   captured_urls <- character(0)
   captured_reqs <- list()
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     tls_client_cert_thumbprint_s256 = function(cert_file, ...) {
       expect_identical(cert_file, files[["cert_file"]])
       "iPIdjkTUJxFJKXQE35HK8gcTC_oRZYJAir0E7ebbf1E"
@@ -1939,7 +1939,7 @@ test_that("certificate thumbprints are cached for repeated PEM lookups", {
   original_read_keyed_client_certificate <-
     shinyOAuth:::read_keyed_client_certificate
   parse_count <- 0L
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     read_keyed_client_certificate = function(...) {
       parse_count <<- parse_count + 1L
       original_read_keyed_client_certificate(...)

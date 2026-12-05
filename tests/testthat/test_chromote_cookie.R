@@ -42,7 +42,7 @@ browser_launchability <- function() {
 require_browser_test_env <- function(check_launch = TRUE) {
   enabled <- tolower(trimws(Sys.getenv("SHINYOAUTH_BROWSER_TESTS", ""))) %in%
     c("1", "true", "yes")
-  testthat::skip_if_not(
+  skip_if_not(
     enabled,
     "Set SHINYOAUTH_BROWSER_TESTS=true to run browser tests"
   )
@@ -55,7 +55,7 @@ require_browser_test_env <- function(check_launch = TRUE) {
     FUN.VALUE = logical(1)
   )
   if (!all(installed)) {
-    testthat::fail(paste0(
+    fail(paste0(
       "Browser tests were enabled but required packages are missing: ",
       paste(required_packages[!installed], collapse = ", ")
     ))
@@ -63,7 +63,7 @@ require_browser_test_env <- function(check_launch = TRUE) {
 
   if (isTRUE(check_launch)) {
     probe <- browser_launchability()
-    testthat::skip_if_not(
+    skip_if_not(
       probe[["ok"]],
       paste0("Chrome launchability probe failed: ", probe[["message"]])
     )
@@ -71,11 +71,11 @@ require_browser_test_env <- function(check_launch = TRUE) {
   local_app_driver_navigation(.env = parent.frame())
 }
 
-testthat::test_that("browser cookie test environment can launch Chrome", {
+test_that("browser cookie test environment can launch Chrome", {
   require_browser_test_env(check_launch = FALSE)
   probe <- browser_launchability()
 
-  testthat::expect_true(
+  expect_true(
     probe[["ok"]],
     info = paste0(
       "Unable to launch Chrome through chromote: ",
@@ -84,14 +84,14 @@ testthat::test_that("browser cookie test environment can launch Chrome", {
   )
 })
 
-testthat::test_that("AppDriver waits for navigation before injecting browser state", {
+test_that("AppDriver waits for navigation before injecting browser state", {
   require_browser_test_env()
   browser <- chromote::ChromoteSession[["new"]]()
   on.exit(browser[["close"]](), add = TRUE)
   browser[["go_to"]]("about:blank")
 
   # Use a real Chrome navigation and only stub the unrelated R-side log setup.
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     app_init_browser_log = function(...) invisible(NULL),
     .package = "shinytest2"
   )
@@ -111,7 +111,7 @@ testthat::test_that("AppDriver waits for navigation before injecting browser sta
     browser,
     "window.shinyOAuth_navigation_probe = window.location.href"
   )
-  testthat::expect_identical(
+  expect_identical(
     browser[["Runtime"]][["evaluate"]](
       "window.shinyOAuth_navigation_probe",
       returnByValue = TRUE
@@ -249,7 +249,7 @@ get_browser_cookie <- function(app, name) {
     return(NULL)
   }
 
-  testthat::expect_length(matches, 1L)
+  expect_length(matches, 1L)
   matches[[1]]
 }
 
@@ -411,7 +411,7 @@ capture_clear_query_url <- function(
 
 # Basic cookie set/clear lifecycle
 
-testthat::test_that("browser token cookie is set, cleared, and re-set with new value", {
+test_that("browser token cookie is set, cleared, and re-set with new value", {
   require_browser_test_env()
 
   app <- shinytest2::AppDriver[["new"]](
@@ -427,20 +427,20 @@ testthat::test_that("browser token cookie is set, cleared, and re-set with new v
   app[["wait_for_js"]](cookie_value_js(cookie_name), timeout = 8000)
 
   v1 <- app[["get_js"]](cookie_value_js(cookie_name))
-  testthat::expect_type(v1, "character")
-  testthat::expect_true(nchar(v1) == 128)
-  testthat::expect_true(grepl("^[a-f0-9]{128}$", v1))
+  expect_type(v1, "character")
+  expect_true(nchar(v1) == 128)
+  expect_true(grepl("^[a-f0-9]{128}$", v1))
 
   cookie <- wait_for_browser_cookie(app, cookie_name)
-  testthat::expect_false(is.null(cookie))
-  testthat::expect_identical(cookie[["path"]], "/")
-  testthat::expect_identical(cookie[["sameSite"]], "Strict")
-  testthat::expect_false(cookie[["secure"]])
-  testthat::expect_false(cookie[["session"]])
-  testthat::expect_false(startsWith(cookie[["name"]], "__Host-"))
+  expect_false(is.null(cookie))
+  expect_identical(cookie[["path"]], "/")
+  expect_identical(cookie[["sameSite"]], "Strict")
+  expect_false(cookie[["secure"]])
+  expect_false(cookie[["session"]])
+  expect_false(startsWith(cookie[["name"]], "__Host-"))
   remaining_lifetime <- cookie[["expires"]] - as.numeric(Sys.time())
-  testthat::expect_gte(remaining_lifetime, 30)
-  testthat::expect_lte(remaining_lifetime, 120)
+  expect_gte(remaining_lifetime, 30)
+  expect_lte(remaining_lifetime, 120)
 
   # Clear the cookie via UI and wait until it disappears
   app[["click"]]("clear")
@@ -449,19 +449,19 @@ testthat::test_that("browser token cookie is set, cleared, and re-set with new v
     timeout = 8000
   )
   v_cleared <- app[["get_js"]](cookie_value_js(cookie_name))
-  testthat::expect_true(is.null(v_cleared))
+  expect_true(is.null(v_cleared))
 
   # Re-set the cookie and wait for it to appear with a fresh value
   app[["click"]]("set")
   app[["wait_for_js"]](cookie_value_js(cookie_name), timeout = 8000)
   v2 <- app[["get_js"]](cookie_value_js(cookie_name))
-  testthat::expect_type(v2, "character")
-  testthat::expect_true(nchar(v2) == 128)
-  testthat::expect_true(grepl("^[a-f0-9]{128}$", v2))
-  testthat::expect_false(identical(v1, v2))
+  expect_type(v2, "character")
+  expect_true(nchar(v2) == 128)
+  expect_true(grepl("^[a-f0-9]{128}$", v2))
+  expect_false(identical(v1, v2))
 })
 
-testthat::test_that("browser token cookie honors custom path and SameSite metadata", {
+test_that("browser token cookie honors custom path and SameSite metadata", {
   require_browser_test_env()
 
   app <- shinytest2::AppDriver[["new"]](
@@ -496,14 +496,14 @@ testthat::test_that("browser token cookie honors custom path and SameSite metada
   app[["click"]]("set")
   cookie <- wait_for_browser_cookie(app, cookie_name)
 
-  testthat::expect_false(is.null(cookie))
-  testthat::expect_identical(cookie[["path"]], "/foo")
-  testthat::expect_identical(cookie[["sameSite"]], "Lax")
-  testthat::expect_false(cookie[["secure"]])
-  testthat::expect_false(startsWith(cookie[["name"]], "__Host-"))
+  expect_false(is.null(cookie))
+  expect_identical(cookie[["path"]], "/foo")
+  expect_identical(cookie[["sameSite"]], "Lax")
+  expect_false(cookie[["secure"]])
+  expect_false(startsWith(cookie[["name"]], "__Host-"))
 })
 
-testthat::test_that("setBrowserToken writes __Host- cookie attributes for HTTPS root paths", {
+test_that("setBrowserToken writes __Host- cookie attributes for HTTPS root paths", {
   require_browser_test_env()
 
   writes <- capture_set_cookie_writes(
@@ -514,39 +514,39 @@ testthat::test_that("setBrowserToken writes __Host- cookie attributes for HTTPS 
     instance = "securetest"
   )
 
-  testthat::expect_length(writes, 1L)
-  testthat::expect_match(
+  expect_length(writes, 1L)
+  expect_match(
     writes[[1]],
     "^__Host-shinyOAuth_sid-securetest-[a-f0-9]{32}="
   )
-  testthat::expect_match(writes[[1]], "; Expires=")
-  testthat::expect_match(writes[[1]], "; Max-Age=60;")
-  testthat::expect_match(writes[[1]], "; Path=/; SameSite=Strict; Secure$")
+  expect_match(writes[[1]], "; Expires=")
+  expect_match(writes[[1]], "; Max-Age=60;")
+  expect_match(writes[[1]], "; Path=/; SameSite=Strict; Secure$")
 })
 
-testthat::test_that("browser cleanup preserves ordinary response params", {
+test_that("browser cleanup preserves ordinary response params", {
   require_browser_test_env()
 
-  testthat::expect_identical(
+  expect_identical(
     capture_clear_query_url("https://example.com/cb?response=ok&foo=1"),
     "/cb?response=ok&foo=1"
   )
-  testthat::expect_identical(
+  expect_identical(
     capture_clear_query_url("https://example.com/cb#/route?response=ok&foo=1"),
     "/cb#/route?response=ok&foo=1"
   )
 })
 
-testthat::test_that("browser cleanup preserves compact response params unless flagged", {
+test_that("browser cleanup preserves compact response params unless flagged", {
   require_browser_test_env()
 
-  testthat::expect_identical(
+  expect_identical(
     capture_clear_query_url(
       "https://example.com/cb?response=header.payload.signature&foo=1"
     ),
     "/cb?response=header.payload.signature&foo=1"
   )
-  testthat::expect_identical(
+  expect_identical(
     capture_clear_query_url(
       "https://example.com/cb#/route?response=header.payload.signature&foo=1"
     ),
@@ -554,31 +554,31 @@ testthat::test_that("browser cleanup preserves compact response params unless fl
   )
 })
 
-testthat::test_that("browser cleanup drops flagged response params", {
+test_that("browser cleanup drops flagged response params", {
   require_browser_test_env()
 
-  testthat::expect_identical(
+  expect_identical(
     capture_clear_query_url(
       "https://example.com/cb?response=header.payload.signature&foo=1",
       drop_response = TRUE
     ),
     "/cb?foo=1"
   )
-  testthat::expect_identical(
+  expect_identical(
     capture_clear_query_url(
       "https://example.com/cb#/route?response=header.payload.signature&foo=1",
       drop_response = TRUE
     ),
     "/cb#/route?foo=1"
   )
-  testthat::expect_identical(
+  expect_identical(
     capture_clear_query_url(
       "https://example.com/cb?response=not-a-compact-jwt&foo=1",
       drop_response = TRUE
     ),
     "/cb?foo=1"
   )
-  testthat::expect_identical(
+  expect_identical(
     capture_clear_query_url(
       "https://example.com/cb#/route?response=not-a-compact-jwt&foo=1",
       drop_response = TRUE
@@ -587,16 +587,16 @@ testthat::test_that("browser cleanup drops flagged response params", {
   )
 })
 
-testthat::test_that("browser fragment cleanup handles values containing equals", {
+test_that("browser fragment cleanup handles values containing equals", {
   require_browser_test_env()
 
-  testthat::expect_identical(
+  expect_identical(
     capture_clear_query_url(
       "https://example.com/cb#/route?code=part=tail&keep=a=b"
     ),
     "/cb#/route?keep=a=b"
   )
-  testthat::expect_identical(
+  expect_identical(
     capture_clear_query_url(
       "https://example.com/cb#code=part=tail&keep=a=b"
     ),
@@ -606,7 +606,7 @@ testthat::test_that("browser fragment cleanup handles values containing equals",
 
 # Error path: SameSite=None requires HTTPS
 
-testthat::test_that("SameSite=None does not set cookie on non-HTTPS origins", {
+test_that("SameSite=None does not set cookie on non-HTTPS origins", {
   require_browser_test_env()
 
   app <- shinytest2::AppDriver[["new"]](
@@ -634,12 +634,12 @@ testthat::test_that("SameSite=None does not set cookie on non-HTTPS origins", {
     }
     app[["wait_for_idle"]](200)
   }
-  testthat::expect_false(ever_set)
+  expect_false(ever_set)
 })
 
 # Zero TTL should result in no persistent cookie (immediate expiry)
 
-testthat::test_that("Zero TTL cookie is not persisted (maxAgeMs = 0)", {
+test_that("Zero TTL cookie is not persisted (maxAgeMs = 0)", {
   require_browser_test_env()
 
   app <- shinytest2::AppDriver[["new"]](
@@ -667,10 +667,10 @@ testthat::test_that("Zero TTL cookie is not persisted (maxAgeMs = 0)", {
     timeout = 8000
   )
   v <- app[["get_js"]](cookie_value_js(cookie_name))
-  testthat::expect_true(is.null(v))
+  expect_true(is.null(v))
 })
 
-testthat::test_that("interactive preparation refreshes a browser cookie after idle expiry", {
+test_that("interactive preparation refreshes a browser cookie after idle expiry", {
   require_browser_test_env()
   app <- shinytest2::AppDriver[["new"]](
     make_test_app(ttl = 3),
@@ -681,12 +681,12 @@ testthat::test_that("interactive preparation refreshes a browser cookie after id
   name <- browser_cookie_name("auth")
   old <- wait_for_browser_cookie(app, name)[["value"]]
   old_binding <- app[["get_value"]](output = "browser_value")
-  testthat::expect_false(identical(old_binding, old))
+  expect_false(identical(old_binding, old))
   app[["wait_for_js"]](
     paste0("(", cookie_value_js(name), ") === null"),
     timeout = 7000
   )
-  testthat::expect_identical(
+  expect_identical(
     app[["get_value"]](output = "browser_value"),
     old_binding
   )
@@ -695,8 +695,8 @@ testthat::test_that("interactive preparation refreshes a browser cookie after id
     "document.querySelector('#prepared_url').innerText.includes('state=')"
   )
   fresh <- get_browser_cookie(app, name)[["value"]]
-  testthat::expect_false(identical(fresh, old))
+  expect_false(identical(fresh, old))
   fresh_binding <- app[["get_value"]](output = "browser_value")
-  testthat::expect_false(identical(fresh_binding, old_binding))
-  testthat::expect_false(identical(fresh_binding, fresh))
+  expect_false(identical(fresh_binding, old_binding))
+  expect_false(identical(fresh_binding, fresh))
 })

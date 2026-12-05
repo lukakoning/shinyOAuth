@@ -165,7 +165,7 @@ test_that("an e=1 candidate never reaches the signature verifier", {
   invalid <- valid
   invalid[["e"]] <- "AQ"
   calls <- 0L
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     verify_jws_signature_no_time = function(...) {
       calls <<- calls + 1L
       TRUE

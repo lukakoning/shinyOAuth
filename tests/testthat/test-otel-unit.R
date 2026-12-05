@@ -8,58 +8,58 @@ withr::defer(reset_test_otel_cache())
 # otel_scalar_attribute
 # ===========================================================================
 
-testthat::test_that("otel_scalar_attribute handles basic scalars", {
-  testthat::expect_identical(
+test_that("otel_scalar_attribute handles basic scalars", {
+  expect_identical(
     shinyOAuth:::otel_scalar_attribute("hello"),
     "hello"
   )
-  testthat::expect_identical(shinyOAuth:::otel_scalar_attribute(TRUE), TRUE)
-  testthat::expect_identical(shinyOAuth:::otel_scalar_attribute(42L), 42L)
-  testthat::expect_identical(shinyOAuth:::otel_scalar_attribute(3.14), 3.14)
+  expect_identical(shinyOAuth:::otel_scalar_attribute(TRUE), TRUE)
+  expect_identical(shinyOAuth:::otel_scalar_attribute(42L), 42L)
+  expect_identical(shinyOAuth:::otel_scalar_attribute(3.14), 3.14)
 })
 
-testthat::test_that("otel_scalar_attribute returns NULL for empty/NA/null", {
-  testthat::expect_null(shinyOAuth:::otel_scalar_attribute(NULL))
-  testthat::expect_null(shinyOAuth:::otel_scalar_attribute(character(0)))
-  testthat::expect_null(shinyOAuth:::otel_scalar_attribute(NA_character_))
-  testthat::expect_null(shinyOAuth:::otel_scalar_attribute(NA))
-  testthat::expect_null(shinyOAuth:::otel_scalar_attribute(""))
-  testthat::expect_null(shinyOAuth:::otel_scalar_attribute(NA_integer_))
-  testthat::expect_null(shinyOAuth:::otel_scalar_attribute(NA_real_))
+test_that("otel_scalar_attribute returns NULL for empty/NA/null", {
+  expect_null(shinyOAuth:::otel_scalar_attribute(NULL))
+  expect_null(shinyOAuth:::otel_scalar_attribute(character(0)))
+  expect_null(shinyOAuth:::otel_scalar_attribute(NA_character_))
+  expect_null(shinyOAuth:::otel_scalar_attribute(NA))
+  expect_null(shinyOAuth:::otel_scalar_attribute(""))
+  expect_null(shinyOAuth:::otel_scalar_attribute(NA_integer_))
+  expect_null(shinyOAuth:::otel_scalar_attribute(NA_real_))
 })
 
-testthat::test_that("otel_scalar_attribute handles lists and multi-element vectors", {
-  testthat::expect_null(shinyOAuth:::otel_scalar_attribute(list(1, 2)))
-  testthat::expect_identical(
+test_that("otel_scalar_attribute handles lists and multi-element vectors", {
+  expect_null(shinyOAuth:::otel_scalar_attribute(list(1, 2)))
+  expect_identical(
     shinyOAuth:::otel_scalar_attribute(c("a", "b")),
     "a"
   )
 })
 
-testthat::test_that("otel_scalar_attribute handles POSIXt", {
+test_that("otel_scalar_attribute handles POSIXt", {
   ts <- as.POSIXct("2025-01-01 12:00:00", tz = "UTC")
   result <- shinyOAuth:::otel_scalar_attribute(ts)
-  testthat::expect_type(result, "character")
-  testthat::expect_true(nzchar(result))
+  expect_type(result, "character")
+  expect_true(nzchar(result))
 })
 
-testthat::test_that("otel_scalar_attribute handles non-finite numeric", {
-  testthat::expect_null(shinyOAuth:::otel_scalar_attribute(Inf))
-  testthat::expect_null(shinyOAuth:::otel_scalar_attribute(-Inf))
-  testthat::expect_null(shinyOAuth:::otel_scalar_attribute(NaN))
+test_that("otel_scalar_attribute handles non-finite numeric", {
+  expect_null(shinyOAuth:::otel_scalar_attribute(Inf))
+  expect_null(shinyOAuth:::otel_scalar_attribute(-Inf))
+  expect_null(shinyOAuth:::otel_scalar_attribute(NaN))
 })
 
 # ===========================================================================
 # otel_event_severity
 # ===========================================================================
 
-testthat::test_that("otel_event_severity maps event types correctly", {
+test_that("otel_event_severity maps event types correctly", {
   # Info events
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_event_severity("audit_login_success"),
     "info"
   )
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_event_severity("audit_session_started"),
     "info"
   )
@@ -79,7 +79,7 @@ testthat::test_that("otel_event_severity maps event types correctly", {
     "audit_state_store_removal_failed",
     "audit_error_state_consumption_failed"
   )) {
-    testthat::expect_identical(
+    expect_identical(
       shinyOAuth:::otel_event_severity(evt),
       "warn",
       info = paste("Expected 'warn' for", evt)
@@ -94,7 +94,7 @@ testthat::test_that("otel_event_severity maps event types correctly", {
     "audit_token_exchange_error",
     "audit_login_failed"
   )) {
-    testthat::expect_identical(
+    expect_identical(
       shinyOAuth:::otel_event_severity(evt),
       "error",
       info = paste("Expected 'error' for", evt)
@@ -102,68 +102,68 @@ testthat::test_that("otel_event_severity maps event types correctly", {
   }
 
   # Default/unknown
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_event_severity("something_unknown"),
     "info"
   )
 
   # Generic fallback: types ending in _error or _failed get "warn"
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_event_severity("audit_some_new_error"),
     "warn"
   )
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_event_severity("audit_future_op_failed"),
     "warn"
   )
 
   # NULL/NA/empty
-  testthat::expect_identical(shinyOAuth:::otel_event_severity(NULL), "info")
-  testthat::expect_identical(shinyOAuth:::otel_event_severity(NA), "info")
-  testthat::expect_identical(shinyOAuth:::otel_event_severity(""), "info")
+  expect_identical(shinyOAuth:::otel_event_severity(NULL), "info")
+  expect_identical(shinyOAuth:::otel_event_severity(NA), "info")
+  expect_identical(shinyOAuth:::otel_event_severity(""), "info")
 })
 
-testthat::test_that("otel_event_severity considers status for multi-outcome events", {
-  testthat::expect_identical(
+test_that("otel_event_severity considers status for multi-outcome events", {
+  expect_identical(
     shinyOAuth:::otel_event_severity("audit_userinfo", status = "ok"),
     "info"
   )
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_event_severity(
       "audit_userinfo",
       status = "parse_error"
     ),
     "error"
   )
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_event_severity(
       "audit_token_introspection",
       status = "introspection_unsupported"
     ),
     "info"
   )
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_event_severity(
       "audit_token_introspection",
       status = "invalid_json"
     ),
     "warn"
   )
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_event_severity(
       "audit_token_revocation",
       status = "http_503"
     ),
     "warn"
   )
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_event_severity(
       "audit_session_cleared",
       reason = "refresh_failed_async"
     ),
     "error"
   )
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_event_severity(
       "audit_session_cleared",
       reason = "token_expired"
@@ -176,7 +176,7 @@ testthat::test_that("otel_event_severity considers status for multi-outcome even
 # otel_translate_event_key
 # ===========================================================================
 
-testthat::test_that("otel_translate_event_key maps known keys correctly", {
+test_that("otel_translate_event_key maps known keys correctly", {
   expected <- list(
     provider = "oauth.provider.name",
     client_provider = "oauth.provider.name",
@@ -190,7 +190,7 @@ testthat::test_that("otel_translate_event_key maps known keys correctly", {
     status = "oauth.status"
   )
   for (nm in names(expected)) {
-    testthat::expect_identical(
+    expect_identical(
       shinyOAuth:::otel_translate_event_key(nm),
       expected[[nm]],
       info = paste("Key:", nm)
@@ -198,24 +198,24 @@ testthat::test_that("otel_translate_event_key maps known keys correctly", {
   }
 })
 
-testthat::test_that("otel_translate_event_key passes through unknown keys", {
-  testthat::expect_identical(
+test_that("otel_translate_event_key passes through unknown keys", {
+  expect_identical(
     shinyOAuth:::otel_translate_event_key("custom_field"),
     "custom_field"
   )
 })
 
-testthat::test_that("otel_translate_event_key returns NULL for invalid input", {
-  testthat::expect_null(shinyOAuth:::otel_translate_event_key(NULL))
-  testthat::expect_null(shinyOAuth:::otel_translate_event_key(NA))
-  testthat::expect_null(shinyOAuth:::otel_translate_event_key(""))
+test_that("otel_translate_event_key returns NULL for invalid input", {
+  expect_null(shinyOAuth:::otel_translate_event_key(NULL))
+  expect_null(shinyOAuth:::otel_translate_event_key(NA))
+  expect_null(shinyOAuth:::otel_translate_event_key(""))
 })
 
 # ===========================================================================
 # otel_event_attributes
 # ===========================================================================
 
-testthat::test_that("otel_event_attributes allows only approved fields", {
+test_that("otel_event_attributes allows only approved fields", {
   event <- list(
     type = "audit_login_success",
     trace_id = "abc123",
@@ -264,19 +264,19 @@ testthat::test_that("otel_event_attributes allows only approved fields", {
     "password",
     "unknown_field"
   )) {
-    testthat::expect_false(
+    expect_false(
       key %in% names(attrs),
       info = paste0("Sensitive key '", key, "' should be filtered")
     )
   }
 
-  testthat::expect_identical(attrs[["event.type"]], "audit_login_success")
-  testthat::expect_identical(attrs[["oauth.provider.name"]], "github")
-  testthat::expect_identical(attrs[["oauth.status"]], "ok")
-  testthat::expect_identical(attrs[["code_digest"]], "safe-code-digest")
+  expect_identical(attrs[["event.type"]], "audit_login_success")
+  expect_identical(attrs[["oauth.provider.name"]], "github")
+  expect_identical(attrs[["oauth.status"]], "ok")
+  expect_identical(attrs[["code_digest"]], "safe-code-digest")
 })
 
-testthat::test_that("otel_event_attributes sanitizes every URL-valued field", {
+test_that("otel_event_attributes sanitizes every URL-valued field", {
   sentinel <- "TOPSECRET_URL_QUERY"
   attrs <- shinyOAuth:::otel_event_attributes(list(
     type = "transport_error",
@@ -286,21 +286,21 @@ testthat::test_that("otel_event_attributes sanitizes every URL-valued field", {
     api_key = sentinel
   ))
 
-  testthat::expect_identical(attrs[["url"]], "https://example.test/")
-  testthat::expect_identical(
+  expect_identical(attrs[["url"]], "https://example.test/")
+  expect_identical(
     attrs[["redirect_uri"]],
     "https://client.example.test/"
   )
-  testthat::expect_identical(
+  expect_identical(
     attrs[["oauth.provider.issuer"]],
     "https://issuer.example.test/"
   )
   serialized <- as.character(jsonlite::toJSON(attrs, auto_unbox = TRUE))
-  testthat::expect_no_match(serialized, sentinel, fixed = TRUE)
-  testthat::expect_no_match(serialized, "user:pass", fixed = TRUE)
+  expect_no_match(serialized, sentinel, fixed = TRUE)
+  expect_no_match(serialized, "user:pass", fixed = TRUE)
 })
 
-testthat::test_that("otel_event_attributes skips timestamp and shiny_session", {
+test_that("otel_event_attributes skips timestamp and shiny_session", {
   event <- list(
     type = "audit_session_started",
     timestamp = Sys.time(),
@@ -308,11 +308,11 @@ testthat::test_that("otel_event_attributes skips timestamp and shiny_session", {
   )
 
   attrs <- shinyOAuth:::otel_event_attributes(event)
-  testthat::expect_false("timestamp" %in% names(attrs))
-  testthat::expect_false("shiny_session" %in% names(attrs))
+  expect_false("timestamp" %in% names(attrs))
+  expect_false("shiny_session" %in% names(attrs))
 })
 
-testthat::test_that("otel_event_attributes includes normalized shiny session attributes", {
+test_that("otel_event_attributes includes normalized shiny session attributes", {
   attrs <- shinyOAuth:::otel_event_attributes(list(
     type = "audit_userinfo",
     status = "ok",
@@ -324,12 +324,12 @@ testthat::test_that("otel_event_attributes includes normalized shiny session att
     )
   ))
 
-  testthat::expect_identical(attrs[["shiny.session.is_async"]], TRUE)
-  testthat::expect_identical(attrs[["shiny.session.process_id"]], 4321L)
-  testthat::expect_true(nzchar(attrs[["shiny.session_token_digest"]]))
+  expect_identical(attrs[["shiny.session.is_async"]], TRUE)
+  expect_identical(attrs[["shiny.session.process_id"]], 4321L)
+  expect_true(nzchar(attrs[["shiny.session_token_digest"]]))
 })
 
-testthat::test_that("otel_shiny_attributes normalizes borrowed async worker session", {
+test_that("otel_shiny_attributes normalizes borrowed async worker session", {
   borrowed_shiny_session <- list(
     token = "session-token",
     http = NULL,
@@ -343,14 +343,14 @@ testthat::test_that("otel_shiny_attributes normalizes borrowed async worker sess
     shinyOAuth:::otel_shiny_attributes(borrowed_shiny_session)
   )
 
-  testthat::expect_identical(attrs[["shiny.session.is_async"]], TRUE)
-  testthat::expect_identical(
+  expect_identical(attrs[["shiny.session.is_async"]], TRUE)
+  expect_identical(
     as.integer(attrs[["shiny.session.process_id"]]),
     Sys.getpid()
   )
 })
 
-testthat::test_that("otel_shiny_attributes normalizes async main-thread callback session", {
+test_that("otel_shiny_attributes normalizes async main-thread callback session", {
   attrs <- shinyOAuth:::otel_shiny_attributes(list(
     token = "session-token",
     http = NULL,
@@ -359,34 +359,34 @@ testthat::test_that("otel_shiny_attributes normalizes async main-thread callback
     main_process_id = Sys.getpid()
   ))
 
-  testthat::expect_identical(attrs[["shiny.session.is_async"]], FALSE)
-  testthat::expect_identical(
+  expect_identical(attrs[["shiny.session.is_async"]], FALSE)
+  expect_identical(
     as.integer(attrs[["shiny.session.process_id"]]),
     Sys.getpid()
   )
 })
 
-testthat::test_that("otel_event_attributes returns NULL for empty/null input", {
-  testthat::expect_null(shinyOAuth:::otel_event_attributes(NULL))
-  testthat::expect_null(shinyOAuth:::otel_event_attributes(list()))
+test_that("otel_event_attributes returns NULL for empty/null input", {
+  expect_null(shinyOAuth:::otel_event_attributes(NULL))
+  expect_null(shinyOAuth:::otel_event_attributes(list()))
 })
 
 # ===========================================================================
 # otel_http_attributes
 # ===========================================================================
 
-testthat::test_that("otel_http_attributes extracts host from URL", {
+test_that("otel_http_attributes extracts host from URL", {
   attrs <- shinyOAuth:::otel_http_attributes(
     method = "POST",
     url = "https://example.com/token?secret=1#frag"
   )
-  testthat::expect_identical(attrs[["http.request.method"]], "POST")
-  testthat::expect_identical(attrs[["url.full"]], "https://example.com/")
-  testthat::expect_identical(attrs[["server.address"]], "example.com")
-  testthat::expect_identical(attrs[["server.port"]], 443L)
+  expect_identical(attrs[["http.request.method"]], "POST")
+  expect_identical(attrs[["url.full"]], "https://example.com/")
+  expect_identical(attrs[["server.address"]], "example.com")
+  expect_identical(attrs[["server.port"]], 443L)
 })
 
-testthat::test_that("otel_http_attributes extracts from httr2 response", {
+test_that("otel_http_attributes extracts from httr2 response", {
   resp <- httr2::response(
     url = "https://provider.example.com:8443/token?code=secret#frag",
     status = 200,
@@ -395,32 +395,32 @@ testthat::test_that("otel_http_attributes extracts from httr2 response", {
   )
 
   attrs <- shinyOAuth:::otel_http_attributes(resp = resp)
-  testthat::expect_identical(attrs[["http.response.status_code"]], 200L)
-  testthat::expect_identical(
+  expect_identical(attrs[["http.response.status_code"]], 200L)
+  expect_identical(
     attrs[["http.response.content_type"]],
     "application/json"
   )
-  testthat::expect_identical(
+  expect_identical(
     attrs[["url.full"]],
     "https://provider.example.com:8443/"
   )
-  testthat::expect_identical(attrs[["server.address"]], "provider.example.com")
-  testthat::expect_identical(attrs[["server.port"]], 8443L)
+  expect_identical(attrs[["server.address"]], "provider.example.com")
+  expect_identical(attrs[["server.port"]], 8443L)
 })
 
-testthat::test_that("otel_http_content_type normalizes media type", {
-  testthat::expect_identical(
+test_that("otel_http_content_type normalizes media type", {
+  expect_identical(
     shinyOAuth:::otel_http_content_type("Application/JSON; charset=utf-8"),
     "application/json"
   )
-  testthat::expect_null(shinyOAuth:::otel_http_content_type(NULL))
+  expect_null(shinyOAuth:::otel_http_content_type(NULL))
 })
 
 # ===========================================================================
 # otel_client_attributes
 # ===========================================================================
 
-testthat::test_that("otel_client_attributes includes expected fields", {
+test_that("otel_client_attributes includes expected fields", {
   cli <- make_test_client()
   attrs <- shinyOAuth:::otel_client_attributes(
     client = cli,
@@ -429,31 +429,31 @@ testthat::test_that("otel_client_attributes includes expected fields", {
     phase = "callback"
   )
 
-  testthat::expect_identical(attrs[["oauth.provider.name"]], "example")
-  testthat::expect_identical(attrs[["shiny.module_id"]], "my_auth")
-  testthat::expect_identical(attrs[["oauth.async"]], TRUE)
-  testthat::expect_identical(attrs[["oauth.phase"]], "callback")
-  testthat::expect_true(is.character(attrs[["oauth.client_id_digest"]]))
-  testthat::expect_true(nzchar(attrs[["oauth.client_id_digest"]]))
+  expect_identical(attrs[["oauth.provider.name"]], "example")
+  expect_identical(attrs[["shiny.module_id"]], "my_auth")
+  expect_identical(attrs[["oauth.async"]], TRUE)
+  expect_identical(attrs[["oauth.phase"]], "callback")
+  expect_true(is.character(attrs[["oauth.client_id_digest"]]))
+  expect_true(nzchar(attrs[["oauth.client_id_digest"]]))
 })
 
-testthat::test_that("otel_client_attributes handles NULL client", {
+test_that("otel_client_attributes handles NULL client", {
   attrs <- shinyOAuth:::otel_client_attributes(
     client = NULL,
     module_id = "test",
     phase = "init"
   )
 
-  testthat::expect_null(attrs[["oauth.provider.name"]])
-  testthat::expect_null(attrs[["oauth.client_id_digest"]])
-  testthat::expect_identical(attrs[["shiny.module_id"]], "test")
-  testthat::expect_identical(attrs[["oauth.phase"]], "init")
+  expect_null(attrs[["oauth.provider.name"]])
+  expect_null(attrs[["oauth.client_id_digest"]])
+  expect_identical(attrs[["shiny.module_id"]], "test")
+  expect_identical(attrs[["oauth.phase"]], "init")
 })
 
-testthat::test_that("otel_scope_count includes implied openid for OIDC login", {
+test_that("otel_scope_count includes implied openid for OIDC login", {
   cli <- make_test_client(use_nonce = TRUE, scopes = c("profile", "email"))
 
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_scope_count(
       cli@scopes,
       provider = cli@provider,
@@ -463,12 +463,12 @@ testthat::test_that("otel_scope_count includes implied openid for OIDC login", {
   )
 })
 
-testthat::test_that("otel scopes respect issuer-driven OIDC opt-out", {
+test_that("otel scopes respect issuer-driven OIDC opt-out", {
   cli <- make_test_client(use_nonce = FALSE, scopes = c("profile", "email"))
   cli@provider@issuer <- "https://example.com"
   cli@provider@infer_oidc_from_issuer <- FALSE
 
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_scope_count(
       cli@scopes,
       provider = cli@provider,
@@ -478,11 +478,11 @@ testthat::test_that("otel scopes respect issuer-driven OIDC opt-out", {
   )
 })
 
-testthat::test_that("otel_scope_string normalizes requested and granted scopes", {
+test_that("otel_scope_string normalizes requested and granted scopes", {
   withr::local_options(shinyOAuth.otel_include_authorization_details = TRUE)
   cli <- make_test_client(use_nonce = TRUE, scopes = c("profile", "email"))
 
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_scope_string(
       cli@scopes,
       provider = cli@provider,
@@ -490,15 +490,15 @@ testthat::test_that("otel_scope_string normalizes requested and granted scopes",
     ),
     "openid profile email"
   )
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_scope_string("openid,profile", allow_commas = TRUE),
     "openid profile"
   )
 })
 
-testthat::test_that("otel_claim_targets and list join helpers summarize safe lists", {
+test_that("otel_claim_targets and list join helpers summarize safe lists", {
   withr::local_options(shinyOAuth.otel_include_authorization_details = TRUE)
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_claim_targets(
       list(
         userinfo = list(email = NULL),
@@ -507,23 +507,23 @@ testthat::test_that("otel_claim_targets and list join helpers summarize safe lis
     ),
     "id_token,userinfo"
   )
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_required_acr_values(c("loa2", "loa3")),
     "loa2 loa3"
   )
-  testthat::expect_identical(
+  expect_identical(
     shinyOAuth:::otel_introspect_elements(c("sub", "scope")),
     "scope,sub"
   )
 })
 
-testthat::test_that("otel_browser_cookie_path_root reflects effective path mode", {
-  testthat::expect_true(shinyOAuth:::otel_browser_cookie_path_root(NULL))
-  testthat::expect_true(shinyOAuth:::otel_browser_cookie_path_root("/"))
-  testthat::expect_false(shinyOAuth:::otel_browser_cookie_path_root("/app"))
+test_that("otel_browser_cookie_path_root reflects effective path mode", {
+  expect_true(shinyOAuth:::otel_browser_cookie_path_root(NULL))
+  expect_true(shinyOAuth:::otel_browser_cookie_path_root("/"))
+  expect_false(shinyOAuth:::otel_browser_cookie_path_root("/app"))
 })
 
-testthat::test_that("otel_token_response_attributes captures response shape", {
+test_that("otel_token_response_attributes captures response shape", {
   attrs <- shinyOAuth:::otel_token_response_attributes(list(
     token_type = "Bearer",
     id_token = "idtok",
@@ -532,34 +532,34 @@ testthat::test_that("otel_token_response_attributes captures response shape", {
     scope = "openid,profile"
   ))
 
-  testthat::expect_identical(attrs[["oauth.token_type"]], "Bearer")
-  testthat::expect_identical(attrs[["oauth.received_id_token"]], TRUE)
-  testthat::expect_identical(attrs[["oauth.received_refresh_token"]], TRUE)
-  testthat::expect_identical(attrs[["oauth.expires_in_present"]], TRUE)
-  testthat::expect_identical(attrs[["oauth.expires_in_synthesized"]], FALSE)
-  testthat::expect_identical(attrs[["oauth.scope.present"]], TRUE)
-  testthat::expect_null(attrs[["oauth.scopes.granted"]])
-  testthat::expect_identical(attrs[["oauth.scopes.granted_count"]], 2L)
+  expect_identical(attrs[["oauth.token_type"]], "Bearer")
+  expect_identical(attrs[["oauth.received_id_token"]], TRUE)
+  expect_identical(attrs[["oauth.received_refresh_token"]], TRUE)
+  expect_identical(attrs[["oauth.expires_in_present"]], TRUE)
+  expect_identical(attrs[["oauth.expires_in_synthesized"]], FALSE)
+  expect_identical(attrs[["oauth.scope.present"]], TRUE)
+  expect_null(attrs[["oauth.scopes.granted"]])
+  expect_identical(attrs[["oauth.scopes.granted_count"]], 2L)
 
   missing_attrs <- shinyOAuth:::otel_token_response_attributes(list(
     access_token = "at",
     scope = ""
   ))
-  testthat::expect_identical(missing_attrs[["oauth.expires_in_present"]], FALSE)
-  testthat::expect_identical(
+  expect_identical(missing_attrs[["oauth.expires_in_present"]], FALSE)
+  expect_identical(
     missing_attrs[["oauth.expires_in_synthesized"]],
     TRUE
   )
-  testthat::expect_identical(missing_attrs[["oauth.scope.present"]], FALSE)
-  testthat::expect_null(missing_attrs[["oauth.scopes.granted"]])
+  expect_identical(missing_attrs[["oauth.scope.present"]], FALSE)
+  expect_null(missing_attrs[["oauth.scopes.granted"]])
 })
 
 # ===========================================================================
 # warn_about_async_otel_workers
 # ===========================================================================
 
-testthat::test_that("warn_about_async_otel_workers only warns when OTEL is active and allowed", {
-  testthat::with_mocked_bindings(
+test_that("warn_about_async_otel_workers only warns when OTEL is active and allowed", {
+  with_mocked_bindings(
     is_tracing_enabled = function(...) FALSE,
     is_logging_enabled = function(...) FALSE,
     .package = "otel",
@@ -569,13 +569,13 @@ testthat::test_that("warn_about_async_otel_workers only warns when OTEL is activ
         shinyOAuth.otel_logging_enabled = TRUE
       ))
 
-      testthat::expect_no_warning(
+      expect_no_warning(
         shinyOAuth:::warn_about_async_otel_workers()
       )
     }
   )
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     is_tracing_enabled = function(...) TRUE,
     is_logging_enabled = function(...) TRUE,
     .package = "otel",
@@ -585,13 +585,13 @@ testthat::test_that("warn_about_async_otel_workers only warns when OTEL is activ
         shinyOAuth.otel_logging_enabled = FALSE
       ))
 
-      testthat::expect_no_warning(
+      expect_no_warning(
         shinyOAuth:::warn_about_async_otel_workers()
       )
     }
   )
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     is_tracing_enabled = function(...) TRUE,
     is_logging_enabled = function(...) FALSE,
     .package = "otel",
@@ -601,7 +601,7 @@ testthat::test_that("warn_about_async_otel_workers only warns when OTEL is activ
         shinyOAuth.otel_logging_enabled = TRUE
       ))
 
-      testthat::expect_warning(
+      expect_warning(
         shinyOAuth:::warn_about_async_otel_workers(),
         "configured in async workers"
       )
@@ -613,11 +613,11 @@ testthat::test_that("warn_about_async_otel_workers only warns when OTEL is activ
 # otel_emit_log
 # ===========================================================================
 
-testthat::test_that("otel_emit_log calls otel::log with correct severity", {
+test_that("otel_emit_log calls otel::log with correct severity", {
   withr::local_options(list(shinyOAuth.otel_logging_enabled = TRUE))
   log_calls <- list()
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     log = function(msg, severity, ...) {
       log_calls[[length(log_calls) + 1L]] <<- list(
         msg = msg,
@@ -634,16 +634,16 @@ testthat::test_that("otel_emit_log calls otel::log with correct severity", {
     }
   )
 
-  testthat::expect_length(log_calls, 1L)
-  testthat::expect_identical(log_calls[[1]][["severity"]], "info")
-  testthat::expect_identical(log_calls[[1]][["msg"]], "audit_login_success")
+  expect_length(log_calls, 1L)
+  expect_identical(log_calls[[1]][["severity"]], "info")
+  expect_identical(log_calls[[1]][["msg"]], "audit_login_success")
 })
 
-testthat::test_that("otel_emit_log uses error severity for error events", {
+test_that("otel_emit_log uses error severity for error events", {
   withr::local_options(list(shinyOAuth.otel_logging_enabled = TRUE))
   log_calls <- list()
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     log = function(msg, severity, ...) {
       log_calls[[length(log_calls) + 1L]] <<- list(
         msg = msg,
@@ -659,19 +659,19 @@ testthat::test_that("otel_emit_log uses error severity for error events", {
     }
   )
 
-  testthat::expect_length(log_calls, 1L)
-  testthat::expect_identical(log_calls[[1]][["severity"]], "error")
-  testthat::expect_identical(
+  expect_length(log_calls, 1L)
+  expect_identical(log_calls[[1]][["severity"]], "error")
+  expect_identical(
     log_calls[[1]][["msg"]],
     "audit_token_exchange_error"
   )
 })
 
-testthat::test_that("otel_emit_log uses status-aware severity for multi-outcome events", {
+test_that("otel_emit_log uses status-aware severity for multi-outcome events", {
   withr::local_options(list(shinyOAuth.otel_logging_enabled = TRUE))
   log_calls <- list()
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     log = function(msg, severity, ...) {
       log_calls[[length(log_calls) + 1L]] <<- list(
         msg = msg,
@@ -695,16 +695,16 @@ testthat::test_that("otel_emit_log uses status-aware severity for multi-outcome 
     }
   )
 
-  testthat::expect_length(log_calls, 3L)
-  testthat::expect_identical(log_calls[[1]][["severity"]], "error")
-  testthat::expect_identical(log_calls[[2]][["severity"]], "warn")
-  testthat::expect_identical(log_calls[[3]][["severity"]], "error")
+  expect_length(log_calls, 3L)
+  expect_identical(log_calls[[1]][["severity"]], "error")
+  expect_identical(log_calls[[2]][["severity"]], "warn")
+  expect_identical(log_calls[[3]][["severity"]], "error")
 })
 
-testthat::test_that("otel_emit_log does not call otel::log for empty events", {
+test_that("otel_emit_log does not call otel::log for empty events", {
   withr::local_options(list(shinyOAuth.otel_logging_enabled = TRUE))
   log_called <- FALSE
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     log = function(...) {
       log_called <<- TRUE
       invisible(NULL)
@@ -715,14 +715,14 @@ testthat::test_that("otel_emit_log does not call otel::log for empty events", {
       shinyOAuth:::otel_emit_log(list())
     }
   )
-  testthat::expect_false(log_called)
+  expect_false(log_called)
 })
 
-testthat::test_that("otel_emit_log does not include sensitive fields", {
+test_that("otel_emit_log does not include sensitive fields", {
   withr::local_options(list(shinyOAuth.otel_logging_enabled = TRUE))
   captured_attrs <- NULL
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     log = function(msg, severity, attributes = NULL, ...) {
       captured_attrs <<- attributes
     },
@@ -741,7 +741,7 @@ testthat::test_that("otel_emit_log does not include sensitive fields", {
     }
   )
 
-  testthat::expect_false(is.null(captured_attrs))
+  expect_false(is.null(captured_attrs))
   attr_names <- names(captured_attrs)
   for (key in c(
     "access_token",
@@ -751,7 +751,7 @@ testthat::test_that("otel_emit_log does not include sensitive fields", {
     "state",
     "browser_token"
   )) {
-    testthat::expect_false(
+    expect_false(
       key %in% attr_names,
       info = paste0(
         "Sensitive key '",
@@ -766,7 +766,7 @@ testthat::test_that("otel_emit_log does not include sensitive fields", {
 # otel_note_error
 # ===========================================================================
 
-testthat::test_that("otel_note_error sets error status and adds exception event", {
+test_that("otel_note_error sets error status and adds exception event", {
   withr::local_options(list(shinyOAuth.otel_tracing_enabled = TRUE))
 
   add_event_calls <- list()
@@ -791,25 +791,25 @@ testthat::test_that("otel_note_error sets error status and adds exception event"
   err <- simpleError("something went wrong")
   shinyOAuth:::otel_note_error(err, span = mock_span)
 
-  testthat::expect_true(length(add_event_calls) >= 1L)
-  testthat::expect_identical(add_event_calls[[1]][["name"]], "exception")
-  testthat::expect_identical(
+  expect_true(length(add_event_calls) >= 1L)
+  expect_identical(add_event_calls[[1]][["name"]], "exception")
+  expect_identical(
     add_event_calls[[1]][["attrs"]][["exception.type"]],
     "simpleError"
   )
-  testthat::expect_null(add_event_calls[[1]][["attrs"]][["exception.message"]])
-  testthat::expect_null(add_event_calls[[1]][["attrs"]][["error.type"]])
-  testthat::expect_null(add_event_calls[[1]][["attrs"]][["error.message"]])
+  expect_null(add_event_calls[[1]][["attrs"]][["exception.message"]])
+  expect_null(add_event_calls[[1]][["attrs"]][["error.type"]])
+  expect_null(add_event_calls[[1]][["attrs"]][["error.message"]])
 
-  testthat::expect_true(length(set_status_calls) >= 1L)
-  testthat::expect_identical(set_status_calls[[1]][["status"]], "error")
-  testthat::expect_identical(
+  expect_true(length(set_status_calls) >= 1L)
+  expect_identical(set_status_calls[[1]][["status"]], "error")
+  expect_identical(
     set_status_calls[[1]][["description"]],
     "simpleError"
   )
 })
 
-testthat::test_that("otel_note_error only exposes exception.message when enabled", {
+test_that("otel_note_error only exposes exception.message when enabled", {
   withr::local_options(list(
     shinyOAuth.otel_tracing_enabled = TRUE,
     shinyOAuth.expose_error_body = TRUE
@@ -837,14 +837,14 @@ testthat::test_that("otel_note_error only exposes exception.message when enabled
   err <- simpleError("something went wrong")
   shinyOAuth:::otel_note_error(err, span = mock_span)
 
-  testthat::expect_true(length(add_event_calls) >= 1L)
-  testthat::expect_identical(
+  expect_true(length(add_event_calls) >= 1L)
+  expect_identical(
     add_event_calls[[1]][["attrs"]][["exception.message"]],
     "something went wrong"
   )
 
-  testthat::expect_true(length(set_status_calls) >= 1L)
-  testthat::expect_identical(
+  expect_true(length(set_status_calls) >= 1L)
+  expect_identical(
     set_status_calls[[1]][["description"]],
     "simpleError"
   )
@@ -854,7 +854,7 @@ testthat::test_that("otel_note_error only exposes exception.message when enabled
 # otel_end_async_parent
 # ===========================================================================
 
-testthat::test_that("otel_end_async_parent marks ok or error correctly", {
+test_that("otel_end_async_parent marks ok or error correctly", {
   withr::local_options(list(shinyOAuth.otel_tracing_enabled = TRUE))
 
   mock_span <- list(
@@ -865,7 +865,7 @@ testthat::test_that("otel_end_async_parent marks ok or error correctly", {
   )
 
   ended_spans <- list()
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     end_span = function(span) {
       ended_spans[[length(ended_spans) + 1L]] <<- span
       invisible(NULL)
@@ -877,7 +877,7 @@ testthat::test_that("otel_end_async_parent marks ok or error correctly", {
   ok_calls <- list()
   err_calls <- list()
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     otel_mark_span_ok = function(span) {
       ok_calls[[length(ok_calls) + 1L]] <<- TRUE
       invisible(NULL)
@@ -894,14 +894,14 @@ testthat::test_that("otel_end_async_parent marks ok or error correctly", {
       )
     }
   )
-  testthat::expect_length(ok_calls, 1L)
-  testthat::expect_length(err_calls, 0L)
-  testthat::expect_identical(ended_spans, list(mock_span))
+  expect_length(ok_calls, 1L)
+  expect_length(err_calls, 0L)
+  expect_identical(ended_spans, list(mock_span))
 
   # error path
   ok_calls <- list()
   err_calls <- list()
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     otel_mark_span_ok = function(span) {
       ok_calls[[length(ok_calls) + 1L]] <<- TRUE
       invisible(NULL)
@@ -919,21 +919,21 @@ testthat::test_that("otel_end_async_parent marks ok or error correctly", {
       )
     }
   )
-  testthat::expect_length(ok_calls, 0L)
-  testthat::expect_length(err_calls, 1L)
-  testthat::expect_identical(err_calls[[1]], "async failure")
-  testthat::expect_identical(ended_spans, list(mock_span, mock_span))
+  expect_length(ok_calls, 0L)
+  expect_length(err_calls, 1L)
+  expect_identical(err_calls[[1]], "async failure")
+  expect_identical(ended_spans, list(mock_span, mock_span))
 })
 
 # ===========================================================================
 # emit_trace_event bridge
 # ===========================================================================
 
-testthat::test_that("emit_trace_event calls otel_emit_log", {
+test_that("emit_trace_event calls otel_emit_log", {
   withr::local_options(list(shinyOAuth.otel_logging_enabled = TRUE))
   log_called <- FALSE
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     otel_emit_log = function(event) {
       log_called <<- TRUE
       invisible(NULL)
@@ -948,18 +948,18 @@ testthat::test_that("emit_trace_event calls otel_emit_log", {
     }
   )
 
-  testthat::expect_true(log_called)
+  expect_true(log_called)
 })
 
-testthat::test_that("emit_trace_event warns on otel_emit_log failure", {
+test_that("emit_trace_event warns on otel_emit_log failure", {
   withr::local_options(list(shinyOAuth.otel_logging_enabled = TRUE))
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     otel_emit_log = function(event) stop("otel log error"),
     augment_with_shiny_context = function(event) event,
     .package = "shinyOAuth",
     {
-      testthat::expect_warning(
+      expect_warning(
         shinyOAuth:::emit_trace_event(list(type = "test")),
         "Failed to emit OpenTelemetry log"
       )
@@ -967,8 +967,8 @@ testthat::test_that("emit_trace_event warns on otel_emit_log failure", {
   )
 })
 
-testthat::test_that("otel_telemetry_warning uses rlang::warn", {
-  testthat::expect_warning(
+test_that("otel_telemetry_warning uses rlang::warn", {
+  expect_warning(
     shinyOAuth:::otel_telemetry_warning(
       "test context",
       simpleError("boom")
@@ -977,15 +977,15 @@ testthat::test_that("otel_telemetry_warning uses rlang::warn", {
   )
 })
 
-testthat::test_that("span startup failures cannot replace business work under warn = 2", {
+test_that("span startup failures cannot replace business work under warn = 2", {
   withr::local_options(list(
     warn = 2,
     shinyOAuth.otel_tracing_enabled = TRUE
   ))
   executed <- FALSE
 
-  testthat::expect_warning(
-    result <- testthat::with_mocked_bindings(
+  expect_warning(
+    result <- with_mocked_bindings(
       start_local_active_span = function(...) {
         stop("span startup failed")
       },
@@ -997,11 +997,11 @@ testthat::test_that("span startup failures cannot replace business work under wa
     ),
     "OpenTelemetry disabled for this operation"
   )
-  testthat::expect_true(executed)
-  testthat::expect_identical(result, 42)
+  expect_true(executed)
+  expect_identical(result, 42)
 
-  testthat::expect_error(
-    suppressWarnings(testthat::with_mocked_bindings(
+  expect_error(
+    suppressWarnings(with_mocked_bindings(
       start_local_active_span = function(...) {
         stop("span startup failed")
       },
@@ -1012,15 +1012,15 @@ testthat::test_that("span startup failures cannot replace business work under wa
   )
 })
 
-testthat::test_that("span activation failures cannot replace business work under warn = 2", {
+test_that("span activation failures cannot replace business work under warn = 2", {
   withr::local_options(list(
     warn = 2,
     shinyOAuth.otel_tracing_enabled = TRUE
   ))
   executed <- FALSE
 
-  testthat::expect_warning(
-    result <- testthat::with_mocked_bindings(
+  expect_warning(
+    result <- with_mocked_bindings(
       local_active_span = function(...) {
         stop("span activation failed")
       },
@@ -1032,20 +1032,20 @@ testthat::test_that("span activation failures cannot replace business work under
     ),
     "OpenTelemetry disabled for this operation"
   )
-  testthat::expect_true(executed)
-  testthat::expect_identical(result, "ok")
+  expect_true(executed)
+  expect_identical(result, "ok")
 })
 
 # ===========================================================================
 # with_otel_span error paths (mock-based)
 # ===========================================================================
 
-testthat::test_that("with_otel_span marks span ok on success", {
+test_that("with_otel_span marks span ok on success", {
   withr::local_options(list(shinyOAuth.otel_tracing_enabled = TRUE))
   marked_ok <- FALSE
   noted_error <- FALSE
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     otel_mark_span_ok = function(span = NULL) {
       marked_ok <<- TRUE
       invisible(NULL)
@@ -1060,16 +1060,16 @@ testthat::test_that("with_otel_span marks span ok on success", {
     }
   )
 
-  testthat::expect_equal(result, 42)
-  testthat::expect_true(marked_ok)
-  testthat::expect_false(noted_error)
+  expect_equal(result, 42)
+  expect_true(marked_ok)
+  expect_false(noted_error)
 })
 
-testthat::test_that("with_otel_span forwards an explicit parent option", {
+test_that("with_otel_span forwards an explicit parent option", {
   withr::local_options(list(shinyOAuth.otel_tracing_enabled = TRUE))
   captured_parent <- "unset"
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     start_local_active_span = function(
       name,
       attributes = NULL,
@@ -1088,48 +1088,48 @@ testthat::test_that("with_otel_span forwards an explicit parent option", {
         mark_ok = FALSE,
         parent = NA
       )
-      testthat::expect_identical(result, 42)
+      expect_identical(result, 42)
     }
   )
 
-  testthat::expect_true(is.na(captured_parent))
+  expect_true(is.na(captured_parent))
 })
 
-testthat::test_that("with_otel_span notes error and re-throws on failure", {
+test_that("with_otel_span notes error and re-throws on failure", {
   withr::local_options(list(shinyOAuth.otel_tracing_enabled = TRUE))
   marked_ok <- FALSE
   noted_error <- FALSE
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     otel_mark_span_ok = function(span = NULL) {
       marked_ok <<- TRUE
       invisible(NULL)
     },
     otel_note_error = function(error, span = NULL, attributes = list()) {
       noted_error <<- TRUE
-      testthat::expect_true(inherits(error, "error"))
-      testthat::expect_match(conditionMessage(error), "test failure")
+      expect_true(inherits(error, "error"))
+      expect_match(conditionMessage(error), "test failure")
       invisible(NULL)
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_error(
+      expect_error(
         shinyOAuth:::with_otel_span("test.span", stop("test failure")),
         "test failure"
       )
     }
   )
 
-  testthat::expect_false(marked_ok)
-  testthat::expect_true(noted_error)
+  expect_false(marked_ok)
+  expect_true(noted_error)
 })
-testthat::test_that("malformed-state digest survives OTel event filtering", {
+test_that("malformed-state digest survives OTel event filtering", {
   digest <- shinyOAuth:::string_digest("synthetic-malformed-state")
   attrs <- shinyOAuth:::otel_event_attributes(list(
     type = "state_parse_failure",
     token_digest = digest,
     token = "synthetic-malformed-state"
   ))
-  testthat::expect_identical(attrs[["token_digest"]], digest)
-  testthat::expect_false("token" %in% names(attrs))
+  expect_identical(attrs[["token_digest"]], digest)
+  expect_false("token" %in% names(attrs))
 })

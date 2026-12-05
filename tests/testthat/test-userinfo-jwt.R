@@ -102,7 +102,7 @@ test_that("JSON and signed JWT UserInfo preserve types through claim policy", {
   cli@claims_validation <- "strict"
   body <- ""
   content_type <- "application/json"
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(...) {
       httr2::response(
         status_code = 200L,
@@ -157,7 +157,7 @@ test_that("get_userinfo rejects unsigned JWT response (alg=none) by default", {
   )
   jwt_body <- make_unsigned_jwt(claims)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -183,7 +183,7 @@ test_that("get_userinfo still works with application/json content-type", {
 
   claims <- list(sub = "user-456", name = "JSON User")
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -225,7 +225,7 @@ test_that("get_userinfo verifies signed JWT userinfo against JWKS", {
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -244,7 +244,7 @@ test_that("get_userinfo verifies signed JWT userinfo against JWKS", {
 })
 
 test_that("get_userinfo verifies signed EdDSA JWT userinfo against JWKS", {
-  testthat::skip_if_not_installed("sodium")
+  skip_if_not_installed("sodium")
 
   secret <- sodium::sig_keygen()
   keypair <- list(key = secret, pubkey = sodium::sig_pubkey(secret))
@@ -277,7 +277,7 @@ test_that("get_userinfo verifies signed EdDSA JWT userinfo against JWKS", {
   cli@provider@issuer <- "https://issuer.example.com"
   cli@provider@allowed_algs <- c("EdDSA")
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -320,7 +320,7 @@ test_that("get_userinfo rejects signed JWT userinfo with invalid typ header", {
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -366,7 +366,7 @@ test_that("get_userinfo accepts signed JWT with valid temporal claims", {
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -409,7 +409,7 @@ test_that("get_userinfo honors provider leeway above 60 seconds", {
   cli@provider@issuer <- "https://issuer.example.com"
   cli@provider@leeway <- 120
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -455,7 +455,7 @@ test_that("get_userinfo accepts signed JWT iat and nbf at leeway boundaries", {
   cli@provider@issuer <- "https://issuer.example.com"
   cli@provider@leeway <- 30
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -468,7 +468,7 @@ test_that("get_userinfo accepts signed JWT iat and nbf at leeway boundaries", {
     .package = "shinyOAuth"
   )
 
-  result <- testthat::with_mocked_bindings(
+  result <- with_mocked_bindings(
     Sys.time = function() fixed_now,
     .package = "base",
     get_userinfo(cli, token = "access-token")
@@ -483,7 +483,7 @@ test_that("signed UserInfo JWT expires at the exact exp boundary", {
   now <- floor(as.numeric(fixed_now))
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       Sys.time = function() fixed_now,
       .package = "base",
       shinyOAuth:::validate_signed_userinfo_claims(
@@ -528,7 +528,7 @@ test_that("get_userinfo can require exp on signed JWT userinfo", {
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -569,7 +569,7 @@ test_that("get_userinfo errors when signed JWT is missing required exp", {
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -641,7 +641,7 @@ test_that("required signed UserInfo time claims reject JSON null", {
   jwk[["use"]] <- "sig"
   jwt_body <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -720,7 +720,7 @@ test_that("get_userinfo errors when signed JWT is expired", {
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -763,7 +763,7 @@ test_that("get_userinfo errors when signed JWT has iat in the future", {
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -806,7 +806,7 @@ test_that("get_userinfo errors when signed JWT is not yet valid", {
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -849,7 +849,7 @@ test_that("get_userinfo rejects signed JWT when JWK alg mismatches header alg", 
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -887,7 +887,7 @@ test_that("get_userinfo errors when JWKS has no compatible keys for signed JWT",
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -918,7 +918,7 @@ test_that("get_userinfo errors when JWKS fetch fails for signed JWT", {
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -958,7 +958,7 @@ test_that("get_userinfo errors when signed JWT has wrong issuer", {
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -997,7 +997,7 @@ test_that("get_userinfo errors when signed JWT has wrong audience", {
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1032,7 +1032,7 @@ test_that("get_userinfo errors when signed JWT is missing iss claim", {
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1067,7 +1067,7 @@ test_that("get_userinfo errors when signed JWT is missing aud claim", {
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1097,7 +1097,7 @@ test_that("get_userinfo errors on encrypted JWT (JWE)", {
     collapse = "."
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1120,7 +1120,7 @@ test_that("get_userinfo errors on invalid JWT in application/jwt response", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@userinfo_url <- "https://example.com/userinfo"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1150,7 +1150,7 @@ test_that("get_userinfo emits audit event on JWT parse failure", {
   })
   on.exit(options(shinyOAuth.audit_hook = old_hook), add = TRUE)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1203,7 +1203,7 @@ test_that("get_userinfo handles application/jwt with charset parameter (signed)"
   )
   jwt_body <- make_signed_jwt(claims, key, kid = "kid-charset")
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1259,7 +1259,7 @@ test_that("signed JWT required: non-JWT response fails with clear error + audit"
   })
   on.exit(options(shinyOAuth.audit_hook = old_hook), add = TRUE)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1312,7 +1312,7 @@ test_that("signed JWT required: alg=none JWT fails with clear error + audit", {
   claims <- list(sub = "user-none-alg", name = "None Alg User")
   jwt_body <- make_unsigned_jwt(claims, alg = "none")
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1363,7 +1363,7 @@ test_that("signed JWT required: alg not in allowed_algs fails + audit", {
   claims <- list(sub = "user-hs256", name = "HS256 User")
   jwt_body <- make_unsigned_jwt(claims, alg = "HS256")
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1417,7 +1417,7 @@ test_that("signed JWT required: valid signed JWT succeeds", {
     userinfo_signed_jwt_required = TRUE
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1450,7 +1450,7 @@ test_that("signed JWT required: JWKS fetch failure still blocks", {
     userinfo_signed_jwt_required = TRUE
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1477,7 +1477,7 @@ test_that("unsigned JWT is now rejected even without required flag (fail-closed)
   claims <- list(sub = "user-compat", name = "Compat User")
   jwt_body <- make_unsigned_jwt(claims)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1503,7 +1503,7 @@ test_that("signed JWT NOT required: JSON response still works (backward compat)"
 
   claims <- list(sub = "user-json-compat", name = "JSON Compat")
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1576,7 +1576,7 @@ test_that("signed JWT required: uses provider allowed_algs for verification", {
     userinfo_signed_jwt_required = TRUE
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1629,7 +1629,7 @@ test_that("signed JWT required: wrong signature (attacker key) is rejected + aud
   })
   on.exit(options(shinyOAuth.audit_hook = old_hook), add = TRUE)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1689,7 +1689,7 @@ test_that("signed JWT required: tampered payload is rejected", {
     userinfo_signed_jwt_required = TRUE
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1736,7 +1736,7 @@ test_that("signed JWT required: stripped signature (header.payload. with empty s
     userinfo_signed_jwt_required = TRUE
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1779,7 +1779,7 @@ test_that("signed JWT required: wrong iss claim is rejected even with valid sign
     userinfo_signed_jwt_required = TRUE
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1820,7 +1820,7 @@ test_that("signed JWT required: wrong aud claim is rejected even with valid sign
     userinfo_signed_jwt_required = TRUE
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1851,7 +1851,7 @@ test_that("alg=none is always rejected even WITHOUT required flag (fix for fail-
   claims <- list(sub = "attacker-none", name = "Attacker None Alg")
   jwt_body <- make_unsigned_jwt(claims, alg = "none")
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1887,7 +1887,7 @@ test_that("content-type downgrade: attacker sends JSON when signed JWT is requir
   on.exit(options(shinyOAuth.audit_hook = old_hook), add = TRUE)
 
   # Return completely unsigned JSON with no Content-Type hint of JWT
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1930,7 +1930,7 @@ test_that("content-type downgrade: no content-type header when signed JWT is req
     userinfo_signed_jwt_required = TRUE
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1961,7 +1961,7 @@ test_that("alg=none with unsafe opt-in allows unverified JWT (testing only)", {
   claims <- list(sub = "test-unsafe", name = "Unsafe Opt-in User")
   jwt_body <- make_unsigned_jwt(claims, alg = "none")
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -2000,7 +2000,7 @@ test_that("application/jwt with missing issuer must fail by default", {
   claims <- list(sub = "user-no-issuer", name = "No Issuer")
   jwt_body <- make_signed_jwt(claims, key, kid = "kid-no-iss")
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),

@@ -56,7 +56,7 @@ base_userinfo_claims <- function() {
 }
 
 get_userinfo_with_jwt <- function(cli, jwt_body) {
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -135,7 +135,7 @@ test_that("signed JWT profiles reject explicitly null optional JOSE headers", {
   withr::local_options(shinyOAuth.skip_id_sig = FALSE)
   key <- openssl::rsa_keygen(2048)
   jwk <- jsonlite::fromJSON(write_test_jwk(key[["pubkey"]]))
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) list(keys = list(jwk)),
     .package = "shinyOAuth"
   )

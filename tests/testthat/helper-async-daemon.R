@@ -14,7 +14,7 @@ async_daemon_is_source_root <- function(path) {
 async_daemon_source_root <- function() {
   candidates <- unique(normalizePath(
     c(
-      testthat::test_path("..", ".."),
+      test_path("..", ".."),
       getwd(),
       "."
     ),
@@ -104,13 +104,13 @@ assert_shinyoauth_available_in_daemon <- function() {
     return(invisible(NULL))
   }
 
-  testthat::skip_if_not(
+  skip_if_not(
     isTRUE(pkg_data[["available"]]),
     "shinyOAuth must be installed for mirai daemon tests"
   )
 
   if (!is.null(source_root)) {
-    testthat::skip_if_not(
+    skip_if_not(
       identical(pkg_data[["version"]], source_version),
       paste0(
         "mirai daemon loaded shinyOAuth ",
@@ -125,7 +125,7 @@ assert_shinyoauth_available_in_daemon <- function() {
   }
 
   if (!is.null(source_root) && !is.na(source_mtime)) {
-    testthat::skip_if_not(
+    skip_if_not(
       is.na(pkg_data[["built_mtime"]]) ||
         pkg_data[["built_mtime"]] >= source_mtime,
       paste0(

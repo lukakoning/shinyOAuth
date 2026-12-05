@@ -36,7 +36,7 @@ test_that("token_type is enforced when present", {
   cli@provider@allowed_token_types <- c("Bearer")
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       swap_code_for_token_set = function(client, code, code_verifier) {
         list(access_token = "t", token_type = "mac", expires_in = 60)
       },
@@ -89,7 +89,7 @@ test_that("missing requested scopes cause error in strict mode", {
   enc <- parse_query_param(url, "state")
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       swap_code_for_token_set = function(client, code, code_verifier) {
         list(
           access_token = "t",

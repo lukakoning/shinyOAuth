@@ -71,7 +71,7 @@ test_that("real signed ID tokens reject lossy claim and header strings", {
   cli <- make_test_client(use_nonce = TRUE)
   cli@provider@id_token_validation <- TRUE
   cli@provider@allowed_algs <- "RS256"
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) list(keys = list(jwk)),
     .package = "shinyOAuth"
   )
@@ -131,7 +131,7 @@ test_that("HTTP protocol parsers reject escaped NUL names and values", {
       '{"access_token":"token\\u0000other","token_type":"Bearer"}'
     )), "escaped NUL"
   )
-  expect_error(testthat::with_mocked_bindings(
+  expect_error(with_mocked_bindings(
     oauth_provider_oidc_discover("https://issuer.example.com"),
     .discover_fetch_response = function(...) response(
       '{"issuer":"https://issuer.example.com\\u0000other"}'
@@ -147,12 +147,12 @@ test_that("HTTP protocol parsers reject escaped NUL names and values", {
     access_token = "synthetic", token_type = "Bearer",
     id_token = build_dummy_jwt(list(sub = "user")), id_token_validated = TRUE
   )
-  expect_error(testthat::with_mocked_bindings(
+  expect_error(with_mocked_bindings(
     get_userinfo(cli, token),
     req_with_retry = function(...) response('{"sub":"user\\u0000other"}'),
     .package = "shinyOAuth"
   ), class = "shinyOAuth_userinfo_error")
-  introspection <- testthat::with_mocked_bindings(
+  introspection <- with_mocked_bindings(
     introspect_token(cli, token),
     req_with_retry = function(...) response('{"active\\u0000alias":true}'),
     .package = "shinyOAuth"

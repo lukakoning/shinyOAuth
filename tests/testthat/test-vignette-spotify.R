@@ -1,7 +1,7 @@
 spotify_dashboard_path <- function() {
   candidates <- c(
     file.path("inst", "examples", "spotify-dashboard.R"),
-    testthat::test_path("..", "..", "inst", "examples", "spotify-dashboard.R"),
+    test_path("..", "..", "inst", "examples", "spotify-dashboard.R"),
     system.file("examples", "spotify-dashboard.R", package = "shinyOAuth")
   )
   candidates <- candidates[file.exists(candidates) & nzchar(candidates)]

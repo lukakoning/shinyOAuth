@@ -64,7 +64,7 @@ smart_identity_fixture <- function(reference = "Practitioner/example") {
     fhirUser = reference
   )
   signed <- jose::jwt_encode_sig(do.call(jose::jwt_claim, claims), key)
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) jwks,
     .package = "shinyOAuth"
   )

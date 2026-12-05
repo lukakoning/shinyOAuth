@@ -27,7 +27,7 @@ connection_identity_fixture <- function() {
     key
   )
   withr::local_options(list(shinyOAuth.tls_min_version = NULL))
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) jwks,
     .package = "shinyOAuth"
   )

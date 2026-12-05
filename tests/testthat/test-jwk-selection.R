@@ -1,5 +1,5 @@
 test_that("JWK selection filters use=sig and prefers alg match", {
-  testthat::skip_if_not_installed("jose")
+  skip_if_not_installed("jose")
 
   now <- as.numeric(Sys.time())
   base <- "http://localhost"
@@ -76,7 +76,7 @@ test_that("JWK selection filters use=sig and prefers alg match", {
   )
 
   # Mock fetch_jwks to return our synthetic JWKS
-  expect_silent(testthat::with_mocked_bindings(
+  expect_silent(with_mocked_bindings(
     fetch_jwks = function(
       issuer,
       jwks_cache,
@@ -110,7 +110,7 @@ test_that("JWK selection filters use=sig and prefers alg match", {
     header = list(alg = "RS256", kid = pub_jwk_sig_rs384[["kid"]], typ = "JWT")
   )
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       fetch_jwks = function(
         issuer,
         jwks_cache,

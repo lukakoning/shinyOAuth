@@ -155,7 +155,7 @@ test_that("PAR and JAR outer requests share authorization query composition", {
   )
   client@provider@par_url <- "https://example.com/par"
   pushed <- 0L
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     push_authorization_request = function(...) {
       pushed <<- pushed + 1L
       list(request_uri = "urn:example:request", expires_in = 90)

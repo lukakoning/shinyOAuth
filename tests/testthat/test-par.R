@@ -88,7 +88,7 @@ test_that("prepare_call pushes authorization params and redirects with request_u
   cli <- make_par_test_client()
   body_text <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body_text <<- request_body_text(req)
       httr2::response(
@@ -141,7 +141,7 @@ test_that("PAR pushes form_post response_mode in authorization request body", {
   cli <- make_par_test_client(response_mode = "form_post")
   body_text <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body_text <<- request_body_text(req)
       httr2::response(
@@ -171,7 +171,7 @@ test_that("PAR minimal front-channel mode omits duplicated OIDC params", {
   )
   body_text <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body_text <<- request_body_text(req)
       httr2::response(
@@ -206,7 +206,7 @@ test_that("PAR requests disable generic retries", {
   cli <- make_par_test_client()
   retry_idempotent <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       retry_args <- list(...)
       retry_idempotent <<- retry_args[["idempotent"]] %||% NULL
@@ -236,7 +236,7 @@ test_that("PAR attaches DPoP proof and retries once on nonce challenge", {
   proofs <- character(0)
   retry_count <- 0L
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       retry_count <<- retry_count + 1L
       dry <- httr2::req_dry_run(
@@ -294,7 +294,7 @@ test_that("PAR attaches DPoP proof and retries once on nonce challenge", {
 test_that("PAR HTTP failures surface as PAR-specific errors", {
   cli <- make_par_test_client()
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -318,7 +318,7 @@ test_that("PAR HTTP failures surface as PAR-specific errors", {
 test_that("PAR rejects redirect responses", {
   cli <- make_par_test_client()
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -346,7 +346,7 @@ test_that("prepare_call preserves repeated resource indicators in PAR body", {
   )
   body_text <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body_text <<- request_body_text(req)
       httr2::response(
@@ -379,7 +379,7 @@ test_that("prepare_call forwards extra auth params into the PAR body", {
   )
   body_text <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body_text <<- request_body_text(req)
       httr2::response(
@@ -411,7 +411,7 @@ test_that("prepare_call forwards extra auth params into the PAR body", {
 test_that("PAR response requires request_uri and expires_in", {
   cli <- make_par_test_client()
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -429,7 +429,7 @@ test_that("PAR response requires request_uri and expires_in", {
   )
   expect_length(cli@state_store[["keys"]](), 0L)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -475,7 +475,7 @@ test_that("PAR rejects malformed references without registering pending state", 
       auto_unbox = TRUE,
       null = "null"
     )
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       req_with_retry = function(req, ...) {
         httr2::response(
           url = as.character(req[["url"]]),
@@ -508,7 +508,7 @@ test_that("PAR accepts absolute opaque URNs and HTTPS references unchanged", {
       list(request_uri = reference, expires_in = 90),
       auto_unbox = TRUE
     )
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       req_with_retry = function(req, ...) {
         httr2::response(
           url = as.character(req[["url"]]),
@@ -537,7 +537,7 @@ test_that("PAR accepts absolute opaque URNs and HTTPS references unchanged", {
 test_that("PAR response requires 201 JSON with integer expires_in", {
   cli <- make_par_test_client()
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -558,7 +558,7 @@ test_that("PAR response requires 201 JSON with integer expires_in", {
   expect_length(cli@state_store[["keys"]](), 0L)
 
   cli <- make_par_test_client()
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -579,7 +579,7 @@ test_that("PAR response requires 201 JSON with integer expires_in", {
   expect_length(cli@state_store[["keys"]](), 0L)
 
   cli <- make_par_test_client()
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -600,7 +600,7 @@ test_that("PAR response requires 201 JSON with integer expires_in", {
   expect_length(cli@state_store[["keys"]](), 0L)
 
   cli <- make_par_test_client()
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -621,7 +621,7 @@ test_that("PAR response requires 201 JSON with integer expires_in", {
   expect_length(cli@state_store[["keys"]](), 0L)
 
   cli <- make_par_test_client()
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -735,7 +735,7 @@ test_that("OIDC discovery rejects inconsistent required PAR metadata", {
     auto_unbox = TRUE
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -772,7 +772,7 @@ test_that("OIDC discovery requires HTTPS for PAR despite the host allowlist", {
     auto_unbox = TRUE
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -814,7 +814,7 @@ test_that("OIDC discovery rejects non-HTTPS PAR before regular host policy", {
     auto_unbox = TRUE
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -844,14 +844,14 @@ test_that("client_secret_jwt PAR request sends client assertion and omits secret
   )
   captured <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_body_form = function(req, ...) {
       captured <<- list(...)
       req
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -887,7 +887,7 @@ test_that("client_secret_jwt PAR nonce replay rebuilds client assertions", {
   )
   seen_jtis <- character(0)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_perform = function(req, ...) {
       body_text <- request_body_text(req)
       assertion <- parse_query_param(
@@ -939,7 +939,7 @@ test_that("PAR body auth omits client_secret for public clients and keeps extra 
   body_text <- NULL
   seen_header <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body_text <<- request_body_text(req)
       seen_header <<- req[["headers"]][["X-Test-Par"]] %||% NULL
@@ -971,7 +971,7 @@ test_that("PAR header auth uses Basic auth and keeps client_secret out of body",
   body_text <- NULL
   auth_header_names <- character()
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body_text <<- request_body_text(req)
       auth_header_names <<- names(as.list(req[["headers"]]))
@@ -1001,14 +1001,14 @@ test_that("PAR JWT client assertions target par_url by default and allow audienc
   )
   captured_default <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_body_form = function(req, ...) {
       captured_default <<- list(...)
       req
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1035,14 +1035,14 @@ test_that("PAR JWT client assertions target par_url by default and allow audienc
   )
   captured_override <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_body_form = function(req, ...) {
       captured_override <<- list(...)
       req
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1075,14 +1075,14 @@ test_that("PAR JWT client assertions prefer issuer when available", {
   )
   captured <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_body_form = function(req, ...) {
       captured <<- list(...)
       req
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1123,7 +1123,7 @@ test_that("OIDC discovery wires PAR metadata into provider", {
     auto_unbox = TRUE
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),

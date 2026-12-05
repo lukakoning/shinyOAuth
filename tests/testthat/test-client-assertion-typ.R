@@ -34,7 +34,7 @@ test_that("typed issuer-audience assertions reach each endpoint and retry", {
       client_assertion_audience = "https://issuer.example"
     )
     seen <- character()
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       req_with_retry = function(req, ...) {
         seen <<- c(seen, req[["url"]])
         assertions <- character()

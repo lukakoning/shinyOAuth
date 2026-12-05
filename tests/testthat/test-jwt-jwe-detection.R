@@ -19,7 +19,7 @@ test_that("validate_id_token rejects JWE compact serialization (5 segments)", {
 })
 
 test_that("validate_id_token still accepts valid JWS tokens (3 segments)", {
-  testthat::skip_if_not_installed("jose")
+  skip_if_not_installed("jose")
 
   base <- "http://localhost"
   now <- as.numeric(Sys.time())
@@ -59,7 +59,7 @@ test_that("validate_id_token still accepts valid JWS tokens (3 segments)", {
   id_token <- jose::jwt_encode_sig(claims, key = rsa)
 
   # A valid 3-segment JWS should pass the JWE check and proceed normally
-  result <- testthat::with_mocked_bindings(
+  result <- with_mocked_bindings(
     fetch_jwks = function(
       issuer,
       jwks_cache,

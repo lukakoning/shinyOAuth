@@ -27,9 +27,9 @@ mock_apple_discovery <- function(
   disc_json = make_apple_discovery_doc(),
   .env = parent.frame()
 ) {
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
-      testthat::expect_match(
+      expect_match(
         as.character(req[["url"]]),
         "appleid\\.apple\\.com/.well-known/openid-configuration"
       )
@@ -611,7 +611,7 @@ test_that("oauth_provider_keycloak constructs correct issuer from base_url + rea
   issuer <- "http://localhost:8080/realms/myrealm"
   disc_json <- make_discovery_doc(issuer)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -645,7 +645,7 @@ test_that("oauth_provider_keycloak lets callers override duplicate JARM iss tole
   issuer <- "http://localhost:8080/realms/myrealm"
   disc_json <- make_discovery_doc(issuer)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -675,7 +675,7 @@ test_that("oauth_provider_okta constructs correct issuer from domain + auth_serv
   issuer <- "https://dev-123456.okta.com/oauth2/default"
   disc_json <- make_discovery_doc(issuer)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -701,7 +701,7 @@ test_that("oauth_provider_okta can target the org authorization server", {
   issuer <- "https://dev-123456.okta.com"
   disc_json <- make_discovery_doc(issuer)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -727,7 +727,7 @@ test_that("oauth_provider_auth0 constructs correct issuer from domain", {
   issuer <- "https://my-domain.auth0.com/"
   disc_json <- make_discovery_doc(issuer)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -750,7 +750,7 @@ test_that("oauth_provider_auth0 rejects a discovered issuer without its trailing
   issuer <- "https://my-domain.auth0.com"
   disc_json <- make_discovery_doc(issuer)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -773,7 +773,7 @@ test_that("oauth_provider_auth0 includes audience in extra_auth_params", {
   issuer <- "https://my-domain.auth0.com/"
   disc_json <- make_discovery_doc(issuer)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -800,7 +800,7 @@ test_that("oauth_provider_slack constructs correct issuer", {
   issuer <- "https://slack.com"
   disc_json <- make_discovery_doc(issuer)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),

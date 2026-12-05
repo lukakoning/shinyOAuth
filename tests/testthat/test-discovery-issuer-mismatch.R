@@ -189,7 +189,7 @@ test_that("discovery input normalization strips a full discovery URL", {
 
 test_that("document inputs retain exact root and path issuer identifiers", {
   discovered <- "https://login.example.com/"
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     .discover_fetch_response = function(req, ...) {
       httr2::response(
         status_code = 200L,
@@ -246,8 +246,8 @@ test_that("document inputs retain exact root and path issuer identifiers", {
 })
 
 test_that("oauth_provider_oidc_discover accepts a full discovery URL", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   tenant_path <- "/tenant-a"
   app <- webfakes::new_app()

@@ -625,7 +625,7 @@ test_that("request_uri mode bypasses optional PAR and publishes by reference", {
     request_object_mode = "request_uri"
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       stop("PAR should not be called for caller-managed request_uri mode")
     },
@@ -726,7 +726,7 @@ test_that("request mode pushes signed request objects through PAR when available
   )
   body_text <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body_text <<- request_body_text(req)
       httr2::response(
@@ -809,7 +809,7 @@ test_that("request mode through PAR keeps dpop_jkt inside the request object", {
   )
   body_data <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body_data <<- req[["body"]][["data"]] %||% list()
       httr2::response(
@@ -852,7 +852,7 @@ test_that("request mode through PAR pushes encrypted request objects", {
   )
   body_data <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body_data <<- req[["body"]][["data"]] %||% list()
       httr2::response(
@@ -1242,7 +1242,7 @@ test_that("request mode through PAR keeps client_id in the body for header auth"
   body_text <- NULL
   auth_header_names <- character()
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body_text <<- request_body_text(req)
       auth_header_names <<- names(as.list(req[["headers"]]))
@@ -1280,7 +1280,7 @@ test_that("request mode through PAR keeps extra auth params inside the request o
   )
   body_data <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body_data <<- req[["body"]][["data"]] %||% list()
       httr2::response(
@@ -1325,7 +1325,7 @@ test_that("request mode through PAR supports client_secret_jwt client auth", {
   )
   body_data <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body_data <<- req[["body"]][["data"]] %||% list()
       httr2::response(
@@ -1386,7 +1386,7 @@ test_that("request mode through PAR supports private_key_jwt client auth", {
   )
   body_data <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body_data <<- req[["body"]][["data"]] %||% list()
       httr2::response(
@@ -1586,7 +1586,7 @@ test_that("request mode only emits nbf from request_object_nbf_skew", {
     )
   )
 
-  auth_url <- testthat::with_mocked_bindings(
+  auth_url <- with_mocked_bindings(
     Sys.time = function() fixed_now,
     .package = "base",
     shinyOAuth:::prepare_call(cli, valid_browser_token())
@@ -1722,7 +1722,7 @@ test_that("request mode rejects incompatible explicit signing alg combinations",
 
   key_ed <- try(openssl::ed25519_keygen(), silent = TRUE)
   if (inherits(key_ed, "try-error")) {
-    testthat::skip("Ed25519 key generation not supported on this platform")
+    skip("Ed25519 key generation not supported on this platform")
   }
 
   expect_identical(
@@ -1793,7 +1793,7 @@ test_that("providers requiring signed request objects reject parameters mode", {
 test_that("max_age uses its canonical name across authorization transports", {
   pushed <- NULL
   published <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       pushed <<- shiny::parseQueryString(request_body_text(req))
       httr2::response(

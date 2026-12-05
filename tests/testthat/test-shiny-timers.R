@@ -40,7 +40,7 @@ test_that("oauth_module_server accepts multi-year token expiry", {
           )
           session[["flushReact"]]()
 
-          testthat::expect_true(values[["authenticated"]])
+          expect_true(values[["authenticated"]])
         }
       ),
       warning = function(w) {

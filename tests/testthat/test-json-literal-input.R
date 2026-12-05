@@ -39,7 +39,7 @@ test_that("protocol parsers never dereference JSON input as URLs or files", {
     )
     expect_false(try_parse_token_response_json(input)[["ok"]])
     expect_false(resp_is_dpop_nonce_challenge(response(input, 400L)))
-    introspection <- testthat::with_mocked_bindings(
+    introspection <- with_mocked_bindings(
       introspect_token(client, OAuthToken(access_token = "synthetic")),
       req_with_retry = function(...) response(input),
       .package = "shinyOAuth"

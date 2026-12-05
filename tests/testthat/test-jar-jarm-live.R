@@ -7,8 +7,8 @@ test_that(
   ),
   {
     withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
-    testthat::skip_if_not_installed("webfakes")
-    testthat::skip_on_cran()
+    skip_if_not_installed("webfakes")
+    skip_on_cran()
     withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
     client_secret <- "hs256-request-object-secret-32b!"
@@ -186,20 +186,20 @@ test_that(
         request_header <- shinyOAuth:::parse_jwt_header(request_jwt)
         request_payload <- shinyOAuth:::parse_jwt_payload(request_jwt)
 
-        testthat::expect_setequal(
+        expect_setequal(
           auth_query_names,
           c("client_id", "response_type", "scope", "request")
         )
-        testthat::expect_false(grepl(
+        expect_false(grepl(
           "[?&]response_mode=",
           auth_url
         ))
-        testthat::expect_identical(
+        expect_identical(
           request_header[["typ"]],
           "oauth-authz-req+jwt"
         )
-        testthat::expect_identical(request_header[["alg"]], "HS256")
-        testthat::expect_identical(
+        expect_identical(request_header[["alg"]], "HS256")
+        expect_identical(
           request_payload[["response_mode"]],
           "query.jwt"
         )
@@ -220,32 +220,32 @@ test_that(
           httr2::req_perform() |>
           httr2::resp_body_json(simplifyVector = FALSE)
 
-        testthat::expect_identical(httr2::resp_status(auth_resp), 302L)
-        testthat::expect_true(is_valid_string(callback_url))
-        testthat::expect_match(callback_url, "[?&]response=")
-        testthat::expect_false(grepl("[?&]code=", callback_url))
-        testthat::expect_false(grepl("[?&]state=", callback_url))
-        testthat::expect_identical(
+        expect_identical(httr2::resp_status(auth_resp), 302L)
+        expect_true(is_valid_string(callback_url))
+        expect_match(callback_url, "[?&]response=")
+        expect_false(grepl("[?&]code=", callback_url))
+        expect_false(grepl("[?&]state=", callback_url))
+        expect_identical(
           shinyOAuth:::parse_jwt_header(response_jwt)[["alg"]],
           "RS256"
         )
-        testthat::expect_identical(
+        expect_identical(
           response_payload[["iss"]],
           client@provider@issuer
         )
-        testthat::expect_identical(
+        expect_identical(
           debug_before[["last_auth"]][["header"]][["alg"]],
           "HS256"
         )
-        testthat::expect_identical(
+        expect_identical(
           debug_before[["last_auth"]][["payload"]][["response_mode"]],
           "query.jwt"
         )
-        testthat::expect_identical(
+        expect_identical(
           debug_before[["last_auth"]][["payload"]][["client_id"]],
           client@client_id
         )
-        testthat::expect_null(
+        expect_null(
           debug_before[["last_auth"]][["outer_query"]][["response_mode"]]
         )
 
@@ -256,15 +256,15 @@ test_that(
           httr2::req_perform() |>
           httr2::resp_body_json(simplifyVector = FALSE)
 
-        testthat::expect_true(isTRUE(values[["authenticated"]]))
-        testthat::expect_identical(values[["error"]], NULL)
-        testthat::expect_identical(values[["error_description"]], NULL)
-        testthat::expect_true(!is.null(values[["token"]]))
-        testthat::expect_identical(
+        expect_true(isTRUE(values[["authenticated"]]))
+        expect_identical(values[["error"]], NULL)
+        expect_identical(values[["error_description"]], NULL)
+        expect_true(!is.null(values[["token"]]))
+        expect_identical(
           values[["token"]]@access_token,
           "access-token"
         )
-        testthat::expect_identical(
+        expect_identical(
           as.integer(debug_after[["token_requests"]]),
           1L
         )

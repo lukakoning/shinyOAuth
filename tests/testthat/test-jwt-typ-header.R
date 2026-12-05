@@ -1,5 +1,5 @@
 test_that("validate_id_token rejects JWTs with invalid typ header", {
-  testthat::skip_if_not_installed("jose")
+  skip_if_not_installed("jose")
 
   base <- "http://localhost"
   now <- as.numeric(Sys.time())
@@ -44,7 +44,7 @@ test_that("validate_id_token rejects JWTs with invalid typ header", {
 
   # JWKS fetch mocked to return our public key
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       fetch_jwks = function(
         issuer,
         jwks_cache,

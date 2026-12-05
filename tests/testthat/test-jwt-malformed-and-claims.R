@@ -282,7 +282,7 @@ test_that("signed JWT scalar claims cannot be encoded as arrays", {
     )
   }
   validate_raw <- function(jwt) {
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       fetch_jwks = function(...) jwks,
       shinyOAuth:::validate_id_token(client, jwt),
       .package = "shinyOAuth"
@@ -348,7 +348,7 @@ test_that("exp/iat/nbf boundary conditions respect leeway", {
   fixed_now <- Sys.time()
   now <- floor(as.numeric(fixed_now))
   validate_at_fixed_time <- function(jwt) {
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       Sys.time = function() fixed_now,
       .package = "base",
       shinyOAuth:::validate_id_token(client, jwt)
@@ -434,7 +434,7 @@ test_that("ID tokens expire at the exact exp boundary", {
 
   withr::local_options(list(shinyOAuth.skip_id_sig = TRUE))
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       Sys.time = function() fixed_now,
       .package = "base",
       shinyOAuth:::validate_id_token(client, jwt)
@@ -445,7 +445,7 @@ test_that("ID tokens expire at the exact exp boundary", {
 })
 
 test_that("signed RS256 temporal boundaries respect package leeway", {
-  testthat::skip_if_not_installed("jose")
+  skip_if_not_installed("jose")
 
   client <- mk_client()
   client@provider@leeway <- 120
@@ -481,7 +481,7 @@ test_that("signed RS256 temporal boundaries respect package leeway", {
   }
 
   validate_signed <- function(jwt) {
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       fetch_jwks = function(...) jwks,
       .package = "shinyOAuth",
       shinyOAuth:::validate_id_token(client, jwt)
@@ -489,27 +489,27 @@ test_that("signed RS256 temporal boundaries respect package leeway", {
   }
 
   jwt1 <- sign_rs256(modifyList(base_claims, list(exp = now - 61)))
-  testthat::expect_silent(validate_signed(jwt1))
+  expect_silent(validate_signed(jwt1))
 
   jwt2 <- sign_rs256(modifyList(base_claims, list(nbf = now + 61)))
-  testthat::expect_silent(validate_signed(jwt2))
+  expect_silent(validate_signed(jwt2))
 
   jwt3 <- sign_rs256(modifyList(base_claims, list(exp = now - 121)))
-  testthat::expect_error(
+  expect_error(
     validate_signed(jwt3),
     class = "shinyOAuth_id_token_error",
     regexp = "expired"
   )
 
   jwt4 <- sign_rs256(modifyList(base_claims, list(nbf = now + 130)))
-  testthat::expect_error(
+  expect_error(
     validate_signed(jwt4),
     class = "shinyOAuth_id_token_error",
     regexp = "not yet valid"
   )
 
   jwt5 <- sign_rs256(modifyList(base_claims, list(iat = now + 130)))
-  testthat::expect_error(
+  expect_error(
     validate_signed(jwt5),
     class = "shinyOAuth_id_token_error",
     regexp = "issued in the future"
@@ -517,7 +517,7 @@ test_that("signed RS256 temporal boundaries respect package leeway", {
 })
 
 test_that("signed HS256 exp boundary respects package leeway", {
-  testthat::skip_if_not_installed("jose")
+  skip_if_not_installed("jose")
 
   withr::local_options(list(shinyOAuth.allow_hs = TRUE))
 
@@ -563,10 +563,10 @@ test_that("signed HS256 exp boundary respects package leeway", {
     base_claims,
     list(exp = now - 61, iat = now - 300)
   ))
-  testthat::expect_silent(shinyOAuth:::validate_id_token(client, jwt1))
+  expect_silent(shinyOAuth:::validate_id_token(client, jwt1))
 
   jwt2 <- sign_hs256(modifyList(base_claims, list(exp = now - 121)))
-  testthat::expect_error(
+  expect_error(
     shinyOAuth:::validate_id_token(client, jwt2),
     class = "shinyOAuth_id_token_error",
     regexp = "expired"
@@ -574,7 +574,7 @@ test_that("signed HS256 exp boundary respects package leeway", {
 })
 
 test_that("verify_hmac_jws_signature_no_time accepts valid HS256 and rejects tampering", {
-  testthat::skip_if_not_installed("jose")
+  skip_if_not_installed("jose")
 
   secret <- paste(rep("s", 32L), collapse = "")
   now <- floor(as.numeric(Sys.time()))
@@ -610,7 +610,7 @@ test_that("verify_hmac_jws_signature_no_time accepts valid HS256 and rejects tam
 })
 
 test_that("verify_jws_signature_no_time enforces exact JOSE ECDSA signature widths", {
-  testthat::skip_if_not_installed("jose")
+  skip_if_not_installed("jose")
 
   alg_cases <- list(
     list(alg = "ES256", curve = "P-256", width = 64L),
@@ -622,7 +622,7 @@ test_that("verify_jws_signature_no_time enforces exact JOSE ECDSA signature widt
   for (case in alg_cases) {
     key <- try(openssl::ec_keygen(curve = case[["curve"]]), silent = TRUE)
     if (inherits(key, "try-error")) {
-      testthat::skip(paste(
+      skip(paste(
         "EC key generation not supported for",
         case[["curve"]]
       ))

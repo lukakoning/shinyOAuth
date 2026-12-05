@@ -212,8 +212,8 @@ test_that("different host policies produce separate cache entries preventing cro
 })
 
 test_that("fetch_jwks stores jwks_uri_host in cache entry", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   rsa_jwk <- make_host_policy_rsa_jwk(kid = "k1")
   good_jwks <- list(keys = list(rsa_jwk))
@@ -253,8 +253,8 @@ test_that("fetch_jwks stores jwks_uri_host in cache entry", {
 })
 
 test_that("fetch_jwks supports RFC 8414 metadata URLs for issuer paths", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   rsa_jwk <- make_host_policy_rsa_jwk(kid = "k1")
   good_jwks <- list(keys = list(rsa_jwk))
@@ -293,8 +293,8 @@ test_that("fetch_jwks supports RFC 8414 metadata URLs for issuer paths", {
 })
 
 test_that("fetch_jwks honors explicit provider jwks_uri override", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   rsa_jwk <- make_host_policy_rsa_jwk(kid = "k1")
   good_jwks <- list(keys = list(rsa_jwk))
@@ -338,8 +338,8 @@ test_that("fetch_jwks honors explicit provider jwks_uri override", {
 })
 
 test_that("oidc discovery preserves jwks_uri for runtime verification", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   rsa_jwk <- make_host_policy_rsa_jwk(kid = "k1")
   good_jwks <- list(keys = list(rsa_jwk))
@@ -392,8 +392,8 @@ test_that("oidc discovery preserves jwks_uri for runtime verification", {
 })
 
 test_that("fetch_jwks rejects discovery issuer mismatch by default", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   rsa_jwk <- make_host_policy_rsa_jwk(kid = "k1")
   good_jwks <- list(keys = list(rsa_jwk))
@@ -430,8 +430,8 @@ test_that("fetch_jwks rejects discovery issuer mismatch by default", {
 })
 
 test_that("fetch_jwks honors provider issuer_match policy", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   rsa_jwk <- make_host_policy_rsa_jwk(kid = "k1")
   good_jwks <- list(keys = list(rsa_jwk))
@@ -476,8 +476,8 @@ test_that("fetch_jwks honors provider issuer_match policy", {
 })
 
 test_that("fetch_jwks does not reuse cached entry after global host allowlist tightens", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   rsa_jwk <- make_host_policy_rsa_jwk(kid = "k1")
   good_jwks <- list(keys = list(rsa_jwk))

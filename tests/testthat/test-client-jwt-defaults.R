@@ -1,5 +1,5 @@
-testthat::test_that("private_key_jwt picks EC-compatible default alg", {
-  testthat::skip_if_not_installed("jose")
+test_that("private_key_jwt picks EC-compatible default alg", {
+  skip_if_not_installed("jose")
   prov <- oauth_provider(
     name = "example",
     auth_url = "https://example.com/auth",
@@ -33,14 +33,14 @@ testthat::test_that("private_key_jwt picks EC-compatible default alg", {
     )
 
     captured <- NULL
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       req_body_form = function(req, ...) {
         captured <<- list(...)
         req
       },
       .package = "httr2"
     )
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       req_with_retry = function(req, ...) {
         httr2::response(
           url = cli@provider@token_url,
@@ -58,34 +58,34 @@ testthat::test_that("private_key_jwt picks EC-compatible default alg", {
       code = "code",
       code_verifier = "ver"
     )
-    testthat::expect_equal(ts[["access_token"]], "at", info = curve)
+    expect_equal(ts[["access_token"]], "at", info = curve)
     assertion <- captured[["client_assertion"]]
     header_json <- shinyOAuth:::base64url_decode(
       strsplit(assertion, ".", fixed = TRUE)[[1]][1]
     )
     hdr <- shinyOAuth:::parse_jwt_header(assertion)
-    testthat::expect_identical(
+    expect_identical(
       toupper(hdr[["typ"]]),
       "JWT",
       info = curve
     )
-    testthat::expect_identical(
+    expect_identical(
       toupper(hdr[["alg"]]),
       curves[[curve]],
       info = curve
     )
-    testthat::expect_false(
+    expect_false(
       grepl('"kid"', header_json, fixed = TRUE),
       info = curve
     )
   }
 
   if (!ran_curve) {
-    testthat::skip("EC key generation not supported on this platform")
+    skip("EC key generation not supported on this platform")
   }
 })
 
-testthat::test_that("JWT client assertions fall back to token_url without issuer", {
+test_that("JWT client assertions fall back to token_url without issuer", {
   prov <- oauth_provider(
     name = "example",
     auth_url = "https://example.com/auth",
@@ -107,14 +107,14 @@ testthat::test_that("JWT client assertions fall back to token_url without issuer
   )
 
   captured <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_body_form = function(req, ...) {
       captured <<- list(...)
       req
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = cli@provider@token_url,
@@ -133,8 +133,8 @@ testthat::test_that("JWT client assertions fall back to token_url without issuer
     code_verifier = "ver"
   )
 
-  testthat::expect_equal(ts[["access_token"]], "at")
-  testthat::expect_identical(
+  expect_equal(ts[["access_token"]], "at")
+  expect_identical(
     shinyOAuth:::parse_jwt_payload(
       captured[["client_assertion"]]
     )[["aud"]],

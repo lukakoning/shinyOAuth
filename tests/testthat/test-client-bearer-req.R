@@ -89,9 +89,9 @@ test_that("resource helpers preserve valid extension methods and method inferenc
 })
 
 test_that("resource_req rejects TRACE for raw Bearer tokens before auth", {
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     build_client_bearer_authorized_request = function(...) {
-      testthat::fail("authentication must not be attached to TRACE")
+      fail("authentication must not be attached to TRACE")
     },
     .package = "shinyOAuth"
   )
@@ -160,7 +160,7 @@ test_that("perform_resource_req rejects prebuilt TRACK requests", {
 })
 
 test_that("resource_req builds authorized request from string", {
-  testthat::skip_if_not_installed("webfakes")
+  skip_if_not_installed("webfakes")
 
   app <- webfakes::new_app()
   app[["get"]]("/v1/items", function(req, res) {
@@ -195,7 +195,7 @@ test_that("resource_req builds authorized request from string", {
 })
 
 test_that("resource_req accepts OAuthToken and sets headers/query/method", {
-  testthat::skip_if_not_installed("webfakes")
+  skip_if_not_installed("webfakes")
 
   app <- webfakes::new_app()
   app[["post"]]("/resource", function(req, res) {
@@ -318,7 +318,7 @@ test_that("resource_req allows redirects when follow_redirect = TRUE", {
 })
 
 test_that("resource_req does not follow redirects by default (token leak prevention)", {
-  testthat::skip_if_not_installed("webfakes")
+  skip_if_not_installed("webfakes")
 
   app <- webfakes::new_app()
   # Endpoint that issues a redirect
@@ -350,7 +350,7 @@ test_that("resource_req does not follow redirects by default (token leak prevent
 })
 
 test_that("resource_req follows redirects when follow_redirect = TRUE", {
-  testthat::skip_if_not_installed("webfakes")
+  skip_if_not_installed("webfakes")
 
   app <- webfakes::new_app()
   app[["get"]]("/redirect-me", function(req, res) {
@@ -385,7 +385,7 @@ test_that("perform_resource_req infers idempotency from method", {
     seen <- new.env(parent = emptyenv())
     seen[["idempotent"]] <- NULL
 
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       req_with_retry = function(req, idempotent = TRUE) {
         seen[["idempotent"]] <- idempotent
         httr2::response(
@@ -396,7 +396,7 @@ test_that("perform_resource_req infers idempotency from method", {
         )
       },
       req_with_dpop_retry = function(...) {
-        testthat::fail("DPoP retry helper should not be called for Bearer")
+        fail("DPoP retry helper should not be called for Bearer")
       },
       .package = "shinyOAuth"
     )
@@ -446,7 +446,7 @@ test_that("perform_resource_req accepts prebuilt httr2 requests", {
   seen[["x_from_req"]] <- NULL
   seen[["x_extra"]] <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, idempotent = TRUE) {
       dry <- httr2::req_dry_run(req, quiet = TRUE, redact_headers = FALSE)
       seen[["idempotent"]] <- idempotent
@@ -463,7 +463,7 @@ test_that("perform_resource_req accepts prebuilt httr2 requests", {
       )
     },
     req_with_dpop_retry = function(...) {
-      testthat::fail("DPoP retry helper should not be called for Bearer")
+      fail("DPoP retry helper should not be called for Bearer")
     },
     .package = "shinyOAuth"
   )
@@ -523,7 +523,7 @@ test_that("perform_resource_req preserves original request body query and option
   seen[["content_type"]] <- NULL
   seen[["low_speed_time"]] <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, idempotent = TRUE) {
       dry <- httr2::req_dry_run(req, quiet = TRUE, redact_headers = FALSE)
       seen[["idempotent"]] <- idempotent
@@ -539,7 +539,7 @@ test_that("perform_resource_req preserves original request body query and option
       )
     },
     req_with_dpop_retry = function(...) {
-      testthat::fail("DPoP retry helper should not be called for Bearer")
+      fail("DPoP retry helper should not be called for Bearer")
     },
     .package = "shinyOAuth"
   )
@@ -582,7 +582,7 @@ test_that("prebuilt body requests consistently infer POST", {
 
   for (request_name in names(requests)) {
     seen <- new.env(parent = emptyenv())
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       req_with_retry = function(req, idempotent = TRUE) {
         seen[["method"]] <- req[["method"]]
         seen[["wire_method"]] <- httr2::req_dry_run(req, quiet = TRUE)[[
@@ -610,7 +610,7 @@ test_that("prebuilt body requests consistently infer POST", {
 test_that("perform_client_bearer_req is a deprecated alias for perform_resource_req", {
   withr::local_options(lifecycle_verbosity = "warning")
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, idempotent = TRUE) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -620,7 +620,7 @@ test_that("perform_client_bearer_req is a deprecated alias for perform_resource_
       )
     },
     req_with_dpop_retry = function(...) {
-      testthat::fail("DPoP retry helper should not be called for Bearer")
+      fail("DPoP retry helper should not be called for Bearer")
     },
     .package = "shinyOAuth"
   )
@@ -656,7 +656,7 @@ test_that("deprecated performer preserves a prebuilt request method", {
   seen[["method"]] <- NULL
   seen[["idempotent"]] <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, idempotent = TRUE) {
       seen[["method"]] <- req[["method"]]
       seen[["idempotent"]] <- idempotent
@@ -687,7 +687,7 @@ test_that("perform_resource_req uses DPoP retry helper for DPoP tokens", {
   seen[["nonce"]] <- NULL
   seen[["authorization"]] <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(
       req,
       client,
@@ -709,7 +709,7 @@ test_that("perform_resource_req uses DPoP retry helper for DPoP tokens", {
       )
     },
     req_with_retry = function(...) {
-      testthat::fail("Bearer retry helper should not be called for DPoP")
+      fail("Bearer retry helper should not be called for DPoP")
     },
     .package = "shinyOAuth"
   )
@@ -743,7 +743,7 @@ test_that("perform_resource_req accepts prebuilt DPoP httr2 requests", {
   seen[["url"]] <- NULL
   seen[["x_from_req"]] <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(
       req,
       client,
@@ -770,7 +770,7 @@ test_that("perform_resource_req accepts prebuilt DPoP httr2 requests", {
       )
     },
     req_with_retry = function(...) {
-      testthat::fail("Bearer retry helper should not be called for DPoP")
+      fail("Bearer retry helper should not be called for DPoP")
     },
     .package = "shinyOAuth"
   )
@@ -810,7 +810,7 @@ test_that("perform_resource_req preserves original DPoP request body query and o
   seen[["htu"]] <- NULL
   seen[["htm"]] <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(
       req,
       client,
@@ -842,7 +842,7 @@ test_that("perform_resource_req preserves original DPoP request body query and o
       )
     },
     req_with_retry = function(...) {
-      testthat::fail("Bearer retry helper should not be called for DPoP")
+      fail("Bearer retry helper should not be called for DPoP")
     },
     .package = "shinyOAuth"
   )

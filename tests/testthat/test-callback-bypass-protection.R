@@ -69,7 +69,7 @@ test_that("handle_callback enforces state-store consume on every call (replay bl
   enc <- parse_query_param(url, "state")
 
   # First call: stub token swap to succeed
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(access_token = "at", token_type = "Bearer", expires_in = 3600)
     },

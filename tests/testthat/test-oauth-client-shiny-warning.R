@@ -1,7 +1,7 @@
 test_that("oauth_client does not warn outside Shiny", {
   prov <- make_test_provider(use_pkce = TRUE, use_nonce = FALSE)
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     .package = "shinyOAuth",
     .is_test = function() FALSE,
     get_current_shiny_session = function() NULL,
@@ -21,7 +21,7 @@ test_that("oauth_client does not warn outside Shiny", {
 test_that("oauth_client warns when constructed inside Shiny (once per R session)", {
   prov <- make_test_provider(use_pkce = TRUE, use_nonce = FALSE)
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     .package = "shinyOAuth",
     .is_test = function() FALSE,
     get_current_shiny_session = function() list(id = "dummy"),

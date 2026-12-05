@@ -23,7 +23,7 @@ method_case_discover <- function(
     oauth_provider_oauth_discover
   }
   withr::local_options(shinyOAuth.allowed_hosts = "issuer.example")
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = req[["url"]],

@@ -7,9 +7,9 @@ make_deferred_promise <- function() {
   control
 }
 
-testthat::test_that("logout invalidates a pending async login", {
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("later")
+test_that("logout invalidates a pending async login", {
+  skip_if_not_installed("promises")
+  skip_if_not_installed("later")
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -28,7 +28,7 @@ testthat::test_that("logout invalidates a pending async login", {
       url <- values[["build_auth_url"]]()
       state <- parse_query_param(url, "state")
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         prepare_client_for_worker = function(client) client,
         async_dispatch = function(...) login[["promise"]],
         revoke_token = function(oauth_client, token, token_kind, ...) {
@@ -49,17 +49,17 @@ testthat::test_that("logout invalidates a pending async login", {
       )
 
       session[["flushReact"]]()
-      testthat::expect_null(values[["token"]])
-      testthat::expect_identical(values[["error"]], "logged_out")
-      testthat::expect_false(isTRUE(values[["authenticated"]]))
-      testthat::expect_setequal(revoked, c("refresh", "access"))
+      expect_null(values[["token"]])
+      expect_identical(values[["error"]], "logged_out")
+      expect_false(isTRUE(values[["authenticated"]]))
+      expect_setequal(revoked, c("refresh", "access"))
     }
   )
 })
 
-testthat::test_that("logout invalidates pending refresh and releases its flag", {
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("later")
+test_that("logout invalidates pending refresh and releases its flag", {
+  skip_if_not_installed("promises")
+  skip_if_not_installed("later")
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -78,7 +78,7 @@ testthat::test_that("logout invalidates pending refresh and releases its flag", 
       refresh_check_interval = 100
     ),
     expr = {
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         refresh_token_dispatch = function(...) refresh[["promise"]],
         revoke_token = function(oauth_client, token, token_kind, ...) {
           revoked <<- c(
@@ -101,7 +101,7 @@ testthat::test_that("logout invalidates pending refresh and releases its flag", 
           )
 
           values[["logout"]]()
-          testthat::expect_false(isTRUE(values[["refresh_in_progress"]]))
+          expect_false(isTRUE(values[["refresh_in_progress"]]))
 
           refresh[["resolve"]](OAuthToken(
             access_token = "stale-refresh-result",
@@ -116,16 +116,16 @@ testthat::test_that("logout invalidates pending refresh and releases its flag", 
       )
 
       session[["flushReact"]]()
-      testthat::expect_null(values[["token"]])
-      testthat::expect_identical(values[["error"]], "logged_out")
-      testthat::expect_false(isTRUE(values[["refresh_in_progress"]]))
+      expect_null(values[["token"]])
+      expect_identical(values[["error"]], "logged_out")
+      expect_false(isTRUE(values[["refresh_in_progress"]]))
     }
   )
 })
 
-testthat::test_that("old refresh failure cannot clear a replacement login", {
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("later")
+test_that("old refresh failure cannot clear a replacement login", {
+  skip_if_not_installed("promises")
+  skip_if_not_installed("later")
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -147,7 +147,7 @@ testthat::test_that("old refresh failure cannot clear a replacement login", {
       url <- values[["build_auth_url"]]()
       state <- parse_query_param(url, "state")
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         prepare_client_for_worker = function(client) client,
         async_dispatch = function(...) login[["promise"]],
         refresh_token_dispatch = function(...) refresh[["promise"]],
@@ -168,7 +168,7 @@ testthat::test_that("old refresh failure cannot clear a replacement login", {
           values[["logout"]]()
           values[["browser_token"]] <- "__SKIPPED__"
           values[[".process_query"]](paste0("?code=new&state=", state))
-          testthat::expect_false(isTRUE(values[["refresh_in_progress"]]))
+          expect_false(isTRUE(values[["refresh_in_progress"]]))
 
           login[["resolve"]](OAuthToken(
             access_token = "new-login",
@@ -192,16 +192,16 @@ testthat::test_that("old refresh failure cannot clear a replacement login", {
         }
       )
 
-      testthat::expect_identical(values[["token"]]@access_token, "new-login")
-      testthat::expect_null(values[["error"]])
-      testthat::expect_false(isTRUE(values[["refresh_in_progress"]]))
+      expect_identical(values[["token"]]@access_token, "new-login")
+      expect_null(values[["error"]])
+      expect_false(isTRUE(values[["refresh_in_progress"]]))
     }
   )
 })
 
-testthat::test_that("refresh completion requires the same source token", {
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("later")
+test_that("refresh completion requires the same source token", {
+  skip_if_not_installed("promises")
+  skip_if_not_installed("later")
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -219,7 +219,7 @@ testthat::test_that("refresh completion requires the same source token", {
       refresh_check_interval = 100
     ),
     expr = {
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         refresh_token_dispatch = function(...) refresh[["promise"]],
         revoke_token = function(...) invisible(NULL),
         .package = "shinyOAuth",
@@ -251,15 +251,15 @@ testthat::test_that("refresh completion requires the same source token", {
         }
       )
 
-      testthat::expect_identical(values[["token"]]@access_token, "replacement")
-      testthat::expect_false(isTRUE(values[["refresh_in_progress"]]))
+      expect_identical(values[["token"]]@access_token, "replacement")
+      expect_false(isTRUE(values[["refresh_in_progress"]]))
     }
   )
 })
 
-testthat::test_that("reauthentication invalidates a pending refresh", {
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("later")
+test_that("reauthentication invalidates a pending refresh", {
+  skip_if_not_installed("promises")
+  skip_if_not_installed("later")
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -279,7 +279,7 @@ testthat::test_that("reauthentication invalidates a pending refresh", {
       refresh_check_interval = 100
     ),
     expr = {
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         refresh_token_dispatch = function(...) refresh[["promise"]],
         revoke_token = function(oauth_client, token, token_kind, ...) {
           if (identical(token@access_token, "stale")) {
@@ -309,9 +309,9 @@ testthat::test_that("reauthentication invalidates a pending refresh", {
         }
       )
 
-      testthat::expect_null(values[["token"]])
-      testthat::expect_identical(values[["error"]], "reauth_required")
-      testthat::expect_false(isTRUE(values[["refresh_in_progress"]]))
+      expect_null(values[["token"]])
+      expect_identical(values[["error"]], "reauth_required")
+      expect_false(isTRUE(values[["refresh_in_progress"]]))
     }
   )
 })

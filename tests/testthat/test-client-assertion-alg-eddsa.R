@@ -1,4 +1,4 @@
-testthat::test_that("OAuthClient rejects EdDSA with an incompatible private key", {
+test_that("OAuthClient rejects EdDSA with an incompatible private key", {
   prov <- oauth_provider(
     name = "example",
     auth_url = "https://example.com/auth",
@@ -28,7 +28,7 @@ testthat::test_that("OAuthClient rejects EdDSA with an incompatible private key"
 
   key_ec <- try(openssl::ec_keygen(curve = "P-256"), silent = TRUE)
   if (inherits(key_ec, "try-error")) {
-    testthat::skip("EC key generation not supported on this platform")
+    skip("EC key generation not supported on this platform")
   }
 
   expect_error(
@@ -48,10 +48,10 @@ testthat::test_that("OAuthClient rejects EdDSA with an incompatible private key"
   )
 })
 
-testthat::test_that("OAuthClient accepts Ed25519 keys for outbound client assertions", {
+test_that("OAuthClient accepts Ed25519 keys for outbound client assertions", {
   key_ed <- try(openssl::ed25519_keygen(), silent = TRUE)
   if (inherits(key_ed, "try-error")) {
-    testthat::skip("Ed25519 key generation not supported on this platform")
+    skip("Ed25519 key generation not supported on this platform")
   }
 
   prov <- oauth_provider(
@@ -78,7 +78,7 @@ testthat::test_that("OAuthClient accepts Ed25519 keys for outbound client assert
   )
 })
 
-testthat::test_that("build_client_assertion rejects incompatible resolved algs", {
+test_that("build_client_assertion rejects incompatible resolved algs", {
   prov <- oauth_provider(
     name = "example",
     auth_url = "https://example.com/auth",
@@ -99,7 +99,7 @@ testthat::test_that("build_client_assertion rejects incompatible resolved algs",
     scopes = c("openid")
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     choose_default_alg_for_private_key = function(key) {
       "EdDSA"
     },

@@ -1,4 +1,4 @@
-testthat::test_that("expired token marks token_stale in indefinite_session", {
+test_that("expired token marks token_stale in indefinite_session", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -23,8 +23,8 @@ testthat::test_that("expired token marks token_stale in indefinite_session", {
       values[["token"]] <- t
       session[["flushReact"]]()
       # In indefinite_session mode we keep token but mark stale
-      testthat::expect_true(isTRUE(values[["authenticated"]]))
-      testthat::expect_true(
+      expect_true(isTRUE(values[["authenticated"]]))
+      expect_true(
         is.logical(values[["token_stale"]]) && isTRUE(values[["token_stale"]])
       )
 
@@ -36,7 +36,7 @@ testthat::test_that("expired token marks token_stale in indefinite_session", {
         id_token = NA_character_
       )
       session[["flushReact"]]()
-      testthat::expect_false(isTRUE(values[["token_stale"]]))
+      expect_false(isTRUE(values[["token_stale"]]))
     }
   )
 })

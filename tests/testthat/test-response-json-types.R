@@ -30,7 +30,7 @@ test_that("OIDC UserInfo validates JSON scalars and preserves profile arrays", {
   cli@provider@issuer <- "https://example.com"
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   body <- '{}'
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(...) {
       httr2::response(
         status_code = 200L,

@@ -285,9 +285,9 @@ test_that("handle_callback validates browser token, PKCE verifier, and nonce", {
   id_token <- build_dummy_jwt(list(sub = "u"))
 
   # Stub token exchange to avoid network: we need PKCE verifier present
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
-      testthat::expect_true(
+      expect_true(
         shinyOAuth:::validate_code_verifier(code_verifier) %||% TRUE
       )
       # Provider has an issuer (OIDC-like), so default policy enforces Bearer
@@ -309,7 +309,7 @@ test_that("handle_callback validates browser token, PKCE verifier, and nonce", {
     ) {
       # Pretend success if expected_nonce non-empty
       if (isTRUE(client@provider@use_nonce)) {
-        testthat::expect_true(
+        expect_true(
           is.character(expected_nonce) && nzchar(expected_nonce)
         )
       }
@@ -357,7 +357,7 @@ test_that("handle_callback rejects oversized payload before hashing/auditing", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
 
   digested <- FALSE
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     string_digest = function(x) {
       digested <<- TRUE
       "digest"
@@ -383,7 +383,7 @@ test_that("handle_callback rejects oversized browser_token before hashing/auditi
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
 
   digested <- FALSE
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     string_digest = function(x) {
       digested <<- TRUE
       "digest"
@@ -412,7 +412,7 @@ test_that("state store is single-use during handle_callback", {
   enc <- parse_query_param(url, "state")
 
   # First callback consumes state key and succeeds through stub
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(access_token = "at", token_type = "Bearer", expires_in = 1)
     },
@@ -600,7 +600,7 @@ test_that("handle_callback fails when nonce is malformed (not NULL)", {
   cli@state_store[["set"]](key, ssv)
 
   # Stub token swap to avoid network (nonce validation happens after swap)
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -635,7 +635,7 @@ test_that("handle_callback fails when nonce is malformed (not NULL)", {
   ssv2[["nonce"]] <- "abc!defghijklmnopqrstuvwxyz"
   cli@state_store[["set"]](key2, ssv2)
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",

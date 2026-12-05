@@ -1,4 +1,4 @@
-testthat::test_that("OAuthClient requires redirect_uri to be absolute", {
+test_that("OAuthClient requires redirect_uri to be absolute", {
   prov <- oauth_provider(
     name = "t",
     auth_url = "https://example.com/auth",
@@ -6,7 +6,7 @@ testthat::test_that("OAuthClient requires redirect_uri to be absolute", {
     token_auth_style = "header"
   )
 
-  testthat::expect_error(
+  expect_error(
     oauth_client(
       provider = prov,
       client_id = "id",
@@ -17,8 +17,8 @@ testthat::test_that("OAuthClient requires redirect_uri to be absolute", {
   )
 })
 
-testthat::test_that("OAuthProvider requires endpoint URLs to be absolute", {
-  testthat::expect_error(
+test_that("OAuthProvider requires endpoint URLs to be absolute", {
+  expect_error(
     oauth_provider(
       name = "t",
       auth_url = "example.com/auth",
@@ -27,7 +27,7 @@ testthat::test_that("OAuthProvider requires endpoint URLs to be absolute", {
     "auth_url must be an absolute URL"
   )
 
-  testthat::expect_error(
+  expect_error(
     oauth_provider(
       name = "t",
       auth_url = "https://example.com/auth",
@@ -37,7 +37,7 @@ testthat::test_that("OAuthProvider requires endpoint URLs to be absolute", {
   )
 })
 
-testthat::test_that("OAuthProvider preserves endpoint path semantics", {
+test_that("OAuthProvider preserves endpoint path semantics", {
   endpoints <- list(
     auth_url = "https://example.com/tenant//authorize",
     token_url = "https://example.com/tenant//token",
@@ -59,19 +59,19 @@ testthat::test_that("OAuthProvider preserves endpoint path semantics", {
   )
 
   for (name in names(endpoints)) {
-    testthat::expect_identical(
+    expect_identical(
       S7::prop(provider, name),
       endpoints[[name]],
       info = name
     )
   }
-  testthat::expect_identical(
+  expect_identical(
     provider@mtls_endpoint_aliases[["token_endpoint"]],
     alias
   )
 })
 
-testthat::test_that("OAuthProvider rejects endpoint URLs with fragments", {
+test_that("OAuthProvider rejects endpoint URLs with fragments", {
   base_args <- list(
     name = "t",
     auth_url = "https://example.com/auth",
@@ -135,14 +135,14 @@ testthat::test_that("OAuthProvider rejects endpoint URLs with fragments", {
   )
 
   for (case in fragment_cases) {
-    testthat::expect_error(
+    expect_error(
       do.call(oauth_provider, case[["args"]]),
       regexp = case[["regexp"]]
     )
   }
 })
 
-testthat::test_that("OAuthClient rejects redirect_uri with fragment", {
+test_that("OAuthClient rejects redirect_uri with fragment", {
   prov <- oauth_provider(
     name = "t",
     auth_url = "https://example.com/auth",
@@ -150,7 +150,7 @@ testthat::test_that("OAuthClient rejects redirect_uri with fragment", {
     token_auth_style = "header"
   )
 
-  testthat::expect_error(
+  expect_error(
     oauth_client(
       provider = prov,
       client_id = "id",
@@ -161,8 +161,8 @@ testthat::test_that("OAuthClient rejects redirect_uri with fragment", {
   )
 })
 
-testthat::test_that("OAuthProvider rejects issuer with query component", {
-  testthat::expect_error(
+test_that("OAuthProvider rejects issuer with query component", {
+  expect_error(
     oauth_provider(
       name = "t",
       auth_url = "https://example.com/auth",
@@ -173,8 +173,8 @@ testthat::test_that("OAuthProvider rejects issuer with query component", {
   )
 })
 
-testthat::test_that("OAuthProvider rejects issuer with fragment component", {
-  testthat::expect_error(
+test_that("OAuthProvider rejects issuer with fragment component", {
+  expect_error(
     oauth_provider(
       name = "t",
       auth_url = "https://example.com/auth",
@@ -185,36 +185,36 @@ testthat::test_that("OAuthProvider rejects issuer with fragment component", {
   )
 })
 
-testthat::test_that("OAuthProvider accepts issuer without query/fragment", {
+test_that("OAuthProvider accepts issuer without query/fragment", {
   prov <- oauth_provider(
     name = "t",
     auth_url = "https://example.com/auth",
     token_url = "https://example.com/token",
     issuer = "https://idp.example.com/realms/test"
   )
-  testthat::expect_equal(prov@issuer, "https://idp.example.com/realms/test")
+  expect_equal(prov@issuer, "https://idp.example.com/realms/test")
 })
 
-testthat::test_that("OIDC discovery issuer must be absolute", {
+test_that("OIDC discovery issuer must be absolute", {
   f <- shinyOAuth:::.discover_assert_valid_issuer
-  testthat::expect_error(
+  expect_error(
     f("localhost:8100"),
     class = "shinyOAuth_input_error"
   )
 })
 
-testthat::test_that("OIDC HTTP loopback URLs require explicit development opt-in", {
-  testthat::expect_error(
+test_that("OIDC HTTP loopback URLs require explicit development opt-in", {
+  expect_error(
     shinyOAuth:::.discover_assert_valid_issuer("http://127.0.0.1:8080"),
     class = "shinyOAuth_input_error",
     regexp = "must use HTTPS"
   )
 
   withr::local_options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
-  testthat::expect_no_error(
+  expect_no_error(
     shinyOAuth:::.discover_assert_valid_issuer("http://127.0.0.1:8080")
   )
-  testthat::expect_no_error(
+  expect_no_error(
     shinyOAuth:::.discover_validate_endpoints(
       list(
         auth_url = "http://localhost:8080/auth",
@@ -227,7 +227,7 @@ testthat::test_that("OIDC HTTP loopback URLs require explicit development opt-in
       NULL
     )
   )
-  testthat::expect_error(
+  expect_error(
     shinyOAuth:::.discover_require_https(
       "http://provider.example.com/token",
       "OIDC token endpoint"
@@ -237,30 +237,30 @@ testthat::test_that("OIDC HTTP loopback URLs require explicit development opt-in
   )
 })
 
-testthat::test_that("OIDC discovery rejects issuer query component", {
+test_that("OIDC discovery rejects issuer query component", {
   f <- shinyOAuth:::.discover_assert_valid_issuer
 
-  testthat::expect_error(
+  expect_error(
     f("https://idp.example.com?x=1"),
     class = "shinyOAuth_input_error",
     regexp = "issuer must not contain query or fragment"
   )
 })
 
-testthat::test_that("OIDC discovery rejects issuer fragment component", {
+test_that("OIDC discovery rejects issuer fragment component", {
   f <- shinyOAuth:::.discover_assert_valid_issuer
 
-  testthat::expect_error(
+  expect_error(
     f("https://idp.example.com#frag"),
     class = "shinyOAuth_input_error",
     regexp = "issuer must not contain query or fragment"
   )
 })
 
-testthat::test_that("validate_endpoint rejects non-scalar endpoint values", {
+test_that("validate_endpoint rejects non-scalar endpoint values", {
   f <- shinyOAuth:::validate_endpoint
 
-  testthat::expect_error(
+  expect_error(
     f(
       c("https://example.com/auth", "https://example.com/token"),
       "example.com"
@@ -269,7 +269,7 @@ testthat::test_that("validate_endpoint rejects non-scalar endpoint values", {
     regexp = "Endpoint must be an absolute URL"
   )
 
-  testthat::expect_error(
+  expect_error(
     f(
       list("https://example.com/auth", "https://example.com/token"),
       "example.com"
@@ -278,8 +278,8 @@ testthat::test_that("validate_endpoint rejects non-scalar endpoint values", {
     regexp = "Endpoint must be an absolute URL"
   )
 
-  testthat::expect_no_error(f(NA_character_, "example.com"))
-  testthat::expect_no_error(f("", "example.com"))
+  expect_no_error(f(NA_character_, "example.com"))
+  expect_no_error(f("", "example.com"))
 })
 test_that("endpoint validation rejects even empty fragment components", {
   for (suffix in c("#", "#fragment")) {

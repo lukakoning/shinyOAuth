@@ -1,7 +1,7 @@
-testthat::test_that("package audit calls use the authoritative registry", {
+test_that("package audit calls use the authoritative registry", {
   registry <- shinyOAuth:::audit_event_registry()
-  r_dir <- testthat::test_path("..", "..", "R")
-  testthat::skip_if_not(dir.exists(r_dir), "Package R sources are unavailable")
+  r_dir <- test_path("..", "..", "R")
+  skip_if_not(dir.exists(r_dir), "Package R sources are unavailable")
 
   source_text <- paste(
     vapply(
@@ -25,15 +25,15 @@ testthat::test_that("package audit calls use the authoritative registry", {
     matches
   ))
 
-  testthat::expect_true(all(literal_types %in% registry))
-  testthat::expect_error(
+  expect_true(all(literal_types %in% registry))
+  expect_error(
     shinyOAuth:::audit_event("unregistered_production_event"),
     class = "shinyOAuth_config_error",
     regexp = "Unregistered"
   )
 })
 
-testthat::test_that("representative real producers emit required audit events", {
+test_that("representative real producers emit required audit events", {
   withr::local_options(list(
     shinyOAuth.skip_browser_token = TRUE,
     shinyOAuth.otel_logging_enabled = FALSE
@@ -62,7 +62,7 @@ testthat::test_that("representative real producers emit required audit events", 
   {
     btok <- valid_browser_token()
     url <- prepare_call(cli, browser_token = btok)
-    testthat::expect_true(is.character(url) && nzchar(url))
+    expect_true(is.character(url) && nzchar(url))
   }
 
   # 2) handle_callback: browser token mismatch -> audit_callback_validation_failed
@@ -70,7 +70,7 @@ testthat::test_that("representative real producers emit required audit events", 
     btok <- valid_browser_token()
     enc <- parse_query_param(prepare_call(cli, browser_token = btok), "state")
     bad_btok <- sub("^..", "ff", btok) # keep valid shape; mismatch ensures state error path
-    testthat::expect_error(
+    expect_error(
       handle_callback(
         cli,
         code = "c1",
@@ -81,10 +81,10 @@ testthat::test_that("representative real producers emit required audit events", 
     )
 
     seen_after_failure <- audit_types(events)
-    testthat::expect_true(
+    expect_true(
       "audit_callback_validation_failed" %in% seen_after_failure
     )
-    testthat::expect_false(
+    expect_false(
       "audit_callback_validation_success" %in% seen_after_failure
     )
   }
@@ -93,7 +93,7 @@ testthat::test_that("representative real producers emit required audit events", 
   {
     btok <- valid_browser_token()
     enc <- parse_query_param(prepare_call(cli, browser_token = btok), "state")
-    tok <- testthat::with_mocked_bindings(
+    tok <- with_mocked_bindings(
       swap_code_for_token_set = function(client, code, code_verifier) {
         list(access_token = "t", token_type = "Bearer", expires_in = 3600)
       },
@@ -102,7 +102,7 @@ testthat::test_that("representative real producers emit required audit events", 
         handle_callback(cli, code = "ok", state = enc, browser_token = btok)
       }
     )
-    testthat::expect_true(S7::S7_inherits(tok, OAuthToken))
+    expect_true(S7::S7_inherits(tok, OAuthToken))
   }
 
   # 4) Module-level failures: token_exchange_error + audit_login_failed -------
@@ -125,7 +125,7 @@ testthat::test_that("representative real producers emit required audit events", 
         indefinite_session = TRUE
       ),
       expr = {
-        testthat::with_mocked_bindings(
+        with_mocked_bindings(
           swap_code_for_token_set = function(client, code, code_verifier) {
             rlang::abort("boom")
           },
@@ -191,7 +191,7 @@ testthat::test_that("representative real producers emit required audit events", 
   # 7) State failures: audit_state_parse_failure ------------------------------
   {
     key <- paste(rep("k", 40), collapse = "")
-    testthat::expect_error(
+    expect_error(
       state_decrypt_gcm("***", key = key),
       class = "shinyOAuth_state_error"
     )
@@ -217,7 +217,7 @@ testthat::test_that("representative real producers emit required audit events", 
     )
 
     # Stub HTTP to avoid network and drive both code paths deterministically
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       req_with_retry = function(req, ...) {
         # Return success responses; body content depends on URL
         url <- req[["url"]] %||% ""
@@ -251,7 +251,7 @@ testthat::test_that("representative real producers emit required audit events", 
 
     # Call get_userinfo() directly -> audit_userinfo
     ui <- get_userinfo(cli2, token = "at")
-    testthat::expect_true(is.list(ui))
+    expect_true(is.list(ui))
 
     # Call refresh_token() -> audit_token_refresh
     t <- OAuthToken(
@@ -261,7 +261,7 @@ testthat::test_that("representative real producers emit required audit events", 
       id_token = NA_character_
     )
     t2 <- refresh_token(cli2, t, async = FALSE, introspect = FALSE)
-    testthat::expect_true(S7::S7_inherits(t2, OAuthToken))
+    expect_true(S7::S7_inherits(t2, OAuthToken))
   }
 
   # These assertions contain only real producer events. Catalog probes cannot
@@ -284,7 +284,7 @@ testthat::test_that("representative real producers emit required audit events", 
       "userinfo"
     )
   )
-  testthat::expect_length(setdiff(required, audit_types(events)), 0L)
+  expect_length(setdiff(required, audit_types(events)), 0L)
   success <- Filter(
     function(e) identical(e[["type"]], "audit_login_success"),
     events
@@ -302,19 +302,19 @@ testthat::test_that("representative real producers emit required audit events", 
     ),
     types
   )
-  testthat::expect_false(anyNA(ordered))
-  testthat::expect_true(all(diff(ordered) > 0))
+  expect_false(anyNA(ordered))
+  expect_true(all(diff(ordered) > 0))
   validation <- Filter(
     function(e) identical(e[["type"]], "audit_callback_validation_success"),
     transaction
   )[[1L]]
-  testthat::expect_true(
+  expect_true(
     is.character(validation[["state_digest"]]) &&
       nzchar(validation[["state_digest"]])
   )
 })
 
-testthat::test_that("audit registry entries serialize and have documentation", {
+test_that("audit registry entries serialize and have documentation", {
   events <- list()
   withr::local_options(list(
     shinyOAuth.otel_logging_enabled = FALSE,
@@ -331,14 +331,14 @@ testthat::test_that("audit registry entries serialize and have documentation", {
   # Validate that every captured event can be serialized to JSON ---------------
   for (ev in events) {
     j <- jsonlite::toJSON(ev, auto_unbox = TRUE, null = "null")
-    testthat::expect_true(nchar(as.character(j)) > 0)
+    expect_true(nchar(as.character(j)) > 0)
   }
 
   # Require the authoritative registry, not a second hand-maintained subset.
   # Consider only audit_* events (the audit hook also receives error traces)
   seen <- grep("^audit_", audit_types(events), value = TRUE)
   registered <- paste0("audit_", shinyOAuth:::audit_event_registry())
-  testthat::expect_setequal(seen, registered)
+  expect_setequal(seen, registered)
 
   # Ensure documentation lists all events we actually emit ---------------------
   # Locate the audit-logging vignette in source or built locations
@@ -347,7 +347,7 @@ testthat::test_that("audit registry entries serialize and have documentation", {
     file.path("doc", "audit-logging.Rmd"),
     system.file("doc", "audit-logging.Rmd", package = "shinyOAuth"),
     # Also try resolving relative to the tests directory in case wd differs
-    testthat::test_path("..", "..", "vignettes", "audit-logging.Rmd")
+    test_path("..", "..", "vignettes", "audit-logging.Rmd")
   )
   cand <- cand[file.exists(cand) & nzchar(cand)]
   if (!length(cand)) {
@@ -366,7 +366,7 @@ testthat::test_that("audit registry entries serialize and have documentation", {
   }
   # Every registered event type must be documented.
   missing_in_doc <- setdiff(registered, doc_types)
-  testthat::expect(
+  expect(
     length(missing_in_doc) == 0,
     paste(
       "Missing in audit-logging.Rmd:",

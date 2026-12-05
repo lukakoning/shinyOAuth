@@ -3,9 +3,9 @@ withr::local_options(
   .local_envir = environment()
 )
 
-testthat::test_that("discovery allows loopback HTTP with development opt-in", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+test_that("discovery allows loopback HTTP with development opt-in", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
   app <- webfakes::new_app()
 
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
@@ -31,11 +31,11 @@ testthat::test_that("discovery allows loopback HTTP with development opt-in", {
   issuer <- sub("/$", "", srv[["url"]]())
 
   prov <- NULL
-  testthat::expect_no_error({
+  expect_no_error({
     prov <- oauth_provider_oidc_discover(issuer = issuer)
   })
-  testthat::expect_true(S7::S7_inherits(prov, shinyOAuth::OAuthProvider))
-  testthat::expect_true(grepl("^http://127.0.0.1/token", prov@token_url))
+  expect_true(S7::S7_inherits(prov, shinyOAuth::OAuthProvider))
+  expect_true(grepl("^http://127.0.0.1/token", prov@token_url))
 
   # Relative endpoint should be rejected
   app2 <- webfakes::new_app()
@@ -58,7 +58,7 @@ testthat::test_that("discovery allows loopback HTTP with development opt-in", {
   })
   srv2 <- webfakes::local_app_process(app2)
   issuer2 <- sub("/$", "", srv2[["url"]]())
-  testthat::expect_error(
+  expect_error(
     oauth_provider_oidc_discover(issuer = issuer2),
     class = "shinyOAuth_config_error"
   )
@@ -85,14 +85,14 @@ testthat::test_that("discovery allows loopback HTTP with development opt-in", {
   srv3 <- webfakes::local_app_process(app3)
   issuer3 <- sub("/$", "", srv3[["url"]]())
   distributed_provider <- oauth_provider_oidc_discover(issuer = issuer3)
-  testthat::expect_identical(
+  expect_identical(
     distributed_provider@token_url,
     "https://tokens.example.com/token"
   )
 })
 
-testthat::test_that("discovery accepts standard endpoints on distinct secure hosts", {
-  testthat::local_mocked_bindings(
+test_that("discovery accepts standard endpoints on distinct secure hosts", {
+  local_mocked_bindings(
     .discover_fetch_response = function(req, issuer) {
       structure(list(), class = "mock_discovery_response")
     },
@@ -118,7 +118,7 @@ testthat::test_that("discovery accepts standard endpoints on distinct secure hos
     issuer = "https://issuer.example.com"
   )
 
-  testthat::expect_identical(
+  expect_identical(
     unname(c(
       provider@auth_url,
       provider@token_url,
@@ -138,8 +138,8 @@ testthat::test_that("discovery accepts standard endpoints on distinct secure hos
   )
 })
 
-testthat::test_that("explicit allowed_hosts still restricts discovered endpoints", {
-  testthat::local_mocked_bindings(
+test_that("explicit allowed_hosts still restricts discovered endpoints", {
+  local_mocked_bindings(
     .discover_fetch_response = function(req, issuer) {
       structure(list(), class = "mock_discovery_response")
     },
@@ -163,16 +163,16 @@ testthat::test_that("explicit allowed_hosts still restricts discovered endpoints
     )
   ))
 
-  testthat::expect_error(
+  expect_error(
     oauth_provider_oidc_discover(issuer = "https://issuer.example.com"),
     class = "shinyOAuth_config_error",
     regexp = "Endpoint host or scheme not allowed"
   )
 })
 
-testthat::test_that("discovery enforces JWKS host pinning early", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+test_that("discovery enforces JWKS host pinning early", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -194,7 +194,7 @@ testthat::test_that("discovery enforces JWKS host pinning early", {
   srv <- webfakes::local_app_process(app)
   issuer <- sub("/$", "", srv[["url"]]())
 
-  testthat::expect_error(
+  expect_error(
     oauth_provider_oidc_discover(
       issuer = issuer,
       jwks_host_issuer_match = TRUE
@@ -203,8 +203,8 @@ testthat::test_that("discovery enforces JWKS host pinning early", {
   )
 })
 
-testthat::test_that("discovery rejects JWKS issuer subdomains by default", {
-  testthat::local_mocked_bindings(
+test_that("discovery rejects JWKS issuer subdomains by default", {
+  local_mocked_bindings(
     .discover_fetch_response = function(req, issuer) {
       structure(list(), class = "mock_discovery_response")
     },
@@ -222,7 +222,7 @@ testthat::test_that("discovery rejects JWKS issuer subdomains by default", {
     .package = "shinyOAuth"
   )
 
-  testthat::expect_error(
+  expect_error(
     oauth_provider_oidc_discover(
       issuer = "https://issuer.example.com",
       jwks_host_issuer_match = TRUE
@@ -231,8 +231,8 @@ testthat::test_that("discovery rejects JWKS issuer subdomains by default", {
   )
 })
 
-testthat::test_that("discovery rejects non-compliant jwks_uri before JWKS fetch", {
-  testthat::local_mocked_bindings(
+test_that("discovery rejects non-compliant jwks_uri before JWKS fetch", {
+  local_mocked_bindings(
     .discover_fetch_response = function(req, issuer) {
       structure(list(), class = "mock_discovery_response")
     },
@@ -250,7 +250,7 @@ testthat::test_that("discovery rejects non-compliant jwks_uri before JWKS fetch"
     .package = "shinyOAuth"
   )
 
-  testthat::expect_error(
+  expect_error(
     oauth_provider_oidc_discover(
       issuer = "https://issuer.example.com",
       jwks_host_issuer_match = TRUE
@@ -259,8 +259,8 @@ testthat::test_that("discovery rejects non-compliant jwks_uri before JWKS fetch"
   )
 })
 
-testthat::test_that("discovery honors jwks_host_allow_only during early JWKS checks", {
-  testthat::local_mocked_bindings(
+test_that("discovery honors jwks_host_allow_only during early JWKS checks", {
+  local_mocked_bindings(
     .discover_fetch_response = function(req, issuer) {
       structure(list(), class = "mock_discovery_response")
     },
@@ -284,13 +284,13 @@ testthat::test_that("discovery honors jwks_host_allow_only during early JWKS che
     jwks_host_allow_only = "keys.example.com"
   )
 
-  testthat::expect_identical(prov@jwks_host_allow_only, "keys.example.com")
-  testthat::expect_identical(prov@jwks_host_issuer_match, TRUE)
+  expect_identical(prov@jwks_host_allow_only, "keys.example.com")
+  expect_identical(prov@jwks_host_issuer_match, TRUE)
 })
 
-testthat::test_that("discovery always requires jwks_uri", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+test_that("discovery always requires jwks_uri", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -312,13 +312,13 @@ testthat::test_that("discovery always requires jwks_uri", {
   srv <- webfakes::local_app_process(app)
   issuer <- sub("/$", "", srv[["url"]]())
 
-  testthat::expect_error(
+  expect_error(
     oauth_provider_oidc_discover(issuer = issuer),
     class = "shinyOAuth_parse_error",
     regexp = "jwks_uri"
   )
 
-  testthat::expect_error(
+  expect_error(
     oauth_provider_oidc_discover(
       issuer = issuer,
       id_token_validation = FALSE,
@@ -330,9 +330,9 @@ testthat::test_that("discovery always requires jwks_uri", {
   )
 })
 
-testthat::test_that("allowed_hosts option allows cross-host endpoints", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+test_that("allowed_hosts option allows cross-host endpoints", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -361,12 +361,12 @@ testthat::test_that("allowed_hosts option allows cross-host endpoints", {
     issuer = issuer,
     jwks_host_allow_only = "api.example.com"
   )
-  testthat::expect_true(S7::S7_inherits(prov, shinyOAuth::OAuthProvider))
-  testthat::expect_true(grepl("^https://api.example.com/token", prov@token_url))
+  expect_true(S7::S7_inherits(prov, shinyOAuth::OAuthProvider))
+  expect_true(grepl("^https://api.example.com/token", prov@token_url))
 })
 
-testthat::test_that("discovery allows separate-host mTLS aliases by default", {
-  testthat::local_mocked_bindings(
+test_that("discovery allows separate-host mTLS aliases by default", {
+  local_mocked_bindings(
     .discover_fetch_response = function(req, issuer) {
       structure(list(), class = "mock_discovery_response")
     },
@@ -395,22 +395,22 @@ testthat::test_that("discovery allows separate-host mTLS aliases by default", {
     token_auth_style = "tls_client_auth"
   )
 
-  testthat::expect_identical(
+  expect_identical(
     prov@mtls_endpoint_aliases[["token_endpoint"]],
     "https://mtls.example.com/token"
   )
-  testthat::expect_identical(
+  expect_identical(
     prov@mtls_endpoint_aliases[["introspection_endpoint"]],
     "https://mtls.example.com/introspect"
   )
-  testthat::expect_identical(
+  expect_identical(
     prov@mtls_endpoint_aliases[["revocation_endpoint"]],
     "https://mtls.example.com/revoke"
   )
 })
 
-testthat::test_that("discovery allows separate-host mTLS aliases when allowed_hosts permits them", {
-  testthat::local_mocked_bindings(
+test_that("discovery allows separate-host mTLS aliases when allowed_hosts permits them", {
+  local_mocked_bindings(
     .discover_fetch_response = function(req, issuer) {
       structure(list(), class = "mock_discovery_response")
     },
@@ -442,22 +442,22 @@ testthat::test_that("discovery allows separate-host mTLS aliases when allowed_ho
     token_auth_style = "tls_client_auth"
   )
 
-  testthat::expect_identical(
+  expect_identical(
     prov@mtls_endpoint_aliases[["token_endpoint"]],
     "https://mtls.example.com/token"
   )
-  testthat::expect_identical(
+  expect_identical(
     prov@mtls_endpoint_aliases[["introspection_endpoint"]],
     "https://mtls.example.com/introspect"
   )
-  testthat::expect_identical(
+  expect_identical(
     prov@mtls_endpoint_aliases[["revocation_endpoint"]],
     "https://mtls.example.com/revoke"
   )
 })
 
-testthat::test_that("an untrusted mTLS alias only blocks clients that use it", {
-  testthat::local_mocked_bindings(
+test_that("an untrusted mTLS alias only blocks clients that use it", {
+  local_mocked_bindings(
     .discover_fetch_response = function(req, issuer) {
       structure(list(), class = "mock_discovery_response")
     },
@@ -485,7 +485,7 @@ testthat::test_that("an untrusted mTLS alias only blocks clients that use it", {
 
   issuer <- "https://issuer.example.com"
   provider <- oauth_provider_oidc_discover(issuer)
-  testthat::expect_s7_class(
+  expect_s7_class(
     oauth_client(
       provider,
       "client",
@@ -494,11 +494,11 @@ testthat::test_that("an untrusted mTLS alias only blocks clients that use it", {
     ),
     OAuthClient
   )
-  testthat::expect_identical(
+  expect_identical(
     resolve_provider_endpoint_url(provider, "token_endpoint"),
     provider@token_url
   )
-  testthat::expect_error(
+  expect_error(
     resolve_provider_endpoint_url(
       provider,
       "token_endpoint",
@@ -511,7 +511,7 @@ testthat::test_that("an untrusted mTLS alias only blocks clients that use it", {
     issuer,
     token_auth_style = "tls_client_auth"
   )
-  testthat::expect_error(
+  expect_error(
     oauth_client(
       mtls_provider,
       "client",
@@ -521,9 +521,9 @@ testthat::test_that("an untrusted mTLS alias only blocks clients that use it", {
   )
 })
 
-testthat::test_that("discovery rejects non-JSON content-type", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+test_that("discovery rejects non-JSON content-type", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     res[["set_status"]](200)[["set_header"]]("content-type", "text/plain")[[
@@ -533,15 +533,15 @@ testthat::test_that("discovery rejects non-JSON content-type", {
   srv <- webfakes::local_app_process(app)
   issuer <- sub("/$", "", srv[["url"]]())
 
-  testthat::expect_error(
+  expect_error(
     oauth_provider_oidc_discover(issuer = issuer),
     class = "shinyOAuth_parse_error"
   )
 })
 
-testthat::test_that("discovery rejects JSON-like but invalid content-types", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+test_that("discovery rejects JSON-like but invalid content-types", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
@@ -561,16 +561,16 @@ testthat::test_that("discovery rejects JSON-like but invalid content-types", {
   })
   srv <- webfakes::local_app_process(app)
 
-  testthat::expect_error(
+  expect_error(
     oauth_provider_oidc_discover(issuer = sub("/$", "", srv[["url"]]())),
     class = "shinyOAuth_parse_error",
     regexp = "not JSON"
   )
 })
 
-testthat::test_that("discovery rejects duplicate issuer members", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+test_that("discovery rejects duplicate issuer members", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
@@ -589,16 +589,16 @@ testthat::test_that("discovery rejects duplicate issuer members", {
   })
   srv <- webfakes::local_app_process(app)
 
-  testthat::expect_error(
+  expect_error(
     oauth_provider_oidc_discover(issuer = sub("/$", "", srv[["url"]]())),
     class = "shinyOAuth_parse_error",
     regexp = "duplicate member name"
   )
 })
 
-testthat::test_that("discovery errors when S256 is not advertised and plain is not explicit", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+test_that("discovery errors when S256 is not advertised and plain is not explicit", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -621,16 +621,16 @@ testthat::test_that("discovery errors when S256 is not advertised and plain is n
   srv <- webfakes::local_app_process(app)
   issuer <- sub("/$", "", srv[["url"]]())
 
-  testthat::expect_error(
+  expect_error(
     oauth_provider_oidc_discover(issuer = issuer, use_pkce = TRUE),
     class = "shinyOAuth_config_error",
     regexp = "does not advertise PKCE S256 support|pkce_method = 'plain'"
   )
 })
 
-testthat::test_that("discovery rejects invalid explicit pkce_method values", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+test_that("discovery rejects invalid explicit pkce_method values", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -653,7 +653,7 @@ testthat::test_that("discovery rejects invalid explicit pkce_method values", {
   srv <- webfakes::local_app_process(app)
   issuer <- sub("/$", "", srv[["url"]]())
 
-  testthat::expect_error(
+  expect_error(
     oauth_provider_oidc_discover(
       issuer = issuer,
       use_pkce = TRUE,
@@ -664,9 +664,9 @@ testthat::test_that("discovery rejects invalid explicit pkce_method values", {
   )
 })
 
-testthat::test_that("discovery allows explicit plain PKCE downgrade when advertised", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+test_that("discovery allows explicit plain PKCE downgrade when advertised", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -695,12 +695,12 @@ testthat::test_that("discovery allows explicit plain PKCE downgrade when adverti
     pkce_method = "plain"
   )
 
-  testthat::expect_identical(prov@pkce_method, "plain")
+  expect_identical(prov@pkce_method, "plain")
 })
 
-testthat::test_that("discovery does NOT auto-enable userinfo_signed_jwt_required from signing algs (capability != requirement)", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+test_that("discovery does NOT auto-enable userinfo_signed_jwt_required from signing algs (capability != requirement)", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -727,12 +727,12 @@ testthat::test_that("discovery does NOT auto-enable userinfo_signed_jwt_required
   # userinfo_signing_alg_values_supported advertises provider *capability*,
   # not that every client receives signed JWTs. Discovery must not auto-enable.
   prov <- oauth_provider_oidc_discover(issuer = issuer)
-  testthat::expect_false(prov@userinfo_signed_jwt_required)
+  expect_false(prov@userinfo_signed_jwt_required)
 })
 
-testthat::test_that("discovery does NOT auto-enable userinfo_signed_jwt_required when no overlap", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+test_that("discovery does NOT auto-enable userinfo_signed_jwt_required when no overlap", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -757,12 +757,12 @@ testthat::test_that("discovery does NOT auto-enable userinfo_signed_jwt_required
   issuer <- sub("/$", "", srv[["url"]]())
 
   prov <- oauth_provider_oidc_discover(issuer = issuer)
-  testthat::expect_false(prov@userinfo_signed_jwt_required)
+  expect_false(prov@userinfo_signed_jwt_required)
 })
 
-testthat::test_that("discovery does NOT auto-enable when field absent", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+test_that("discovery does NOT auto-enable when field absent", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -786,12 +786,12 @@ testthat::test_that("discovery does NOT auto-enable when field absent", {
   issuer <- sub("/$", "", srv[["url"]]())
 
   prov <- oauth_provider_oidc_discover(issuer = issuer)
-  testthat::expect_false(prov@userinfo_signed_jwt_required)
+  expect_false(prov@userinfo_signed_jwt_required)
 })
 
-testthat::test_that("discovery respects explicit userinfo_signed_jwt_required = TRUE override", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+test_that("discovery respects explicit userinfo_signed_jwt_required = TRUE override", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -819,13 +819,13 @@ testthat::test_that("discovery respects explicit userinfo_signed_jwt_required = 
     issuer = issuer,
     userinfo_signed_jwt_required = TRUE
   )
-  testthat::expect_true(prov@userinfo_signed_jwt_required)
+  expect_true(prov@userinfo_signed_jwt_required)
 })
-testthat::test_that("global host allowlist does not override strict JWKS pinning", {
+test_that("global host allowlist does not override strict JWKS pinning", {
   withr::local_options(list(shinyOAuth.allowed_hosts = ".example.com"))
   issuer <- "https://issuer.example.com"
   disc <- list(jwks_uri = "https://keys.example.com/jwks")
-  testthat::expect_error(
+  expect_error(
     shinyOAuth:::.discover_enforce_jwks_pinning(
       disc,
       issuer,
@@ -834,7 +834,7 @@ testthat::test_that("global host allowlist does not override strict JWKS pinning
     ),
     "jwks_uri host does not match issuer"
   )
-  testthat::expect_silent(shinyOAuth:::.discover_enforce_jwks_pinning(
+  expect_silent(shinyOAuth:::.discover_enforce_jwks_pinning(
     disc,
     issuer,
     "issuer.example.com",

@@ -1,8 +1,8 @@
-testthat::test_that("async login flow resolves token and sets flags", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("future")
-  testthat::skip_if_not_installed("later")
+test_that("async login flow resolves token and sets flags", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("future")
+  skip_if_not_installed("later")
 
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -28,15 +28,15 @@ testthat::test_that("async login flow resolves token and sets flags", {
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
 
       # Build the authorization URL and capture encoded state
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
-      testthat::expect_true(is.character(enc) && nzchar(enc))
+      expect_true(is.character(enc) && nzchar(enc))
 
       # Mock token exchange to avoid HTTP; resolve with a short-lived token
-      token <- testthat::with_mocked_bindings(
+      token <- with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           list(
             access_token = "t-async",
@@ -53,25 +53,25 @@ testthat::test_that("async login flow resolves token and sets flags", {
         }
       )
 
-      testthat::expect_false(is.null(token))
+      expect_false(is.null(token))
       session[["flushReact"]]()
-      testthat::expect_true(isTRUE(values[["last_login_async_used"]]))
-      testthat::expect_true(isTRUE(values[["authenticated"]]))
-      testthat::expect_null(values[["error"]])
-      testthat::expect_null(values[["error_description"]])
+      expect_true(isTRUE(values[["last_login_async_used"]]))
+      expect_true(isTRUE(values[["authenticated"]]))
+      expect_null(values[["error"]])
+      expect_null(values[["error_description"]])
       # Cookie should be cleared after successful login
-      testthat::expect_null(values[["browser_token"]])
+      expect_null(values[["browser_token"]])
     }
   )
 })
 
-testthat::test_that("async login failure surfaces error and keeps authenticated FALSE", {
+test_that("async login failure surfaces error and keeps authenticated FALSE", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("later")
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_if_not_installed("mirai")
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("later")
+  skip_if_not_installed("webfakes")
+  skip_if_not_installed("mirai")
 
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -155,7 +155,7 @@ testthat::test_that("async login failure surfaces error and keeps authenticated 
       indefinite_session = FALSE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
@@ -170,23 +170,23 @@ testthat::test_that("async login failure surfaces error and keeps authenticated 
         timeout = 15
       )
 
-      testthat::expect_identical(values[["error"]], "token_exchange_error")
-      testthat::expect_match(
+      expect_identical(values[["error"]], "token_exchange_error")
+      expect_match(
         values[["error_description"]] %||% "",
         "exchange|token|error|failed|400",
         ignore.case = TRUE
       )
-      testthat::expect_false(isTRUE(values[["authenticated"]]))
-      testthat::expect_true(is.null(values[["token"]]))
+      expect_false(isTRUE(values[["authenticated"]]))
+      expect_true(is.null(values[["token"]]))
     }
   )
 })
 
-testthat::test_that("pending callback resumes after cookie arrives (async)", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("future")
-  testthat::skip_if_not_installed("later")
+test_that("pending callback resumes after cookie arrives (async)", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("future")
+  skip_if_not_installed("later")
 
   # Do not skip cookie handling; we want to exercise pending_callback path
   withr::local_options(list(shinyOAuth.skip_browser_token = FALSE))
@@ -196,7 +196,7 @@ testthat::test_that("pending callback resumes after cookie arrives (async)", {
   btok <- valid_browser_token()
   url_pre <- prepare_call(cli, browser_token = btok)
   enc <- parse_query_param(url_pre, "state")
-  testthat::expect_true(is.character(enc) && nzchar(enc))
+  expect_true(is.character(enc) && nzchar(enc))
 
   # Disable mirai so async_dispatch uses future (mocks work with sequential)
   if (rlang::is_installed("mirai")) {
@@ -219,13 +219,13 @@ testthat::test_that("pending callback resumes after cookie arrives (async)", {
     ),
     expr = {
       # Initially there's no cookie -> callback is deferred
-      testthat::expect_false(values[["has_browser_token"]]())
+      expect_false(values[["has_browser_token"]]())
       values[[".process_query"]](paste0("?code=ok&state=", enc))
       session[["flushReact"]]()
-      testthat::expect_type(values[["pending_callback"]], "list")
+      expect_type(values[["pending_callback"]], "list")
 
       # Once cookie is provided, module should resume the pending callback
-      token <- testthat::with_mocked_bindings(
+      token <- with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           list(
             access_token = "t-async2",
@@ -242,17 +242,17 @@ testthat::test_that("pending callback resumes after cookie arrives (async)", {
         }
       )
 
-      testthat::expect_false(is.null(token))
-      testthat::expect_null(values[["pending_callback"]])
-      testthat::expect_true(isTRUE(values[["authenticated"]]))
+      expect_false(is.null(token))
+      expect_null(values[["pending_callback"]])
+      expect_true(isTRUE(values[["authenticated"]]))
     }
   )
 })
 
-testthat::test_that("async refresh failure with auto_redirect queues reauth", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("later")
+test_that("async refresh failure with auto_redirect queues reauth", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("later")
 
   withr::local_options(list(
     shinyOAuth.skip_browser_token = TRUE,
@@ -291,7 +291,7 @@ testthat::test_that("async refresh failure with auto_redirect queues reauth", {
       values[["browser_token"]] <- NULL
       session[["flushReact"]]()
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         refresh_token_dispatch = function(
           oauth_client,
           token,
@@ -310,27 +310,27 @@ testthat::test_that("async refresh failure with auto_redirect queues reauth", {
 
       poll_for_async(function() !isTRUE(values[["authenticated"]]), session)
 
-      testthat::expect_identical(values[["error"]], "token_refresh_error")
-      testthat::expect_false(isTRUE(values[["authenticated"]]))
-      testthat::expect_true(is.null(values[["token"]]))
-      testthat::expect_true(isTRUE(values[["reauth_triggered"]]))
-      testthat::expect_true(isTRUE(values[["pending_login"]]))
-      testthat::expect_false(isTRUE(values[["auto_redirected"]]))
-      testthat::expect_false(isTRUE(values[["refresh_in_progress"]]))
+      expect_identical(values[["error"]], "token_refresh_error")
+      expect_false(isTRUE(values[["authenticated"]]))
+      expect_true(is.null(values[["token"]]))
+      expect_true(isTRUE(values[["reauth_triggered"]]))
+      expect_true(isTRUE(values[["pending_login"]]))
+      expect_false(isTRUE(values[["auto_redirected"]]))
+      expect_false(isTRUE(values[["refresh_in_progress"]]))
 
       values[["browser_token"]] <- valid_browser_token()
       poll_for_async(function() isTRUE(values[["auto_redirected"]]), session)
 
-      testthat::expect_false(isTRUE(values[["pending_login"]]))
-      testthat::expect_true(isTRUE(values[["auto_redirected"]]))
+      expect_false(isTRUE(values[["pending_login"]]))
+      expect_true(isTRUE(values[["auto_redirected"]]))
     }
   )
 })
 
-testthat::test_that("async_dispatch returns promise when future is fallback", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("future")
+test_that("async_dispatch returns promise when future is fallback", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("future")
 
   # Ensure mirai is NOT configured
   if (rlang::is_installed("mirai")) {
@@ -350,14 +350,14 @@ testthat::test_that("async_dispatch returns promise when future is fallback", {
     args = list(x = 5, y = 10)
   )
 
-  testthat::expect_s3_class(p, "promise")
+  expect_s3_class(p, "promise")
 })
 
-testthat::test_that("async_dispatch returns mirai object when mirai is configured", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("mirai")
-  testthat::skip_if_not_installed("later")
+test_that("async_dispatch returns mirai object when mirai is configured", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("later")
 
   # Use mirai synchronous mode so the test runs in-process
   mirai::daemons(sync = TRUE)
@@ -372,7 +372,7 @@ testthat::test_that("async_dispatch returns mirai object when mirai is configure
   )
 
   # Should be a mirai object (recvAio)
-  testthat::expect_true(inherits(m, "mirai"))
+  expect_true(inherits(m, "mirai"))
 
   # Should be usable with promises::then via as.promise coercion
   result <- NULL
@@ -384,14 +384,14 @@ testthat::test_that("async_dispatch returns mirai object when mirai is configure
   # Wait for resolution
   poll_for_async(function() !is.null(result))
 
-  testthat::expect_equal(result, 15)
+  expect_equal(result, 15)
 })
 
-testthat::test_that("async_dispatch captures worker conditions and replay_async_conditions re-emits them", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("mirai")
-  testthat::skip_if_not_installed("later")
+test_that("async_dispatch captures worker conditions and replay_async_conditions re-emits them", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("later")
 
   ok <- tryCatch(
     {
@@ -400,7 +400,7 @@ testthat::test_that("async_dispatch captures worker conditions and replay_async_
     },
     error = function(...) FALSE
   )
-  testthat::skip_if(!ok, "Could not start mirai daemons")
+  skip_if(!ok, "Could not start mirai daemons")
   withr::defer(mirai::daemons(0))
 
   m <- shinyOAuth:::async_dispatch(
@@ -421,16 +421,16 @@ testthat::test_that("async_dispatch captures worker conditions and replay_async_
   poll_for_async(function() !is.null(resolved), timeout = 10)
 
   # The raw resolved value is a wrapper list, not the bare value
-  testthat::expect_true(is.list(resolved))
-  testthat::expect_true(isTRUE(resolved[[".shinyOAuth_async_wrapped"]]))
-  testthat::expect_equal(resolved[["value"]], 42)
-  testthat::expect_length(resolved[["warnings"]], 2)
-  testthat::expect_length(resolved[["messages"]], 1)
+  expect_true(is.list(resolved))
+  expect_true(isTRUE(resolved[[".shinyOAuth_async_wrapped"]]))
+  expect_equal(resolved[["value"]], 42)
+  expect_length(resolved[["warnings"]], 2)
+  expect_length(resolved[["messages"]], 1)
 
   # replay_async_conditions should re-emit messages and warnings and return value
-  testthat::expect_warning(
-    testthat::expect_warning(
-      testthat::expect_message(
+  expect_warning(
+    expect_warning(
+      expect_message(
         {
           val <- shinyOAuth:::replay_async_conditions(resolved)
         },
@@ -440,13 +440,13 @@ testthat::test_that("async_dispatch captures worker conditions and replay_async_
     ),
     "worker warning 2"
   )
-  testthat::expect_equal(val, 42)
+  expect_equal(val, 42)
 })
 
-testthat::test_that("replay_async_conditions passes through non-wrapped values", {
+test_that("replay_async_conditions passes through non-wrapped values", {
   result <- shinyOAuth:::replay_async_conditions(123)
-  testthat::expect_equal(result, 123)
+  expect_equal(result, 123)
 
   result2 <- shinyOAuth:::replay_async_conditions(list(a = 1))
-  testthat::expect_equal(result2, list(a = 1))
+  expect_equal(result2, list(a = 1))
 })

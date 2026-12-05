@@ -1,4 +1,4 @@
-testthat::test_that("audit_login_success marks unvalidated ID token subjects as unverified", {
+test_that("audit_login_success marks unvalidated ID token subjects as unverified", {
   events <- list()
   withr::local_options(list(
     shinyOAuth.skip_id_sig = TRUE,
@@ -52,7 +52,7 @@ testthat::test_that("audit_login_success marks unvalidated ID token subjects as 
     "state"
   )
 
-  token <- testthat::with_mocked_bindings(
+  token <- with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -71,7 +71,7 @@ testthat::test_that("audit_login_success marks unvalidated ID token subjects as 
     )
   )
 
-  testthat::expect_false(token@id_token_validated)
+  expect_false(token@id_token_validated)
 
   login_events <- Filter(
     function(event) {
@@ -82,8 +82,8 @@ testthat::test_that("audit_login_success marks unvalidated ID token subjects as 
     },
     events
   )
-  testthat::expect_length(login_events, 1L)
-  testthat::expect_identical(
+  expect_length(login_events, 1L)
+  expect_identical(
     login_events[[1]][["sub_source"]],
     "id_token_unverified"
   )

@@ -96,7 +96,7 @@ test_that("deployment apps bridge callbacks behind their configured public origi
     OAUTH_REDIRECT_URI = "https://example.test/"
   ))
   exchanges <- 0L
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     swap_code_for_token_set = function(...) {
       exchanges <<- exchanges + 1L
       stop("Unexpected example callback token exchange")

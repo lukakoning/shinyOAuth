@@ -123,7 +123,7 @@ test_that("introspection preserves confirmation JSON types before binding resolu
         list(active = TRUE, cnf = shapes[[shape]]),
         auto_unbox = TRUE, null = "null"
       ))
-      testthat::local_mocked_bindings(
+      local_mocked_bindings(
         req_with_retry = function(req, ...) httr2::response(
           url = req[["url"]], status = 200L,
           headers = list("content-type" = "application/json"), body = body

@@ -36,7 +36,7 @@ test_that("malformed and pre-upgrade handles are rejected before store access", 
   client <- make_test_client(response_mode = "form_post")
   store <- client@state_store
   store[["get"]] <- function(...) {
-    testthat::fail("Invalid handles must not query storage")
+    fail("Invalid handles must not query storage")
   }
   client@state_store <- store
   suffix <- shinyOAuth:::random_urlsafe(43)
@@ -77,7 +77,7 @@ test_that("custom callback stores require atomic insertion before writing candid
 test_that("candidate handles have a short expiry independent of store TTL", {
   client <- make_test_client(response_mode = "form_post")
   posted_at <- Sys.time()
-  handle <- testthat::with_mocked_bindings(
+  handle <- with_mocked_bindings(
     Sys.time = function() posted_at,
     .package = "base",
     shinyOAuth:::oauth_form_post_store_set(
@@ -87,7 +87,7 @@ test_that("candidate handles have a short expiry independent of store TTL", {
     )
   )
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       Sys.time = function() posted_at + 121,
       .package = "base",
       shinyOAuth:::oauth_form_post_store_take(client, "auth", handle)

@@ -45,7 +45,7 @@ duplicate_userinfo_response <- function(cli, jwt_body, verify_payload = FALSE) {
   }
 
   do.call(
-    testthat::with_mocked_bindings,
+    with_mocked_bindings,
     c(
       bindings,
       list(
@@ -184,7 +184,7 @@ test_that("JWT JOSE headers have an independent decoded-size limit", {
   jwt <- make_raw_jwt(header_json, '{"sub":"user-1"}')
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       reject_duplicate_json_object_members = function(...) {
         stop("duplicate scanner was invoked")
       },
@@ -199,7 +199,7 @@ test_that("JWT JOSE headers have an independent decoded-size limit", {
     "...."
   )
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       reject_duplicate_json_object_members = function(...) {
         stop("duplicate scanner was invoked")
       },

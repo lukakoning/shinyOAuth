@@ -79,7 +79,7 @@ test_that("resolve_retry_status ignores values beyond the integer range", {
 test_that("req_with_retry passes through non-httr2 requests", {
   fake_req <- structure(list(id = "fake"), class = "fake_request")
   called <- FALSE
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_perform = function(req, ...) {
       called <<- TRUE
       expect_identical(req, fake_req)
@@ -95,7 +95,7 @@ test_that("req_with_retry retries on transient errors then succeeds", {
   req <- httr2::request("https://example.com")
   attempts <- 0
   sleeps <- numeric()
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_perform = function(request, ...) {
       attempts <<- attempts + 1
       if (attempts < 2) {
@@ -110,7 +110,7 @@ test_that("req_with_retry retries on transient errors then succeeds", {
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     Sys.sleep = function(time) {
       sleeps <<- c(sleeps, time)
       invisible(NULL)
@@ -129,7 +129,7 @@ test_that("req_with_retry honours Retry-After header and returns last response",
   withr::local_options(list(shinyOAuth.retry_max_tries = 2L))
   sleeps <- numeric()
   attempts <- 0
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_perform = function(request, ...) {
       attempts <<- attempts + 1
       httr2::response(
@@ -144,7 +144,7 @@ test_that("req_with_retry honours Retry-After header and returns last response",
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     Sys.sleep = function(time) {
       sleeps <<- c(sleeps, time)
       invisible(NULL)
@@ -166,7 +166,7 @@ test_that("req_with_retry caps Retry-After delays by default", {
   ))
   sleeps <- numeric()
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_perform = function(request, ...) {
       httr2::response(
         url = request[["url"]],
@@ -180,7 +180,7 @@ test_that("req_with_retry caps Retry-After delays by default", {
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     Sys.sleep = function(time) {
       sleeps <<- c(sleeps, time)
       invisible(NULL)
@@ -202,7 +202,7 @@ test_that("req_with_retry caps future-date Retry-After values", {
   ))
   sleeps <- numeric()
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_perform = function(request, ...) {
       httr2::response(
         url = request[["url"]],
@@ -220,7 +220,7 @@ test_that("req_with_retry caps future-date Retry-After values", {
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     Sys.sleep = function(time) {
       sleeps <<- c(sleeps, time)
       invisible(NULL)
@@ -505,8 +505,8 @@ test_that("parse_token_response rejects malformed form token values", {
 # via environment stored in the app locals.
 
 test_that("req_with_retry returns 400 response immediately (no retry)", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
 
   app <- webfakes::new_app()
   app[["locals"]][["attempts"]] <- 0
@@ -547,8 +547,8 @@ test_that("req_with_retry returns 400 response immediately (no retry)", {
 })
 
 test_that("req_with_retry returns 401 response immediately (no retry)", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
 
   app <- webfakes::new_app()
   app[["locals"]][["attempts"]] <- 0
@@ -587,8 +587,8 @@ test_that("req_with_retry returns 401 response immediately (no retry)", {
 })
 
 test_that("req_with_retry retries 503 and returns last response", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
 
   app <- webfakes::new_app()
   app[["locals"]][["attempts"]] <- 0
@@ -634,8 +634,8 @@ test_that("req_with_retry retries 503 and returns last response", {
 })
 
 test_that("req_with_retry succeeds on retry after transient 500", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
 
   app <- webfakes::new_app()
   app[["locals"]][["attempts"]] <- 0

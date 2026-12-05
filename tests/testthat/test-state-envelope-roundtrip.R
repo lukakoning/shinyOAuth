@@ -72,7 +72,7 @@ test_that("decrypted state rejects malformed UTF-8 without parser warnings", {
   key <- strrep("k", 64)
   token <- shinyOAuth:::state_encrypt_gcm(list(state = "valid"), key)
   decrypted <- raw()
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     aes_gcm_decrypt = function(...) decrypted,
     .package = "openssl"
   )
