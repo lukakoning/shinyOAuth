@@ -7,6 +7,8 @@ collect_rendered_output <- function(x) {
 
 test_that("installed authorization objects redact state for ordinary callers", {
   skip_on_cran()
+  # The worker is a fresh R process that must load shinyOAuth from a library
+  local_shinyoauth_install()
   prepared <- shinyOAuth:::prepare_authorization(
     make_test_client(),
     valid_browser_token()

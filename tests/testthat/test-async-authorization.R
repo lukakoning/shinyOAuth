@@ -224,9 +224,7 @@ for (backend in c("mirai", "future")) {
     skip_on_cran()
     skip_if_not_installed("mirai")
     skip_if_not_installed("webfakes")
-    mirai::daemons(1)
-    withr::defer(mirai::daemons(0))
-    assert_shinyoauth_available_in_daemon()
+    local_daemons(1)
     if (backend == "future") {
       skip_if_not_installed("future")
       mirai::daemons(0)

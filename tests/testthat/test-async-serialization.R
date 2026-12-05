@@ -163,6 +163,8 @@ testthat::test_that("serialization does not qualify a process-bound JWKS cache f
 
 testthat::test_that("explicit worker-safe caches reconnect and remain usable in a real worker", {
   testthat::skip_if_not_installed("callr")
+  # The worker is a fresh R process that must load shinyOAuth from a library
+  local_shinyoauth_install()
   directory <- withr::local_tempdir()
   cache <- local({
     path <- directory

@@ -336,9 +336,7 @@ test_that("ordinary extra scope policy crosses real callback and refresh workers
   skip_if_not_installed("mirai")
   skip_if_not_installed("webfakes")
   local_options(shinyOAuth.skip_browser_token = TRUE)
-  mirai::daemons(1)
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1)
   app <- webfakes::new_app()
   app[["use"]](webfakes::mw_urlencoded())
   app[["post"]]("/token", function(req, res) {

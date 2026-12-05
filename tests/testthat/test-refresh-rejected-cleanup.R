@@ -170,7 +170,6 @@ test_that("public refresh rejects early validation errors without returning clea
 test_that("real worker warning replay retires successful rotated refresh credentials", {
   skip_if_not_installed("webfakes")
   skip_if_not_installed("mirai")
-  assert_shinyoauth_available_in_daemon()
   local_options(shinyOAuth.skip_browser_token = TRUE)
   app <- webfakes::new_app()
   app[["locals"]][["revoked"]] <- 0L
@@ -211,8 +210,7 @@ test_that("real worker warning replay retires successful rotated refresh credent
     scopes = c("read", "write"),
     scope_validation = "warn"
   )
-  mirai::daemons(1L)
-  withr::defer(mirai::daemons(0L))
+  local_daemons(1L)
   shiny::testServer(
     oauth_module_server,
     args = list(

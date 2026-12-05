@@ -1,138 +1,76 @@
-async_daemon_is_source_root <- function(path) {
-  if (!(is.character(path) && length(path) == 1L && nzchar(path))) {
-    return(FALSE)
-  }
-
-  root <- normalizePath(path, winslash = "/", mustWork = FALSE)
-  file.exists(file.path(root, "DESCRIPTION")) &&
-    file.exists(file.path(root, "NAMESPACE")) &&
-    dir.exists(file.path(root, "R")) &&
-    (dir.exists(file.path(root, ".git")) ||
-      file.exists(file.path(root, "shinyOAuth.Rproj")))
-}
-
-async_daemon_source_root <- function() {
-  candidates <- unique(normalizePath(
-    c(
-      testthat::test_path("..", ".."),
-      getwd(),
-      "."
-    ),
-    winslash = "/",
-    mustWork = FALSE
-  ))
-  matches <- Filter(async_daemon_is_source_root, candidates)
-  if (!length(matches)) {
-    return(NULL)
-  }
-  matches[[1L]]
-}
-
-async_daemon_source_files <- function() {
-  root <- async_daemon_source_root()
-  if (is.null(root)) {
-    return(character(0))
-  }
-  c(
-    file.path(root, "DESCRIPTION"),
-    file.path(root, "NAMESPACE"),
-    list.files(
-      file.path(root, "R"),
-      full.names = TRUE,
-      recursive = TRUE,
-      all.files = FALSE
-    )
-  )
-}
-
-assert_shinyoauth_available_in_daemon <- function() {
-  source_root <- async_daemon_source_root()
-  source_files <- async_daemon_source_files()
-  source_times <- file.info(source_files)[["mtime"]]
-  source_times <- source_times[!is.na(source_times)]
-  source_mtime <- if (length(source_times)) max(source_times) else NA
-  source_version <- if (is.null(source_root)) {
-    NA_character_
-  } else {
-    read.dcf(
-      file.path(source_root, "DESCRIPTION"),
-      fields = "Version"
-    )[[1L]]
-  }
-
-  pkg_check <- mirai::mirai({
-    available <- requireNamespace("shinyOAuth", quietly = TRUE)
-    if (!isTRUE(available)) {
-      return(list(available = FALSE))
+# Install shinyOAuth is needed
+installed_shinyoauth_path <- local({
+  installed_path <- NULL
+  function() {
+    if (!is.null(installed_path)) {
+      return(installed_path)
     }
 
-    pkg_path <- normalizePath(find.package("shinyOAuth"), winslash = "/")
-    pkg_files <- c(
-      file.path(pkg_path, "DESCRIPTION"),
-      file.path(pkg_path, "Meta", "package.rds")
-    )
-    pkg_times <- file.info(pkg_files)[["mtime"]]
-    pkg_times <- pkg_times[!is.na(pkg_times)]
-
-    list(
-      available = TRUE,
-      path = pkg_path,
-      version = as.character(utils::packageVersion("shinyOAuth")),
-      built_mtime = if (length(pkg_times)) max(pkg_times) else NA_real_
-    )
-  })
-  mirai::call_mirai(pkg_check)
-
-  pkg_data <- pkg_check[["data"]]
-
-  test_library <- Sys.getenv("SHINYOAUTH_TEST_LIBRARY", unset = "")
-  if (nzchar(test_library)) {
-    expected_path <- normalizePath(
-      file.path(test_library, "shinyOAuth"),
-      winslash = "/",
-      mustWork = TRUE
-    )
-    if (
-      !isTRUE(pkg_data[["available"]]) ||
-        !identical(pkg_data[["path"]], expected_path)
-    ) {
-      stop(
-        "mirai daemon did not load the checkout installed in ",
-        expected_path
+    path <- getNamespaceInfo("shinyOAuth", "path")
+    if (file.exists(file.path(path, "Meta", "package.rds"))) {
+      # R CMD check installs shinyOAuth before running the tests
+      installed_path <<- path
+    } else {
+      dir.create(new_lib <- tempfile("shinyOAuth-dev-lib-"))
+      callr::rcmd(
+        "INSTALL",
+        c(
+          "-l",
+          new_lib,
+          "--data-compress=none",
+          "--no-byte-compile",
+          "--no-data",
+          "--no-demo",
+          "--no-docs",
+          "--no-help",
+          "--no-html",
+          "--use-vanilla",
+          path
+        ),
+        fail_on_status = TRUE
+      )
+      installed_path <<- normalizePath(
+        file.path(new_lib, "shinyOAuth"),
+        "/"
       )
     }
-    return(invisible(NULL))
+    installed_path
+  }
+})
+
+# Ensure worker processes can load shinyOAuth, installing the checkout into a
+# shared temporary library first if needed.
+local_shinyoauth_install <- function(.local_envir = parent.frame()) {
+  if (nzchar(Sys.getenv("SHINYOAUTH_TEST_LIBRARY"))) {
+    return(invisible(FALSE))
   }
 
-  testthat::skip_if_not(
-    isTRUE(pkg_data[["available"]]),
-    "shinyOAuth must be installed for mirai daemon tests"
+  pkg_path <- installed_shinyoauth_path()
+  test_library <- dirname(pkg_path)
+  withr::local_libpaths(test_library, "prefix", .local_envir = .local_envir)
+  # Worker processes inherit R_LIBS from the parent's environment
+  libs <- paste(.libPaths(), collapse = .Platform[["path.sep"]])
+  withr::local_envvar(
+    R_LIBS = libs,
+    R_LIBS_USER = libs,
+    .local_envir = .local_envir
   )
+  invisible(TRUE)
+}
 
-  if (!is.null(source_root)) {
-    testthat::skip_if_not(
-      identical(pkg_data[["version"]], source_version),
-      paste0(
-        "mirai daemon loaded shinyOAuth ",
-        pkg_data[["version"]],
-        " from ",
-        pkg_data[["path"]],
-        "; expected source version ",
-        source_version,
-        ". Install the current checkout first."
-      )
-    )
-  }
-
-  if (!is.null(source_root) && !is.na(source_mtime)) {
-    testthat::skip_if_not(
-      is.na(pkg_data[["built_mtime"]]) ||
-        pkg_data[["built_mtime"]] >= source_mtime,
-      paste0(
-        "mirai daemon loaded an older shinyOAuth install from ",
-        pkg_data[["path"]],
-        ". Install the current checkout first so worker code matches the source tree."
-      )
-    )
-  }
+# Start real mirai daemons for a test, skipping when they cannot be launched,
+# and reset to no daemons when the test finishes.
+local_daemons <- function(n = 1, ..., .env = parent.frame()) {
+  skip_if_not_installed("mirai")
+  local_shinyoauth_install(.local_envir = .env)
+  ok <- tryCatch(
+    {
+      mirai::daemons(n, ...)
+      TRUE
+    },
+    error = function(...) FALSE
+  )
+  skip_if(!ok, "Could not start mirai daemons")
+  withr::defer(mirai::daemons(0), envir = .env)
+  invisible(TRUE)
 }
