@@ -5,7 +5,8 @@ mtls_resource_client <- function(
   par,
   confirmation,
   bound = TRUE,
-  auth_style = "private_key_jwt"
+  auth_style = "private_key_jwt",
+  endpoint_aliases = list()
 ) {
   issuer <- fixture[["issuer"]]
   root <- fixture[["root"]]
@@ -25,6 +26,7 @@ mtls_resource_client <- function(
     request_object_signing_alg_values_supported = alg,
     token_endpoint_auth_signing_alg_values_supported = alg,
     mtls_client_certificate_bound_access_tokens = TRUE,
+    mtls_endpoint_aliases = endpoint_aliases,
     par_url = if (par) paste0(issuer, "/par") else NA_character_
   )
   shinyOAuth::oauth_client(
@@ -57,7 +59,8 @@ mtls_resource_login <- function(
   async,
   audit_path,
   request_resource = TRUE,
-  expected_failure = FALSE
+  expected_failure = FALSE,
+  expected_par = NULL
 ) {
   browser <- strrep("ab", 64)
   expected_package <- normalizePath(
@@ -95,10 +98,16 @@ mtls_resource_login <- function(
     parent = baseenv()
   )
   withr::local_options(shinyOAuth.audit_hook = hook)
-  response <- httr2::request(shinyOAuth::prepare_call(
+  authorization <- shinyOAuth::prepare_call(
     client,
     browser_token = browser
-  )) |>
+  )
+  if (!is.null(expected_par)) {
+    query <- httr2::url_parse(authorization)[["query"]]
+    testthat::expect_identical("request_uri" %in% names(query), expected_par)
+    testthat::expect_identical("request" %in% names(query), !expected_par)
+  }
+  response <- httr2::request(authorization) |>
     httr2::req_options(
       cainfo = client@mtls_client_ca_file,
       followlocation = FALSE
