@@ -64,7 +64,7 @@ validate_http_headers <- function(headers, allow_removal = FALSE) {
 #' @noRd
 validate_http_request_headers <- function(req) {
   validate_http_headers(
-    http_request_headers_revealed(req),
+    httr2::req_headers(req, "reveal"),
     allow_removal = TRUE
   )
   content_type <- req[["body"]][["content_type"]]
@@ -72,41 +72,4 @@ validate_http_request_headers <- function(req) {
     validate_http_headers(list(`Content-Type` = content_type))
   }
   invisible(NULL)
-}
-
-#' Reveal redacted request headers for local validation
-#'
-#' httr2 stores redacted headers in a protected representation. Reveal only
-#' the entries httr2 itself treats as secret, keeping NULL removals and all
-#' other values exactly as stored so they are validated unchanged. The
-#' revealed values are never written back to the request.
-#'
-#' @param req An httr2 request.
-#' @return The request's header list with secret values revealed.
-#' @keywords internal
-#' @noRd
-http_request_headers_revealed <- function(req) {
-  headers <- req[["headers"]]
-  plain <- vapply(headers, function(x) is.null(x) || is.atomic(x), logical(1))
-  if (all(plain) || is.null(names(headers))) {
-    return(headers)
-  }
-  # Ask httr2 about the non-atomic entries only, as a plain list, so NULL
-  # removals and malformed values never reach its header helpers. The second
-  # argument is positional because its name differs across httr2 versions;
-  # "redact" and "reveal" are supported by all of them. Only values that
-  # differ between the two are secrets; other values are kept as stored.
-  req[["headers"]] <- unclass(headers)[!plain]
-  redacted <- httr2::req_get_headers(req, "redact")
-  revealed <- httr2::req_get_headers(req, "reveal")
-  for (i in which(!plain)) {
-    name <- names(headers)[[i]]
-    if (
-      name %in% names(revealed) &&
-        !identical(revealed[[name]], redacted[[name]])
-    ) {
-      headers[i] <- list(revealed[[name]])
-    }
-  }
-  headers
 }
