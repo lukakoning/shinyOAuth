@@ -85,10 +85,9 @@ test_that("SMART extension URLs never become credential destinations", {
     as.character(requests[[1L]][["body"]][["data"]][["token"]]),
     "example-refresh"
   )
-  authorization <- requests[[1L]][["headers"]][["Authorization"]]
-  if (typeof(authorization) == "weakref") {
-    authorization <- rlang::wref_value(authorization)
-  }
+  authorization <- httr2::req_get_headers(requests[[1L]], "reveal")[[
+    "Authorization"
+  ]]
   expect_identical(
     authorization,
     paste0(

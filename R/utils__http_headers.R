@@ -34,6 +34,12 @@ http_headers_problem <- function(headers, allow_removal = FALSE) {
     # locally without replacing the protected representation on the request.
     if (rlang::is_weakref(value)) {
       value <- rlang::wref_value(value)
+    } else if (inherits(value, "httr2_secret")) {
+      # Newer httr2 stores them as secret objects; reveal via a scratch request.
+      value <- httr2::req_get_headers(
+        structure(list(headers = list(x = value)), class = "httr2_request"),
+        "reveal"
+      )[[1L]]
     }
     if (!is.atomic(value) || !length(value) || anyNA(value)) {
       return("HTTP header values must be non-missing atomic values (no NA)")
