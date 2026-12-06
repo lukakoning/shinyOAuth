@@ -74,7 +74,7 @@
 - Set `NOT_CRAN=true` environment variable to enable security/timing/webfakes tests that are skipped on CRAN (this is set automatically in CI workflows).
 - Ensure state-store logic exposes `get`/`set`/`remove`/`missing` signatures so duck-typing checks in OAuthClient/OAuthProvider validators pass; use `custom_cache()` wrapper for non-cachem backends.
 - Any new exported function or new `err_*`/`warn_*` helper must add or update a testthat test that asserts on the return value or condition class. Prefer modifying existing tests and fixtures over duplicating them.
-- Integration tests (Docker-based Keycloak, GCP) live in integration/; these are separate from unit tests and run via CI workflows (.github/workflows/integration-tests.yml).
+- The OAuth integration workflow (.github/workflows/integration-tests.yml) runs the browser suite, retained-connection checks, independent protocol fixture and Docker-based Keycloak tests. The GCP and Posit examples have separate deployment instructions.
 
 ## Documentation & Examples
 - Roxygen comments in R/ generate man/ via `Rscript -e "devtools::document()"`; never hand-edit .Rd files.

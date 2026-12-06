@@ -1,8 +1,7 @@
 # Declared OIDF client release matrix
 
-The OpenID and provider release matrix workflows are paused. The GitHub
-dispatch commands below document the previous setup. You can still run
-individual selections locally and verify evidence from past runs.
+The OpenID and provider release matrix workflows were removed from CI.
+You can still run individual selections locally and verify evidence from past runs.
 
 The [matrix](release-matrix.json) declares the required profile/transport pairs.
 This is the OIDF client-evidence part of SA08. Provider interoperability,
@@ -65,64 +64,17 @@ the stored assessment against that result. JSON object-key order does not
 change the meaning of evidence; ordered arrays remain ordered. A recorded
 `gate_passed = true` alone is insufficient.
 
-## CI tiers and measured runtimes
+## Past hosted runs
 
-GitHub uses the following tiers for browser checks and release evidence.
-The timings are from successful hosted runs of the stated selections.
+Before the workflows were retired, pull requests ran OIDF `smoke/sync` and
+provider `basic/sync`. Changes to the harnesses also checked the release reports
+and matrix definition. The December 1 scheduled run completed 41 OIDF
+selections and eight provider selections in 1h 58m 35s. [December 1 run](https://github.com/lukakoning/shinyOAuth/actions/runs/46570311944).
 
-| Tier | Scope | Measured runtime |
-| --- | --- | --- |
-| Pull request | Relevant changes run OIDF `smoke/sync` and provider `basic/sync` in their existing workflows. Changes to the conformance harnesses or their workflows also run the report-verifier tests and validate the declared matrix in the release workflow's `prepare` job. | The OIDF smoke job took 7m 06s in the declared matrix and 12m 09s on a fresh runner. The provider baseline run took 3m 18s. [Matrix smoke](https://github.com/lukakoning/shinyOAuth/actions/runs/45017983714), [fresh smoke](https://github.com/lukakoning/shinyOAuth/actions/runs/44399653873), [provider baseline](https://github.com/lukakoning/shinyOAuth/actions/runs/45031800118) |
-| Scheduled | Tuesdays at 03:23 UTC, run all 41 OIDF selections and eight provider selections at the latest default-branch commit. Keep the aggregate reports for seven days. | The first successful weekly run completed both matrices in 1h 58m 35s. [December 1 run](https://github.com/lukakoning/shinyOAuth/actions/runs/46570311944) |
-| Release | Manually dispatch the full OIDF matrix on the selected branch or tag. Add `provider_companions` for the paired release evidence. Retain the signed release aggregates and link as described below. | Uses the same full selection sets. |
-
-The scheduled run exercises both aggregate gates with CI report retention.
-The link and signing jobs require a manual dispatch. GitHub runs the
-schedule on the default branch. [GitHub schedule documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
-
-## Run the matrix on GitHub
-
-The manual **OpenID declared release matrix** workflow reads the matrix from
-the selected branch or tag revision and runs every declared pair, with at most
-three selection jobs at once. It calls the existing OpenID workflow from the
-same commit, so preflight, API inventories, regression tests, browser execution
-and the release-source check stay part of each selection. GitHub documents
-[same-commit local workflow calls](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows).
-
-```sh
-gh workflow run openid-release-matrix.yml --ref BRANCH_OR_TAG
-```
-
-This dispatch starts all declared selections; use `openid-conformance.yml` for a
-single selection. The matrix does not stop other selections after one fails.
-The aggregate job downloads matching artifacts from its own workflow run and
-attempt, keeps their directories separate, and gives every client report to
-the existing revision-bound checker. A second step verifies the downloaded
-preflight and API reports for each declared selection against the same
-attempt and commit. Both steps must pass. A failed or cancelled selection job
-also fails the aggregate. Artifact names
-include the attempt number, preserving earlier attempts and avoiding upload
-name conflicts. Retry the complete workflow with **Re-run all jobs** or start
-a fresh dispatch. A partial rerun has an incomplete current-attempt report set
-and cannot fill its missing rows with an earlier attempt's reports.
-
-Every full run first tests the artifact verifier and reads the selection list
-from the committed matrix policy. The tests run the same companion-verification
-command used in the aggregate. A valid synthetic report set must exit zero. Changing
-the API probe's cancellation result must produce exit code 1.
-
-To run only these preparation checks on GitHub, use the same workflow with
-`report_checks_only` enabled.
-
-```sh
-gh workflow run openid-release-matrix.yml --ref BRANCH_OR_TAG -f report_checks_only=true
-```
-
-The manual release aggregate includes only the original sanitized `evidence.json`
-files and the summary, with a requested retention of 90 days. Repository and
-organization artifact policies still apply. The signing job attests the
-original ZIP of a successful attempt. Retain a verified archive for storage
-beyond the artifact's expiration.
+Hosted aggregates used reports from the same commit and workflow attempt.
+Partial reruns can have incomplete report sets. Successful manual release
+runs could also attest the original ZIPs, with a requested retention of 90 days
+for the aggregate artifacts.
 
 To recheck the preflight and API evidence from downloaded selection directories,
 use the same command as the aggregate job. Keep the selection artifact names
@@ -231,19 +183,15 @@ its original inputs. [Saving a Sigstore bundle](https://cli.github.com/manual/gh
 
 ## Run OIDF and provider companions at one revision
 
-Enable `provider_companions` to run all declared OIDF selections and the eight
-`oidc-provider` browser selections from the same commit in one workflow.
+Hosted runs with `provider_companions` covered all declared OIDF selections
+and the eight `oidc-provider` browser selections from the same commit.
 The link job requires both aggregate uploads from the current attempt.
 It records their names, IDs and original ZIP SHA-256 digests together with
 the repository, commit, run and attempt. The signing job attests the OIDF
 aggregate ZIP and the link ZIP after both matrices and the link succeed.
 [Provider matrix scope](../oidc-provider/README.md#run-the-provider-release-matrix).
 
-```sh
-gh workflow run openid-release-matrix.yml --ref BRANCH_OR_TAG -f provider_companions=true
-```
-
-For a passing run, retain the original ZIP for
+For an archived passing run, retain the original ZIP for
 `openid-provider-release-link-attempt-ATTEMPT_NUMBER` and the two matrix ZIPs.
 Keep the workflow attempt and OIDF aggregate metadata JSON as you would for
 standalone OIDF replay. Run the paired verifier with the expected repository,

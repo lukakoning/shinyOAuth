@@ -3,8 +3,20 @@ name: OAuth integration tests
 on:
   push:
     branches: [main, master]
+    paths-ignore:
+      - "**/*.md"
+      - "integration/gcp/**"
+      - "integration/oidc-provider/**"
+      - "integration/openid/**"
+      - "integration/posit/**"
   pull_request:
     branches: [main, master]
+    paths-ignore:
+      - "**/*.md"
+      - "integration/gcp/**"
+      - "integration/oidc-provider/**"
+      - "integration/openid/**"
+      - "integration/posit/**"
   workflow_dispatch:
 
 permissions: read-all
@@ -52,7 +64,6 @@ jobs:
             any::future
             any::mirai
             any::processx
-          cache-version: 1
 
       - name: Select Chrome for browser tests
         run: echo "CHROMOTE_CHROME=${{ steps.setup-chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
@@ -67,7 +78,6 @@ jobs:
       - name: Run complete browser suite (zero skips)
         env:
           SHINYOAUTH_BROWSER_TESTS: true
-          CHROMOTE_CHROME: ${{ steps.setup-chrome.outputs.chrome-path }}
         run: |
           Rscript tests/run-browser-tests.R
 
@@ -100,11 +110,6 @@ jobs:
           Rscript integration/conformance/run-tests.R
 
       - name: Run integration tests (Keycloak)
-        env:
-          # Ensure tests that skip on CRAN will run
-          NOT_CRAN: true
-          # Point chromote to the installed Chrome
-          CHROMOTE_CHROME: ${{ steps.setup-chrome.outputs.chrome-path }}
         shell: bash
         run: |
           bash integration/keycloak/run-integration.sh
