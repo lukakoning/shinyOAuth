@@ -100,9 +100,8 @@ http_request_headers_for_validation <- function(req, headers = req[["headers"]])
     # and NULL removals as supplied. Deferred secrets may change at send time.
     headers <- unclass(headers)
     req[["headers"]] <- headers[stored_secret]
-    get_headers <- getExportedValue("httr2", "req_get_headers")
     headers[stored_secret] <- tryCatch(
-      get_headers(req, "reveal"),
+      httr2::req_get_headers(req, "reveal"),
       error = function(e) {
         if (inherits(e, "httr2_secret_dropped")) {
           err_input("HTTP header secret is no longer available. Re-create the request.")
