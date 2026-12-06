@@ -31,8 +31,10 @@ connection_credential_key <- function(key) {
 }
 
 connection_client_fingerprint <- function(client) {
+  # No S7::validate() here: S7 validates on construction and on every property
+  # assignment, so a client object is always valid. Re-validating on this hot
+  # path (called on every credential operation) dominates the fingerprint cost.
   S7::check_is_S7(client, OAuthClient)
-  S7::validate(client)
   bases <- if (length(client@resource_bases)) {
     normalize_resource_bases(client@resource_bases)
   } else {
@@ -256,7 +258,8 @@ connection_credentials_seal <- function(
   authenticated_at,
   refresh_scope_narrowed = FALSE,
   targets = token_target_bundle(client, token),
-  authorization_scopes = NULL
+  authorization_scopes = NULL,
+  checked_fingerprint = connection_client_fingerprint(client)
 ) {
   S7::check_is_S7(token, OAuthToken)
   connection_manager_flag(refresh_scope_narrowed, "refresh_scope_narrowed")
@@ -273,7 +276,7 @@ connection_credentials_seal <- function(
     connection_token_fields
   )
   payload <- list(
-    binding = connection_credential_binding(owner, id, client),
+    binding = connection_credential_binding(owner, id, client, checked_fingerprint),
     authenticated_at = authenticated_at,
     credentials = connection_data_encode(values)
   )
