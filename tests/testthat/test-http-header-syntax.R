@@ -54,6 +54,18 @@ test_that("header validation preserves redaction and checks ordinary values", {
   )
 })
 
+test_that("header validation rejects an unrecognized secret wrapper", {
+  req <- httr2::request("https://example.com/resource")
+  req[["headers"]] <- list(
+    `X-Secret` = structure("synthetic-value", class = "httr2_secret")
+  )
+  expect_error(
+    validate_http_request_headers(req),
+    "unsupported secret representation",
+    class = "shinyOAuth_input_error"
+  )
+})
+
 test_that("header validation rejects deferred values without invoking them", {
   skip_if_not("secret_value" %in% getNamespaceExports("httr2"))
   calls <- 0L
