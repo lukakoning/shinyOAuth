@@ -1,3 +1,26 @@
+test_that("connection fingerprints validate the current host policy and TLS files", {
+  local_options(shinyOAuth.allowed_hosts = NULL)
+  client <- make_test_client(use_nonce = FALSE)
+  client@redirect_uri <- "https://app.example/callback"
+  ca_file <- withr::local_tempfile()
+  file.create(ca_file)
+  client@mtls_client_ca_file <- ca_file
+
+  expect_type(connection_client_fingerprint(client), "character")
+  withr::with_options(list(shinyOAuth.allowed_hosts = "other.example"), {
+    expect_error(
+      connection_client_fingerprint(client),
+      "redirect URI not accepted as a host"
+    )
+  })
+
+  unlink(ca_file)
+  expect_error(
+    connection_client_fingerprint(client),
+    "mtls_client_ca_file must point to an existing file"
+  )
+})
+
 test_that("repeated connection reads recheck transport policy and key-file contents", {
   local_options(shinyOAuth.skip_browser_token = TRUE)
   local_options(shinyOAuth.tls_min_version = NULL)
