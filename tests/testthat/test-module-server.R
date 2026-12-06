@@ -1,4 +1,4 @@
-testthat::test_that("manual login flow yields authenticated TRUE on success", {
+test_that("manual login flow yields authenticated TRUE on success", {
   # Ensure module skips browser cookie dependency in tests
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -14,16 +14,16 @@ testthat::test_that("manual login flow yields authenticated TRUE on success", {
     ),
     expr = {
       # We should have a synthetic browser token available in tests
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
 
       # Build auth URL and capture state
       url <- values[["build_auth_url"]]()
-      testthat::expect_true(is.character(url) && nzchar(url))
+      expect_true(is.character(url) && nzchar(url))
       enc <- parse_query_param(url, "state")
-      testthat::expect_true(is.character(enc) && nzchar(enc))
+      expect_true(is.character(enc) && nzchar(enc))
 
       # Mock token exchange to avoid real HTTP
-      token <- testthat::with_mocked_bindings(
+      token <- with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           list(access_token = "t", token_type = "Bearer", expires_in = 3600)
         },
@@ -37,19 +37,19 @@ testthat::test_that("manual login flow yields authenticated TRUE on success", {
         }
       )
 
-      testthat::expect_false(is.null(token))
+      expect_false(is.null(token))
       session[["flushReact"]]()
-      testthat::expect_true(
+      expect_true(
         is.logical(values[["authenticated"]]) &&
           isTRUE(values[["authenticated"]])
       )
-      testthat::expect_null(values[["error"]])
-      testthat::expect_null(values[["error_description"]])
+      expect_null(values[["error"]])
+      expect_null(values[["error_description"]])
     }
   )
 })
 
-testthat::test_that("manual build_auth_url keeps PAR lifetime metadata", {
+test_that("manual build_auth_url keeps PAR lifetime metadata", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -64,9 +64,9 @@ testthat::test_that("manual build_auth_url keeps PAR lifetime metadata", {
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
 
-      url <- testthat::with_mocked_bindings(
+      url <- with_mocked_bindings(
         req_with_retry = function(req, ...) {
           httr2::response(
             url = as.character(req[["url"]]),
@@ -83,28 +83,28 @@ testthat::test_that("manual build_auth_url keeps PAR lifetime metadata", {
         }
       )
 
-      testthat::expect_true(is.character(url) && nzchar(url))
-      testthat::expect_match(url, "[?&]request_uri=")
-      testthat::expect_identical(
+      expect_true(is.character(url) && nzchar(url))
+      expect_match(url, "[?&]request_uri=")
+      expect_identical(
         attr(url, "shinyOAuth.par_request_uri", exact = TRUE),
         "urn:ietf:params:oauth:request_uri:test"
       )
-      testthat::expect_identical(
+      expect_identical(
         attr(url, "shinyOAuth.par_expires_in", exact = TRUE),
         90
       )
-      testthat::expect_s3_class(
+      expect_s3_class(
         attr(url, "shinyOAuth.par_expires_at", exact = TRUE),
         "POSIXct"
       )
-      testthat::expect_true(
+      expect_true(
         attr(url, "shinyOAuth.par_expires_at", exact = TRUE) > Sys.time()
       )
     }
   )
 })
 
-testthat::test_that("manual build_auth_url wires request_uri mode through the module publisher", {
+test_that("manual build_auth_url wires request_uri mode through the module publisher", {
   withr::local_options(list(
     shinyOAuth.skip_browser_token = TRUE,
     shinyOAuth.allowed_hosts = c(
@@ -129,9 +129,9 @@ testthat::test_that("manual build_auth_url wires request_uri mode through the mo
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
 
-      url <- testthat::with_mocked_bindings(
+      url <- with_mocked_bindings(
         publish_shiny_request_object = function(
           session,
           request_object,
@@ -140,15 +140,15 @@ testthat::test_that("manual build_auth_url wires request_uri mode through the mo
           base_url,
           oauth_client
         ) {
-          testthat::expect_true(
+          expect_true(
             is.character(request_object) && nzchar(request_object)
           )
-          testthat::expect_true(
+          expect_true(
             is.character(request_handle_id) && nzchar(request_handle_id)
           )
-          testthat::expect_true(inherits(expires_at, c("POSIXct", "POSIXt")))
-          testthat::expect_null(base_url)
-          testthat::expect_identical(oauth_client@state_store, cli@state_store)
+          expect_true(inherits(expires_at, c("POSIXct", "POSIXt")))
+          expect_null(base_url)
+          expect_identical(oauth_client@state_store, cli@state_store)
           "https://client.example.com/request-object"
         },
         .package = "shinyOAuth",
@@ -157,13 +157,13 @@ testthat::test_that("manual build_auth_url wires request_uri mode through the mo
         }
       )
 
-      testthat::expect_true(is.character(url) && nzchar(url))
+      expect_true(is.character(url) && nzchar(url))
       query_names <- names(shiny::parseQueryString(sub("^[^?]*\\?", "", url)))
-      testthat::expect_setequal(
+      expect_setequal(
         query_names,
         c("client_id", "request_uri")
       )
-      testthat::expect_identical(
+      expect_identical(
         parse_query_param(url, "request_uri", decode = TRUE),
         "https://client.example.com/request-object"
       )
@@ -171,7 +171,7 @@ testthat::test_that("manual build_auth_url wires request_uri mode through the mo
   )
 })
 
-testthat::test_that("manual build_auth_url keeps OIDC outer params in request_uri mode", {
+test_that("manual build_auth_url keeps OIDC outer params in request_uri mode", {
   withr::local_options(list(
     shinyOAuth.skip_browser_token = TRUE,
     shinyOAuth.allowed_hosts = c(
@@ -196,7 +196,7 @@ testthat::test_that("manual build_auth_url keeps OIDC outer params in request_ur
       indefinite_session = TRUE
     ),
     expr = {
-      url <- testthat::with_mocked_bindings(
+      url <- with_mocked_bindings(
         publish_shiny_request_object = function(...) {
           "https://client.example.com/request-object"
         },
@@ -207,11 +207,11 @@ testthat::test_that("manual build_auth_url keeps OIDC outer params in request_ur
       )
 
       query_names <- names(shiny::parseQueryString(sub("^[^?]*\\?", "", url)))
-      testthat::expect_setequal(
+      expect_setequal(
         query_names,
         c("client_id", "response_type", "scope", "request_uri")
       )
-      testthat::expect_identical(
+      expect_identical(
         parse_query_param(url, "request_uri", decode = TRUE),
         "https://client.example.com/request-object"
       )
@@ -219,7 +219,7 @@ testthat::test_that("manual build_auth_url keeps OIDC outer params in request_ur
   )
 })
 
-testthat::test_that("request_uri mode requires a pinned public origin policy", {
+test_that("request_uri mode requires a pinned public origin policy", {
   withr::local_options(list(
     shinyOAuth.skip_browser_token = TRUE,
     shinyOAuth.allowed_hosts = NULL
@@ -230,7 +230,7 @@ testthat::test_that("request_uri mode requires a pinned public origin policy", {
   cli@request_object_audience <- "https://issuer.example.com"
   cli@request_object_mode <- "request_uri"
 
-  testthat::expect_error(
+  expect_error(
     shiny::testServer(
       app = oauth_module_server,
       args = list(
@@ -245,7 +245,7 @@ testthat::test_that("request_uri mode requires a pinned public origin policy", {
   )
 })
 
-testthat::test_that("manual build_auth_url forwards request_uri_base_url through the module publisher", {
+test_that("manual build_auth_url forwards request_uri_base_url through the module publisher", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -263,9 +263,9 @@ testthat::test_that("manual build_auth_url forwards request_uri_base_url through
       request_uri_base_url = "https://public.example.com/app/"
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
 
-      url <- testthat::with_mocked_bindings(
+      url <- with_mocked_bindings(
         publish_shiny_request_object = function(
           session,
           request_object,
@@ -274,15 +274,15 @@ testthat::test_that("manual build_auth_url forwards request_uri_base_url through
           base_url,
           oauth_client
         ) {
-          testthat::expect_true(
+          expect_true(
             is.character(request_object) && nzchar(request_object)
           )
-          testthat::expect_true(
+          expect_true(
             is.character(request_handle_id) && nzchar(request_handle_id)
           )
-          testthat::expect_true(inherits(expires_at, c("POSIXct", "POSIXt")))
-          testthat::expect_identical(base_url, "https://public.example.com/app")
-          testthat::expect_identical(oauth_client@state_store, cli@state_store)
+          expect_true(inherits(expires_at, c("POSIXct", "POSIXt")))
+          expect_identical(base_url, "https://public.example.com/app")
+          expect_identical(oauth_client@state_store, cli@state_store)
           "https://public.example.com/app/request-object"
         },
         .package = "shinyOAuth",
@@ -291,13 +291,13 @@ testthat::test_that("manual build_auth_url forwards request_uri_base_url through
         }
       )
 
-      testthat::expect_true(is.character(url) && nzchar(url))
+      expect_true(is.character(url) && nzchar(url))
       query_names <- names(shiny::parseQueryString(sub("^[^?]*\\?", "", url)))
-      testthat::expect_setequal(
+      expect_setequal(
         query_names,
         c("client_id", "request_uri")
       )
-      testthat::expect_identical(
+      expect_identical(
         parse_query_param(url, "request_uri", decode = TRUE),
         "https://public.example.com/app/request-object"
       )
@@ -305,7 +305,7 @@ testthat::test_that("manual build_auth_url forwards request_uri_base_url through
   )
 })
 
-testthat::test_that("manual sync login succeeds with browser-token protection enabled", {
+test_that("manual sync login succeeds with browser-token protection enabled", {
   withr::local_options(list(shinyOAuth.skip_browser_token = FALSE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -321,13 +321,13 @@ testthat::test_that("manual sync login succeeds with browser-token protection en
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_false(values[["has_browser_token"]]())
+      expect_false(values[["has_browser_token"]]())
 
       session[["setInputs"]](shinyOAuth_sid = btok)
       session[["flushReact"]]()
 
-      testthat::expect_true(values[["has_browser_token"]]())
-      testthat::expect_identical(values[["browser_token"]], btok)
+      expect_true(values[["has_browser_token"]]())
+      expect_identical(values[["browser_token"]], btok)
 
       url <- NULL
       promises::then(values[["build_auth_url"]](), function(value) {
@@ -343,11 +343,11 @@ testthat::test_that("manual sync login succeeds with browser-token protection en
         later::run_now()
         session[["flushReact"]]()
       }
-      testthat::expect_true(is.character(url) && nzchar(url))
+      expect_true(is.character(url) && nzchar(url))
       enc <- parse_query_param(url, "state")
-      testthat::expect_true(is.character(enc) && nzchar(enc))
+      expect_true(is.character(enc) && nzchar(enc))
 
-      token <- testthat::with_mocked_bindings(
+      token <- with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           list(
             access_token = "t-sync-cookie",
@@ -363,15 +363,15 @@ testthat::test_that("manual sync login succeeds with browser-token protection en
         }
       )
 
-      testthat::expect_false(is.null(token))
-      testthat::expect_true(isTRUE(values[["authenticated"]]))
-      testthat::expect_null(values[["error"]])
-      testthat::expect_null(values[["error_description"]])
+      expect_false(is.null(token))
+      expect_true(isTRUE(values[["authenticated"]]))
+      expect_null(values[["error"]])
+      expect_null(values[["error_description"]])
     }
   )
 })
 
-testthat::test_that("login fails when introspection validation fails", {
+test_that("login fails when introspection validation fails", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -389,12 +389,12 @@ testthat::test_that("login fails when introspection validation fails", {
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
 
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           list(access_token = "t", token_type = "Bearer", expires_in = 3600)
         },
@@ -413,10 +413,10 @@ testthat::test_that("login fails when introspection validation fails", {
         }
       )
 
-      testthat::expect_false(isTRUE(values[["authenticated"]]))
-      testthat::expect_null(values[["token"]])
-      testthat::expect_identical(values[["error"]], "token_exchange_error")
-      testthat::expect_true(
+      expect_false(isTRUE(values[["authenticated"]]))
+      expect_null(values[["token"]])
+      expect_identical(values[["error"]], "token_exchange_error")
+      expect_true(
         is.character(values[["error_description"]]) &&
           grepl("not active", values[["error_description"]], ignore.case = TRUE)
       )
@@ -424,7 +424,7 @@ testthat::test_that("login fails when introspection validation fails", {
   )
 })
 
-testthat::test_that("sync callback state failures surface invalid_state", {
+test_that("sync callback state failures surface invalid_state", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -440,16 +440,16 @@ testthat::test_that("sync callback state failures surface invalid_state", {
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
 
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
       values[["browser_token"]] <- paste(rep("cd", 64), collapse = "")
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
-          testthat::fail("token exchange should not run after invalid_state")
+          fail("token exchange should not run after invalid_state")
         },
         .package = "shinyOAuth",
         {
@@ -458,8 +458,8 @@ testthat::test_that("sync callback state failures surface invalid_state", {
         }
       )
 
-      testthat::expect_identical(values[["error"]], "invalid_state")
-      testthat::expect_true(
+      expect_identical(values[["error"]], "invalid_state")
+      expect_true(
         is.character(values[["error_description"]]) &&
           grepl(
             "browser token mismatch",
@@ -467,14 +467,14 @@ testthat::test_that("sync callback state failures surface invalid_state", {
             ignore.case = TRUE
           )
       )
-      testthat::expect_null(values[["token"]])
+      expect_null(values[["token"]])
     }
   )
 })
 
-testthat::test_that("async callback state failures surface invalid_state", {
+test_that("async callback state failures surface invalid_state", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
-  testthat::skip_if_not_installed("later")
+  skip_if_not_installed("later")
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -494,12 +494,12 @@ testthat::test_that("async callback state failures surface invalid_state", {
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
 
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         prepare_client_for_worker = function(client) client,
         async_dispatch = function(...) {
           promises::promise_reject(async_state_error)
@@ -517,8 +517,8 @@ testthat::test_that("async callback state failures surface invalid_state", {
         }
       )
 
-      testthat::expect_identical(values[["error"]], "invalid_state")
-      testthat::expect_true(
+      expect_identical(values[["error"]], "invalid_state")
+      expect_true(
         is.character(values[["error_description"]]) &&
           grepl(
             "async browser token mismatch",
@@ -526,12 +526,12 @@ testthat::test_that("async callback state failures surface invalid_state", {
             ignore.case = TRUE
           )
       )
-      testthat::expect_null(values[["token"]])
+      expect_null(values[["token"]])
     }
   )
 })
 
-testthat::test_that("auto_redirect triggers when unauthenticated and cookie present", {
+test_that("auto_redirect triggers when unauthenticated and cookie present", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -548,12 +548,12 @@ testthat::test_that("auto_redirect triggers when unauthenticated and cookie pres
       # Simulate the initial empty query string load
       values[[".process_query"]]("")
       session[["flushReact"]]()
-      testthat::expect_true(isTRUE(values[["auto_redirected"]]))
+      expect_true(isTRUE(values[["auto_redirected"]]))
     }
   )
 })
 
-testthat::test_that("authenticated becomes FALSE for expired token (default mode)", {
+test_that("authenticated becomes FALSE for expired token (default mode)", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -577,12 +577,12 @@ testthat::test_that("authenticated becomes FALSE for expired token (default mode
       values[["token"]] <- t
       # Observer recalculates authenticated when token changes
       session[["flushReact"]]()
-      testthat::expect_false(values[["authenticated"]])
+      expect_false(values[["authenticated"]])
     }
   )
 })
 
-testthat::test_that("reauth_after_seconds makes authenticated FALSE when max age exceeded", {
+test_that("reauth_after_seconds makes authenticated FALSE when max age exceeded", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -609,12 +609,12 @@ testthat::test_that("reauth_after_seconds makes authenticated FALSE when max age
       # Trigger recompute: poke token (no-op) to invalidate observer deps
       values[["token"]] <- values[["token"]]
       session[["flushReact"]]()
-      testthat::expect_false(values[["authenticated"]])
+      expect_false(values[["authenticated"]])
     }
   )
 })
 
-testthat::test_that("authenticated TRUE for token with NA expires_at (no expiry)", {
+test_that("authenticated TRUE for token with NA expires_at (no expiry)", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -638,12 +638,12 @@ testthat::test_that("authenticated TRUE for token with NA expires_at (no expiry)
       values[["token"]] <- t
       session[["flushReact"]]()
 
-      testthat::expect_true(values[["authenticated"]])
+      expect_true(values[["authenticated"]])
     }
   )
 })
 
-testthat::test_that("authenticated TRUE for token with Inf expires_at", {
+test_that("authenticated TRUE for token with Inf expires_at", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -667,12 +667,12 @@ testthat::test_that("authenticated TRUE for token with Inf expires_at", {
       values[["token"]] <- t
       session[["flushReact"]]()
 
-      testthat::expect_true(values[["authenticated"]])
+      expect_true(values[["authenticated"]])
     }
   )
 })
 
-testthat::test_that("authenticated FALSE when error is set (default mode)", {
+test_that("authenticated FALSE when error is set (default mode)", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -695,22 +695,22 @@ testthat::test_that("authenticated FALSE when error is set (default mode)", {
       )
       values[["token"]] <- t
       session[["flushReact"]]()
-      testthat::expect_true(values[["authenticated"]])
+      expect_true(values[["authenticated"]])
 
       # Setting error should flip authenticated to FALSE
       values[["error"]] <- "some_error"
       session[["flushReact"]]()
-      testthat::expect_false(values[["authenticated"]])
+      expect_false(values[["authenticated"]])
 
       # Clearing error should restore authenticated
       values[["error"]] <- NULL
       session[["flushReact"]]()
-      testthat::expect_true(values[["authenticated"]])
+      expect_true(values[["authenticated"]])
     }
   )
 })
 
-testthat::test_that("authenticated FALSE when token is cleared", {
+test_that("authenticated FALSE when token is cleared", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -733,17 +733,17 @@ testthat::test_that("authenticated FALSE when token is cleared", {
       )
       values[["token"]] <- t
       session[["flushReact"]]()
-      testthat::expect_true(values[["authenticated"]])
+      expect_true(values[["authenticated"]])
 
       # Clearing token should flip authenticated to FALSE
       values[["token"]] <- NULL
       session[["flushReact"]]()
-      testthat::expect_false(values[["authenticated"]])
+      expect_false(values[["authenticated"]])
     }
   )
 })
 
-testthat::test_that("authenticated correct at exact expiry boundary", {
+test_that("authenticated correct at exact expiry boundary", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -769,12 +769,12 @@ testthat::test_that("authenticated correct at exact expiry boundary", {
       session[["flushReact"]]()
 
       # At exact boundary, now >= exp should be TRUE, so authenticated = FALSE
-      testthat::expect_false(values[["authenticated"]])
+      expect_false(values[["authenticated"]])
     }
   )
 })
 
-testthat::test_that("indefinite_session keeps authenticated TRUE even when expired or error", {
+test_that("indefinite_session keeps authenticated TRUE even when expired or error", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -802,12 +802,12 @@ testthat::test_that("indefinite_session keeps authenticated TRUE even when expir
       # Poke token to trigger compute observer
       values[["token"]] <- values[["token"]]
       session[["flushReact"]]()
-      testthat::expect_true(values[["authenticated"]])
+      expect_true(values[["authenticated"]])
     }
   )
 })
 
-testthat::test_that("provider error with valid state sets provider error and authenticated FALSE", {
+test_that("provider error with valid state sets provider error and authenticated FALSE", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -840,11 +840,11 @@ testthat::test_that("provider error with valid state sets provider error and aut
         enc
       ))
       session[["flushReact"]]()
-      testthat::expect_identical(values[["error"]], "access_denied")
-      testthat::expect_match(values[["error_description"]], "Nope")
-      testthat::expect_false(values[["authenticated"]])
+      expect_identical(values[["error"]], "access_denied")
+      expect_match(values[["error_description"]], "Nope")
+      expect_false(values[["authenticated"]])
 
-      testthat::expect_true(
+      expect_true(
         any(seen == "shinyOAuth:clearQueryAndFixTitle"),
         info = "Expected clearQueryAndFixTitle on provider error response"
       )
@@ -852,7 +852,7 @@ testthat::test_that("provider error with valid state sets provider error and aut
   )
 })
 
-testthat::test_that("query callback rejects code and error before consuming state", {
+test_that("query callback rejects code and error before consuming state", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -871,7 +871,7 @@ testthat::test_that("query callback rejects code and error before consuming stat
       enc <- parse_query_param(url, "state")
       payload <- shinyOAuth:::state_decrypt_gcm(enc, key = cli@state_key)
       cache_key <- shinyOAuth:::state_cache_key(payload[["state"]])
-      testthat::expect_false(is.null(
+      expect_false(is.null(
         cli@state_store[["get"]](cache_key, missing = NULL)
       ))
 
@@ -881,20 +881,20 @@ testthat::test_that("query callback rejects code and error before consuming stat
       ))
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "invalid_callback_query")
-      testthat::expect_match(
+      expect_identical(values[["error"]], "invalid_callback_query")
+      expect_match(
         values[["error_description"]],
         "must not contain both code and error",
         fixed = TRUE
       )
-      testthat::expect_false(is.null(
+      expect_false(is.null(
         cli@state_store[["get"]](cache_key, missing = NULL)
       ))
     }
   )
 })
 
-testthat::test_that("code callback without state is rejected as invalid state", {
+test_that("code callback without state is rejected as invalid state", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -912,15 +912,15 @@ testthat::test_that("code callback without state is rejected as invalid state", 
       values[[".process_query"]]("?code=ok")
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "invalid_state")
-      testthat::expect_match(values[["error_description"]], "state")
-      testthat::expect_false(isTRUE(values[["authenticated"]]))
-      testthat::expect_null(values[["token"]])
+      expect_identical(values[["error"]], "invalid_state")
+      expect_match(values[["error_description"]], "state")
+      expect_false(isTRUE(values[["authenticated"]]))
+      expect_null(values[["token"]])
     }
   )
 })
 
-testthat::test_that("error_uri from provider error callback is surfaced on a provider host", {
+test_that("error_uri from provider error callback is surfaced on a provider host", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -949,18 +949,18 @@ testthat::test_that("error_uri from provider error callback is surfaced on a pro
       ))
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "access_denied")
-      testthat::expect_match(values[["error_description"]], "Nope")
-      testthat::expect_identical(
+      expect_identical(values[["error"]], "access_denied")
+      expect_match(values[["error_description"]], "Nope")
+      expect_identical(
         values[["error_uri"]],
         "https://example.com/help/access_denied"
       )
-      testthat::expect_false(values[["authenticated"]])
+      expect_false(values[["authenticated"]])
     }
   )
 })
 
-testthat::test_that("https error_uri from an unrelated host is dropped", {
+test_that("https error_uri from an unrelated host is dropped", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -986,14 +986,14 @@ testthat::test_that("https error_uri from an unrelated host is dropped", {
       ))
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "access_denied")
-      testthat::expect_null(values[["error_uri"]])
-      testthat::expect_false(values[["authenticated"]])
+      expect_identical(values[["error"]], "access_denied")
+      expect_null(values[["error_uri"]])
+      expect_false(values[["authenticated"]])
     }
   )
 })
 
-testthat::test_that("error_uri can use an explicitly allowlisted host", {
+test_that("error_uri can use an explicitly allowlisted host", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -1022,17 +1022,17 @@ testthat::test_that("error_uri can use an explicitly allowlisted host", {
       ))
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "access_denied")
-      testthat::expect_identical(
+      expect_identical(values[["error"]], "access_denied")
+      expect_identical(
         values[["error_uri"]],
         "https://provider.example/help/access_denied"
       )
-      testthat::expect_false(values[["authenticated"]])
+      expect_false(values[["authenticated"]])
     }
   )
 })
 
-testthat::test_that("non-https error_uri from provider error callback is dropped", {
+test_that("non-https error_uri from provider error callback is dropped", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -1058,14 +1058,14 @@ testthat::test_that("non-https error_uri from provider error callback is dropped
       ))
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "access_denied")
-      testthat::expect_null(values[["error_uri"]])
-      testthat::expect_false(values[["authenticated"]])
+      expect_identical(values[["error"]], "access_denied")
+      expect_null(values[["error_uri"]])
+      expect_false(values[["authenticated"]])
     }
   )
 })
 
-testthat::test_that("http error_uri from provider error callback is dropped", {
+test_that("http error_uri from provider error callback is dropped", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -1091,14 +1091,14 @@ testthat::test_that("http error_uri from provider error callback is dropped", {
       ))
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "access_denied")
-      testthat::expect_null(values[["error_uri"]])
-      testthat::expect_false(values[["authenticated"]])
+      expect_identical(values[["error"]], "access_denied")
+      expect_null(values[["error_uri"]])
+      expect_false(values[["authenticated"]])
     }
   )
 })
 
-testthat::test_that("error_uri is NULL when provider omits it", {
+test_that("error_uri is NULL when provider omits it", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -1123,13 +1123,13 @@ testthat::test_that("error_uri is NULL when provider omits it", {
       ))
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "server_error")
-      testthat::expect_null(values[["error_uri"]])
+      expect_identical(values[["error"]], "server_error")
+      expect_null(values[["error_uri"]])
     }
   )
 })
 
-testthat::test_that("oversized error_uri in callback is rejected", {
+test_that("oversized error_uri in callback is rejected", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -1157,8 +1157,8 @@ testthat::test_that("oversized error_uri in callback is rejected", {
       )
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "invalid_callback_query")
-      testthat::expect_match(
+      expect_identical(values[["error"]], "invalid_callback_query")
+      expect_match(
         values[["error_description"]] %||% "",
         "error_uri"
       )
@@ -1166,7 +1166,7 @@ testthat::test_that("oversized error_uri in callback is rejected", {
   )
 })
 
-testthat::test_that("oversized callback query params are rejected", {
+test_that("oversized callback query params are rejected", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -1187,7 +1187,7 @@ testthat::test_that("oversized callback query params are rejected", {
 
       # Oversized code should short-circuit before token exchange
       called <- FALSE
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           called <<- TRUE
           list(access_token = "t", expires_in = 3600)
@@ -1204,9 +1204,9 @@ testthat::test_that("oversized callback query params are rejected", {
         }
       )
 
-      testthat::expect_false(called)
-      testthat::expect_identical(values[["error"]], "invalid_callback_query")
-      testthat::expect_match(
+      expect_false(called)
+      expect_identical(values[["error"]], "invalid_callback_query")
+      expect_match(
         values[["error_description"]] %||% "",
         "exceeded maximum length"
       )
@@ -1223,8 +1223,8 @@ testthat::test_that("oversized callback query params are rejected", {
         )
       )
       session[["flushReact"]]()
-      testthat::expect_identical(values[["error"]], "invalid_callback_query")
-      testthat::expect_match(
+      expect_identical(values[["error"]], "invalid_callback_query")
+      expect_match(
         values[["error_description"]] %||% "",
         "error_description"
       )
@@ -1232,7 +1232,7 @@ testthat::test_that("oversized callback query params are rejected", {
   )
 })
 
-testthat::test_that("oversized raw callback query string is rejected", {
+test_that("oversized raw callback query string is rejected", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -1262,7 +1262,7 @@ testthat::test_that("oversized raw callback query string is rejected", {
       )
 
       called <- FALSE
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           called <<- TRUE
           list(access_token = "t", expires_in = 3600)
@@ -1274,18 +1274,18 @@ testthat::test_that("oversized raw callback query string is rejected", {
         }
       )
 
-      testthat::expect_false(called)
-      testthat::expect_identical(values[["error"]], "invalid_callback_query")
-      testthat::expect_match(
+      expect_false(called)
+      expect_identical(values[["error"]], "invalid_callback_query")
+      expect_match(
         values[["error_description"]] %||% "",
         "query string"
       )
-      testthat::expect_null(values[["token"]])
+      expect_null(values[["token"]])
     }
   )
 })
 
-testthat::test_that("callback_max_query_bytes option is enforced", {
+test_that("callback_max_query_bytes option is enforced", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -1314,12 +1314,12 @@ testthat::test_that("callback_max_query_bytes option is enforced", {
           session[["flushReact"]]()
         }
       )
-      testthat::expect_identical(values[["error"]], "invalid_callback_query")
-      testthat::expect_match(
+      expect_identical(values[["error"]], "invalid_callback_query")
+      expect_match(
         values[["error_description"]] %||% "",
         "query string"
       )
-      testthat::expect_null(values[["token"]])
+      expect_null(values[["token"]])
 
       # Large enough cap allows the normal flow to proceed
       values[["error"]] <- NULL
@@ -1328,7 +1328,7 @@ testthat::test_that("callback_max_query_bytes option is enforced", {
       withr::with_options(
         list(shinyOAuth.callback_max_query_bytes = query_bytes + 1),
         {
-          testthat::with_mocked_bindings(
+          with_mocked_bindings(
             swap_code_for_token_set = function(client, code, code_verifier) {
               called <<- TRUE
               list(access_token = "t", token_type = "Bearer", expires_in = 3600)
@@ -1341,14 +1341,14 @@ testthat::test_that("callback_max_query_bytes option is enforced", {
           )
         }
       )
-      testthat::expect_true(called)
-      testthat::expect_false(is.null(values[["token"]]))
-      testthat::expect_null(values[["error"]])
+      expect_true(called)
+      expect_false(is.null(values[["token"]]))
+      expect_null(values[["error"]])
     }
   )
 })
 
-testthat::test_that("callback code/state clears query even when token exchange fails", {
+test_that("callback code/state clears query even when token exchange fails", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -1377,23 +1377,23 @@ testthat::test_that("callback code/state clears query even when token exchange f
 
       # Ensure browser token is properly initialized before building auth URL.
       # If this fails, the option didn't propagate correctly to the module.
-      testthat::expect_true(
+      expect_true(
         values[["has_browser_token"]](),
         info = "Browser token should be available in test mode"
       )
 
       url <- values[["build_auth_url"]]()
-      testthat::expect_true(
+      expect_true(
         is.character(url) && nchar(url) > 0 && !is.na(url),
         info = "build_auth_url() should return a valid URL"
       )
       enc <- parse_query_param(url, "state")
-      testthat::expect_true(
+      expect_true(
         is.character(enc) && nchar(enc) > 0 && !is.na(enc),
         info = "State parameter should be extractable from URL"
       )
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           rlang::abort("exchange_failed")
         },
@@ -1404,7 +1404,7 @@ testthat::test_that("callback code/state clears query even when token exchange f
         }
       )
 
-      testthat::expect_identical(
+      expect_identical(
         values[["error"]],
         "token_exchange_error",
         info = paste0(
@@ -1415,7 +1415,7 @@ testthat::test_that("callback code/state clears query even when token exchange f
           values[["error_description"]] %||% "(none)"
         )
       )
-      testthat::expect_true(
+      expect_true(
         any(seen == "shinyOAuth:clearQueryAndFixTitle"),
         info = "Expected clearQueryAndFixTitle on token-exchange error"
       )
@@ -1423,7 +1423,7 @@ testthat::test_that("callback code/state clears query even when token exchange f
   )
 })
 
-testthat::test_that("callback params are cleared when token already exists", {
+test_that("callback params are cleared when token already exists", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -1454,7 +1454,7 @@ testthat::test_that("callback params are cleared when token already exists", {
       payload <- shinyOAuth:::state_payload_decrypt_validate(cli, enc)
       key <- shinyOAuth:::state_cache_key(payload[["state"]])
       before <- cli@state_store[["get"]](key, missing = NULL)
-      testthat::expect_false(is.null(before))
+      expect_false(is.null(before))
 
       t <- OAuthToken(
         access_token = "existing",
@@ -1469,17 +1469,17 @@ testthat::test_that("callback params are cleared when token already exists", {
 
       after <- cli@state_store[["get"]](key, missing = NULL)
 
-      testthat::expect_true(
+      expect_true(
         any(seen == "shinyOAuth:clearQueryAndFixTitle"),
         info = "Expected clearQueryAndFixTitle when callback params appear with existing token"
       )
-      testthat::expect_identical(values[["token"]]@access_token, "existing")
-      testthat::expect_identical(after, before)
+      expect_identical(values[["token"]]@access_token, "existing")
+      expect_identical(after, before)
     }
   )
 })
 
-testthat::test_that("request_login is ignored while already authenticated", {
+test_that("request_login is ignored while already authenticated", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -1503,7 +1503,7 @@ testthat::test_that("request_login is ignored while already authenticated", {
 
       keys_before <- sort(cli@state_store[["keys"]]())
       result <- NULL
-      testthat::expect_warning(
+      expect_warning(
         {
           result <- values[["request_login"]]()
         },
@@ -1512,15 +1512,15 @@ testthat::test_that("request_login is ignored while already authenticated", {
       session[["flushReact"]]()
       keys_after <- sort(cli@state_store[["keys"]]())
 
-      testthat::expect_identical(result, FALSE)
-      testthat::expect_identical(keys_after, keys_before)
-      testthat::expect_false(isTRUE(values[["auto_redirected"]]))
-      testthat::expect_false(isTRUE(values[["pending_login"]]))
+      expect_identical(result, FALSE)
+      expect_identical(keys_after, keys_before)
+      expect_false(isTRUE(values[["auto_redirected"]]))
+      expect_false(isTRUE(values[["pending_login"]]))
     }
   )
 })
 
-testthat::test_that("request_login can start reauth before authenticated observer flushes", {
+test_that("request_login can start reauth before authenticated observer flushes", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -1549,17 +1549,17 @@ testthat::test_that("request_login can start reauth before authenticated observe
       values[["token"]] <- NULL
       result <- values[["request_login"]]()
 
-      testthat::expect_identical(result, TRUE)
-      testthat::expect_true(isTRUE(values[["pending_login"]]))
-      testthat::expect_false(isTRUE(values[["auto_redirected"]]))
+      expect_identical(result, TRUE)
+      expect_true(isTRUE(values[["pending_login"]]))
+      expect_false(isTRUE(values[["auto_redirected"]]))
 
       session[["flushReact"]]()
-      testthat::expect_false(isTRUE(values[["authenticated"]]))
+      expect_false(isTRUE(values[["authenticated"]]))
     }
   )
 })
 
-testthat::test_that("query size cap enforced even when token already exists", {
+test_that("query size cap enforced even when token already exists", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -1594,18 +1594,18 @@ testthat::test_that("query size cap enforced even when token already exists", {
       session[["flushReact"]]()
 
       # The oversized query should be rejected before parsing.
-      testthat::expect_identical(values[["error"]], "invalid_callback_query")
-      testthat::expect_match(
+      expect_identical(values[["error"]], "invalid_callback_query")
+      expect_match(
         values[["error_description"]] %||% "",
         "query string"
       )
       # Token must remain untouched.
-      testthat::expect_identical(values[["token"]]@access_token, "existing")
+      expect_identical(values[["token"]]@access_token, "existing")
     }
   )
 })
 
-testthat::test_that("callback query helpers only treat response as callback for query JARM", {
+test_that("callback query helpers only treat response as callback for query JARM", {
   expect_false(shinyOAuth:::oauth_module_query_has_callback_keys(
     "?response=ok&foo=1"
   ))
@@ -1714,7 +1714,7 @@ testthat::test_that("callback query helpers only treat response as callback for 
   )
 })
 
-testthat::test_that("non-JARM clients ignore compact-looking response app params", {
+test_that("non-JARM clients ignore compact-looking response app params", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -1731,14 +1731,14 @@ testthat::test_that("non-JARM clients ignore compact-looking response app params
       values[[".process_query"]]("?response=header.payload.signature")
       session[["flushReact"]]()
 
-      testthat::expect_null(values[["error"]])
-      testthat::expect_null(values[["error_description"]])
-      testthat::expect_false(isTRUE(values[["authenticated"]]))
+      expect_null(values[["error"]])
+      expect_null(values[["error_description"]])
+      expect_false(isTRUE(values[["authenticated"]]))
     }
   )
 })
 
-testthat::test_that("strip_oauth_query removes only OAuth params", {
+test_that("strip_oauth_query removes only OAuth params", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -1753,21 +1753,21 @@ testthat::test_that("strip_oauth_query removes only OAuth params", {
     expr = {
       q <- "?code=abc&state=s1&foo=1&bar=2"
       out <- values[[".strip_oauth_query"]](q)
-      testthat::expect_true(identical(out, "?foo=1&bar=2"))
+      expect_true(identical(out, "?foo=1&bar=2"))
 
       q2 <- "?foo=1&bar=2"
       out2 <- values[[".strip_oauth_query"]](q2)
-      testthat::expect_identical(out2, "?foo=1&bar=2")
+      expect_identical(out2, "?foo=1&bar=2")
 
       q3 <- "?code=abc&state=s1"
       out3 <- values[[".strip_oauth_query"]](q3)
-      testthat::expect_identical(out3, "")
+      expect_identical(out3, "")
     }
   )
 })
 
-testthat::test_that("oauth_module_server clears token and sets error when proactive refresh fails", {
-  testthat::skip_if_not_installed("later")
+test_that("oauth_module_server clears token and sets error when proactive refresh fails", {
+  skip_if_not_installed("later")
 
   # Integration test: trigger the module's proactive refresh observer and
   # assert that the module (not the test) clears token and sets error.
@@ -1809,7 +1809,7 @@ testthat::test_that("oauth_module_server clears token and sets error when proact
       session[["flushReact"]]()
 
       # Force refresh_token() to error as if ID token validation failed.
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         refresh_token_dispatch = function(
           oauth_client,
           token,
@@ -1832,17 +1832,17 @@ testthat::test_that("oauth_module_server clears token and sets error when proact
         }
       )
 
-      testthat::expect_identical(values[["error"]], "token_refresh_error")
-      testthat::expect_false(is.null(values[["error_description"]]))
-      testthat::expect_true(is.null(values[["token"]]))
-      testthat::expect_false(values[["authenticated"]])
-      testthat::expect_false(isTRUE(values[["refresh_in_progress"]]))
+      expect_identical(values[["error"]], "token_refresh_error")
+      expect_false(is.null(values[["error_description"]]))
+      expect_true(is.null(values[["token"]]))
+      expect_false(values[["authenticated"]])
+      expect_false(isTRUE(values[["refresh_in_progress"]]))
     }
   )
 })
 
-testthat::test_that("oauth_module_server refresh failure with auto_redirect queues reauth", {
-  testthat::skip_if_not_installed("later")
+test_that("oauth_module_server refresh failure with auto_redirect queues reauth", {
+  skip_if_not_installed("later")
 
   withr::local_options(list(
     shinyOAuth.skip_browser_token = TRUE,
@@ -1879,7 +1879,7 @@ testthat::test_that("oauth_module_server refresh failure with auto_redirect queu
       values[["browser_token"]] <- NULL
       session[["flushReact"]]()
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         refresh_token_dispatch = function(
           oauth_client,
           token,
@@ -1901,13 +1901,13 @@ testthat::test_that("oauth_module_server refresh failure with auto_redirect queu
         }
       )
 
-      testthat::expect_identical(values[["error"]], "token_refresh_error")
-      testthat::expect_false(isTRUE(values[["authenticated"]]))
-      testthat::expect_true(is.null(values[["token"]]))
-      testthat::expect_true(isTRUE(values[["reauth_triggered"]]))
-      testthat::expect_true(isTRUE(values[["pending_login"]]))
-      testthat::expect_false(isTRUE(values[["auto_redirected"]]))
-      testthat::expect_false(isTRUE(values[["refresh_in_progress"]]))
+      expect_identical(values[["error"]], "token_refresh_error")
+      expect_false(isTRUE(values[["authenticated"]]))
+      expect_true(is.null(values[["token"]]))
+      expect_true(isTRUE(values[["reauth_triggered"]]))
+      expect_true(isTRUE(values[["pending_login"]]))
+      expect_false(isTRUE(values[["auto_redirected"]]))
+      expect_false(isTRUE(values[["refresh_in_progress"]]))
 
       values[["browser_token"]] <- valid_browser_token()
 
@@ -1918,14 +1918,14 @@ testthat::test_that("oauth_module_server refresh failure with auto_redirect queu
         Sys.sleep(0.01)
       }
 
-      testthat::expect_false(isTRUE(values[["pending_login"]]))
-      testthat::expect_true(isTRUE(values[["auto_redirected"]]))
+      expect_false(isTRUE(values[["pending_login"]]))
+      expect_true(isTRUE(values[["auto_redirected"]]))
     }
   )
 })
 
-testthat::test_that("oauth_module_server proactive refresh forwards introspection policy", {
-  testthat::skip_if_not_installed("later")
+test_that("oauth_module_server proactive refresh forwards introspection policy", {
+  skip_if_not_installed("later")
 
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -1964,7 +1964,7 @@ testthat::test_that("oauth_module_server proactive refresh forwards introspectio
       refresh_check_interval = 100
     ),
     expr = {
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         req_with_retry = function(req, ...) {
           url <- as.character(req[["url"]])
           if (grepl("/token", url, fixed = TRUE)) {
@@ -2017,10 +2017,10 @@ testthat::test_that("oauth_module_server proactive refresh forwards introspectio
         }
       )
 
-      testthat::expect_gte(calls[["token"]], 1L)
-      testthat::expect_gte(calls[["introspection"]], 1L)
-      testthat::expect_identical(values[["token"]]@access_token, "new_at")
-      testthat::expect_false(isTRUE(values[["refresh_in_progress"]]))
+      expect_gte(calls[["token"]], 1L)
+      expect_gte(calls[["introspection"]], 1L)
+      expect_identical(values[["token"]]@access_token, "new_at")
+      expect_false(isTRUE(values[["refresh_in_progress"]]))
     }
   )
 })

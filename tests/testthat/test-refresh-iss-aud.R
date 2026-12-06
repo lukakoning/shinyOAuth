@@ -47,7 +47,7 @@ make_refresh_client <- function(
 }
 
 mock_refresh_response <- function(new_jwt, action) {
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',
@@ -300,7 +300,7 @@ test_that("refresh rejects new id_token with mismatched iss (validated path)", {
     iat = as.numeric(Sys.time())
   ))
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',
@@ -353,7 +353,7 @@ test_that("refresh rejects new id_token with mismatched iss (non-validated path)
     iat = as.numeric(Sys.time())
   ))
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',
@@ -408,7 +408,7 @@ test_that("refresh rejects new id_token with mismatched aud (validated path)", {
     iat = as.numeric(Sys.time())
   ))
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',
@@ -458,7 +458,7 @@ test_that("refresh rejects new id_token with mismatched aud (non-validated path)
     iat = as.numeric(Sys.time())
   ))
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',
@@ -510,7 +510,7 @@ test_that("refresh accepts new id_token with matching iss and aud (validated pat
     iat = as.numeric(Sys.time())
   ))
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',
@@ -562,7 +562,7 @@ test_that("refresh rejects untrusted extra audiences on validated path", {
     iat = as.numeric(Sys.time())
   ))
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',
@@ -611,7 +611,7 @@ test_that("refresh accepts matching iss/aud (non-validated path)", {
     iat = as.numeric(Sys.time())
   ))
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',
@@ -662,7 +662,7 @@ test_that("refresh iss comparison rejects trailing slash difference", {
     iat = as.numeric(Sys.time())
   ))
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',

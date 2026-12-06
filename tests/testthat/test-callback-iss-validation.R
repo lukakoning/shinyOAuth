@@ -126,7 +126,7 @@ test_that("optional issuer presence still compares before low-level exchange", {
     prepare_call(client, browser_token = browser),
     "state"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     swap_code_for_token_set = function(...) stop("exchange must not run"),
     .package = "shinyOAuth"
   )
@@ -148,7 +148,7 @@ test_that("module success and error paths compare optional present issuers", {
     enforce_callback_issuer = FALSE,
     compare_callback_issuer = TRUE
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     swap_code_for_token_set = function(...) stop("exchange must not run"),
     .package = "shinyOAuth"
   )
@@ -316,11 +316,11 @@ test_that("callback iss matching expected issuer is accepted", {
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
-      token <- testthat::with_mocked_bindings(
+      token <- with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           list(access_token = "t", token_type = "Bearer", expires_in = 3600)
         },
@@ -337,9 +337,9 @@ test_that("callback iss matching expected issuer is accepted", {
         }
       )
 
-      testthat::expect_false(is.null(token))
-      testthat::expect_true(isTRUE(values[["authenticated"]]))
-      testthat::expect_null(values[["error"]])
+      expect_false(is.null(token))
+      expect_true(isTRUE(values[["authenticated"]]))
+      expect_null(values[["error"]])
     }
   )
 })
@@ -357,11 +357,11 @@ test_that("callback iss matching expected issuer is accepted in strict mode", {
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
-      token <- testthat::with_mocked_bindings(
+      token <- with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           list(access_token = "t", token_type = "Bearer", expires_in = 3600)
         },
@@ -378,9 +378,9 @@ test_that("callback iss matching expected issuer is accepted in strict mode", {
         }
       )
 
-      testthat::expect_false(is.null(token))
-      testthat::expect_true(isTRUE(values[["authenticated"]]))
-      testthat::expect_null(values[["error"]])
+      expect_false(is.null(token))
+      expect_true(isTRUE(values[["authenticated"]]))
+      expect_null(values[["error"]])
     }
   )
 })
@@ -444,11 +444,11 @@ test_that("callback iss mismatching expected issuer is rejected", {
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           list(access_token = "t", token_type = "Bearer", expires_in = 3600)
         },
@@ -464,9 +464,9 @@ test_that("callback iss mismatching expected issuer is rejected", {
         }
       )
 
-      testthat::expect_null(values[["token"]])
-      testthat::expect_false(isTRUE(values[["authenticated"]]))
-      testthat::expect_identical(values[["error"]], "issuer_mismatch")
+      expect_null(values[["token"]])
+      expect_false(isTRUE(values[["authenticated"]]))
+      expect_identical(values[["error"]], "issuer_mismatch")
     }
   )
 })
@@ -487,11 +487,11 @@ test_that("callback issuer opt-out skips mismatched iss in module callbacks", {
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
-      token <- testthat::with_mocked_bindings(
+      token <- with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           list(access_token = "t", token_type = "Bearer", expires_in = 3600)
         },
@@ -508,9 +508,9 @@ test_that("callback issuer opt-out skips mismatched iss in module callbacks", {
         }
       )
 
-      testthat::expect_false(is.null(token))
-      testthat::expect_true(isTRUE(values[["authenticated"]]))
-      testthat::expect_null(values[["error"]])
+      expect_false(is.null(token))
+      expect_true(isTRUE(values[["authenticated"]]))
+      expect_null(values[["error"]])
     }
   )
 })
@@ -528,11 +528,11 @@ test_that("callback without iss parameter retains current behavior", {
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
-      token <- testthat::with_mocked_bindings(
+      token <- with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           list(access_token = "t", token_type = "Bearer", expires_in = 3600)
         },
@@ -544,8 +544,8 @@ test_that("callback without iss parameter retains current behavior", {
         }
       )
 
-      testthat::expect_false(is.null(token))
-      testthat::expect_true(isTRUE(values[["authenticated"]]))
+      expect_false(is.null(token))
+      expect_true(isTRUE(values[["authenticated"]]))
     }
   )
 })
@@ -563,13 +563,13 @@ test_that("callback without iss parameter is rejected in strict mode", {
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
-          testthat::fail("token exchange should not run when iss is required")
+          fail("token exchange should not run when iss is required")
         },
         .package = "shinyOAuth",
         {
@@ -578,9 +578,9 @@ test_that("callback without iss parameter is rejected in strict mode", {
         }
       )
 
-      testthat::expect_null(values[["token"]])
-      testthat::expect_false(isTRUE(values[["authenticated"]]))
-      testthat::expect_identical(values[["error"]], "issuer_missing")
+      expect_null(values[["token"]])
+      expect_false(isTRUE(values[["authenticated"]]))
+      expect_identical(values[["error"]], "issuer_missing")
     }
   )
 })
@@ -600,13 +600,13 @@ test_that("callback without iss parameter is rejected when provider advertises R
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
-          testthat::fail("token exchange should not run when iss is required")
+          fail("token exchange should not run when iss is required")
         },
         .package = "shinyOAuth",
         {
@@ -615,9 +615,9 @@ test_that("callback without iss parameter is rejected when provider advertises R
         }
       )
 
-      testthat::expect_null(values[["token"]])
-      testthat::expect_false(isTRUE(values[["authenticated"]]))
-      testthat::expect_identical(values[["error"]], "issuer_missing")
+      expect_null(values[["token"]])
+      expect_false(isTRUE(values[["authenticated"]]))
+      expect_identical(values[["error"]], "issuer_missing")
     }
   )
 })
@@ -625,7 +625,7 @@ test_that("callback without iss parameter is rejected when provider advertises R
 test_that("callback issuer enforcement requires a configured provider issuer", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
-  testthat::expect_error(
+  expect_error(
     oauth_client(
       provider = oauth_provider(
         name = "plain-oauth",
@@ -668,11 +668,11 @@ test_that("callback iss with trailing slash rejected under strict equality", {
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           list(access_token = "t", token_type = "Bearer", expires_in = 3600)
         },
@@ -686,8 +686,8 @@ test_that("callback iss with trailing slash rejected under strict equality", {
           ))
           session[["flushReact"]]()
           # Strict issuer matching: trailing slash difference is rejected (RFC 9207)
-          testthat::expect_null(values[["token"]])
-          testthat::expect_false(isTRUE(values[["authenticated"]]))
+          expect_null(values[["token"]])
+          expect_false(isTRUE(values[["authenticated"]]))
         }
       )
     }
@@ -709,7 +709,7 @@ test_that("callback iss rejected for error response too (RFC 9207)", {
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
@@ -721,7 +721,7 @@ test_that("callback iss rejected for error response too (RFC 9207)", {
       ))
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "issuer_mismatch")
+      expect_identical(values[["error"]], "issuer_mismatch")
     }
   )
 })
@@ -739,7 +739,7 @@ test_that("callback with empty iss parameter is rejected as invalid query", {
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
@@ -748,9 +748,9 @@ test_that("callback with empty iss parameter is rejected as invalid query", {
       values[[".process_query"]](paste0("?code=ok&state=", enc, "&iss="))
       session[["flushReact"]]()
 
-      testthat::expect_null(values[["token"]])
-      testthat::expect_false(isTRUE(values[["authenticated"]]))
-      testthat::expect_identical(values[["error"]], "invalid_callback_query")
+      expect_null(values[["token"]])
+      expect_false(isTRUE(values[["authenticated"]]))
+      expect_identical(values[["error"]], "invalid_callback_query")
     }
   )
 })
@@ -771,7 +771,7 @@ test_that("callback with oversized iss parameter is rejected", {
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
@@ -785,9 +785,9 @@ test_that("callback with oversized iss parameter is rejected", {
       ))
       session[["flushReact"]]()
 
-      testthat::expect_null(values[["token"]])
-      testthat::expect_false(isTRUE(values[["authenticated"]]))
-      testthat::expect_identical(values[["error"]], "invalid_callback_query")
+      expect_null(values[["token"]])
+      expect_false(isTRUE(values[["authenticated"]]))
+      expect_identical(values[["error"]], "invalid_callback_query")
     }
   )
 })
@@ -798,7 +798,7 @@ test_that("handle_callback accepts matching callback iss", {
   url <- shinyOAuth::prepare_call(cli, browser_token = browser_token)
   enc <- parse_query_param(url, "state")
 
-  token <- testthat::with_mocked_bindings(
+  token <- with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(access_token = "t", token_type = "Bearer", expires_in = 3600)
     },
@@ -814,7 +814,7 @@ test_that("handle_callback accepts matching callback iss", {
     }
   )
 
-  testthat::expect_true(
+  expect_true(
     is.character(token@access_token) && nzchar(token@access_token)
   )
 })
@@ -827,15 +827,15 @@ test_that("handle_callback rejects mismatched callback iss before token exchange
   url <- shinyOAuth::prepare_call(cli, browser_token = browser_token)
   enc <- parse_query_param(url, "state")
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
-      testthat::fail(
+      fail(
         "token exchange should not run when callback iss mismatches"
       )
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_error(
+      expect_error(
         shinyOAuth::handle_callback(
           cli,
           code = "ok",
@@ -859,7 +859,7 @@ test_that("handle_callback skips mismatched callback iss when opt-out is explici
   url <- shinyOAuth::prepare_call(cli, browser_token = browser_token)
   enc <- parse_query_param(url, "state")
 
-  token <- testthat::with_mocked_bindings(
+  token <- with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(access_token = "t", token_type = "Bearer", expires_in = 3600)
     },
@@ -875,7 +875,7 @@ test_that("handle_callback skips mismatched callback iss when opt-out is explici
     }
   )
 
-  testthat::expect_true(
+  expect_true(
     is.character(token@access_token) && nzchar(token@access_token)
   )
 })
@@ -886,15 +886,15 @@ test_that("handle_callback rejects missing iss in strict mode before token excha
   url <- shinyOAuth::prepare_call(cli, browser_token = browser_token)
   enc <- parse_query_param(url, "state")
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
-      testthat::fail(
+      fail(
         "token exchange should not run when callback iss is required"
       )
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_error(
+      expect_error(
         shinyOAuth::handle_callback(
           cli,
           code = "ok",
@@ -909,7 +909,7 @@ test_that("handle_callback rejects missing iss in strict mode before token excha
 })
 
 test_that("handle_callback issuer enforcement requires a configured provider issuer", {
-  testthat::expect_error(
+  expect_error(
     oauth_client(
       provider = oauth_provider(
         name = "plain-oauth",

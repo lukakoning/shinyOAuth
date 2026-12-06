@@ -22,9 +22,9 @@ invisible(processx::run(
 ))
 Sys.setenv(
   R_LIBS = paste(.libPaths(), collapse = .Platform[["path.sep"]]),
-  R_LIBS_USER = paste(.libPaths(), collapse = .Platform[["path.sep"]]),
-  SHINYOAUTH_TEST_LIBRARY = normalizePath(test_library, winslash = "/")
+  R_LIBS_USER = paste(.libPaths(), collapse = .Platform[["path.sep"]])
 )
+options(.shinyOAuth.test_library = test_library)
 expected_package <- normalizePath(
   file.path(test_library, "shinyOAuth"),
   winslash = "/"

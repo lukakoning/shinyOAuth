@@ -6,7 +6,7 @@ test_that("discovery negotiates ID token and UserInfo algorithms independently",
     key = key,
     header = list(alg = "ES256")
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     .discover_fetch_response = function(...) NULL,
     .discover_parse_json = function(...) {
       list(

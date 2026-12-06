@@ -5,7 +5,7 @@ test_that("oversized queries are rejected before callback scanning on any route"
     scans <<- scans + 1L
     stop("scanner ran")
   }
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     oauth_module_query_has_callback_keys = scan,
     oauth_module_query_raw_values = scan,
     .package = "shinyOAuth"
@@ -115,7 +115,7 @@ test_that("encoded callbacks within an 8000-byte request line reach code exchang
   )
   expect_identical(oauth_form_post_parse_body(query)[["code"]], code)
   exchanged <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       exchanged <<- code
       list(access_token = "access", token_type = "Bearer", expires_in = 3600)
@@ -188,7 +188,7 @@ test_that("HTTP entrypoints reject oversized queries before any scanning", {
   withr::local_options(shinyOAuth.callback_max_query_bytes = 64)
   client <- make_test_client()
   scan <- function(...) stop("query scanning must not run")
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     oauth_module_query_raw_values = scan,
     oauth_get_query_is_callback = scan,
     .package = "shinyOAuth"

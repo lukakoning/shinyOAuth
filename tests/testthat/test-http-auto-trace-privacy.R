@@ -153,7 +153,7 @@ test_that("real HTTP requests keep private URLs out of every telemetry scope", {
 
 test_that("unknown httr2 instrumentation layouts fail before sending HTTP", {
   skip_if(utils::packageVersion("httr2") < "1.2.2")
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_perform1 = function(...) stop("HTTP must not be performed"),
     .package = "httr2"
   )

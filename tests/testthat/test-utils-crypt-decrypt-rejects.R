@@ -248,7 +248,7 @@ test_that("state_decrypt_gcm includes state-key mismatch hints", {
   )
 
   # 1) Force native GCM authentication failure
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     aes_gcm_decrypt = function(...) stop("auth failed"),
     .package = "openssl"
   )
@@ -263,7 +263,7 @@ test_that("state_decrypt_gcm includes state-key mismatch hints", {
   expect_match(m1, "OAuthClient created inside a Shiny session", fixed = TRUE)
 
   # 2) Force decrypted JSON invalid branch
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     aes_gcm_decrypt = function(...) charToRaw("not-json"),
     .package = "openssl"
   )
@@ -282,7 +282,7 @@ test_that("state_decrypt_gcm includes state-key mismatch hints", {
   expect_match(m2, "OAuthClient created inside a Shiny session", fixed = TRUE)
 
   # 3) Force embedded-NUL decrypted payload branch
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     aes_gcm_decrypt = function(...) {
       c(charToRaw("{\"state\":\"ok\"}"), as.raw(0))
     },

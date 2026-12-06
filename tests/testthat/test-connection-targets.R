@@ -1904,9 +1904,7 @@ test_that("retiring a child access alias removes only that target", {
 test_that("target acquisition crosses a real async worker with its declared policy", {
   skip_if_not_installed("webfakes")
   skip_if_not_installed("mirai")
-  mirai::daemons(1)
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1)
   app <- webfakes::new_app()
   app[["use"]](webfakes::mw_urlencoded())
   app[["post"]]("/token", function(req, res) {

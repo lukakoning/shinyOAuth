@@ -1,5 +1,5 @@
-testthat::test_that("helper-otel does not disable OTel outside testthat", {
-  testthat::skip_if_not_installed("callr")
+test_that("helper-otel does not disable OTel outside testthat", {
+  skip_if_not_installed("callr")
 
   helper_path <- if (file.exists("helper-otel.R")) {
     normalizePath("helper-otel.R")
@@ -43,7 +43,7 @@ testthat::test_that("helper-otel does not disable OTel outside testthat", {
     spinner = FALSE
   )
 
-  testthat::expect_true(isTRUE(res[["tracing"]]))
-  testthat::expect_true(isTRUE(res[["logging"]]))
-  testthat::expect_true(all(res[["env"]] == "console"))
+  expect_true(isTRUE(res[["tracing"]]))
+  expect_true(isTRUE(res[["logging"]]))
+  expect_true(all(res[["env"]] == "console"))
 })

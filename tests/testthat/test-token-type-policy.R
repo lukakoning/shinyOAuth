@@ -36,7 +36,7 @@ test_that("when allowed_token_types is empty, missing token_type errors", {
   enc <- parse_query_param(url, "state")
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       swap_code_for_token_set = function(client, code, code_verifier) {
         # No token_type field returned
         list(access_token = "t", expires_in = 5)
@@ -78,7 +78,7 @@ test_that("DPoP clients still reject missing token_type on callback", {
   enc <- parse_query_param(url, "state")
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       swap_code_for_token_set = function(client, code, code_verifier) {
         list(access_token = "t", expires_in = 5)
       },
@@ -123,7 +123,7 @@ test_that("callback rejects missing token_type before DPoP userinfo", {
   seen[["token_type"]] <- NA_character_
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       swap_code_for_token_set = function(client, code, code_verifier) {
         list(
           access_token = "t",
@@ -182,7 +182,7 @@ test_that("DPoP clients still reject missing token_type on refresh", {
     userinfo = list()
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(req, client, idempotent = FALSE) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -234,7 +234,7 @@ test_that("refresh rejects missing token_type before DPoP userinfo", {
   seen <- new.env(parent = emptyenv())
   seen[["token_type"]] <- NA_character_
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(
       req,
       client,
@@ -366,7 +366,7 @@ test_that("when allowed_token_types is non-empty, missing token_type errors", {
   enc <- parse_query_param(url, "state")
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       swap_code_for_token_set = function(client, code, code_verifier) {
         # Missing token_type should error
         list(access_token = "t", expires_in = 5)
@@ -421,7 +421,7 @@ test_that("handle_callback validates token_type before fetching userinfo", {
   enc <- parse_query_param(url, "state")
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       swap_code_for_token_set = function(client, code, code_verifier) {
         list(access_token = "t", token_type = "DPoP", expires_in = 5)
       },
@@ -478,7 +478,7 @@ test_that("handle_callback rejects non-scalar token_type values", {
   enc <- parse_query_param(url, "state")
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       swap_code_for_token_set = function(client, code, code_verifier) {
         list(
           access_token = "t",

@@ -1,4 +1,4 @@
-testthat::test_that("test AppDriver cleanup survives malformed worker IDs", {
+test_that("test AppDriver cleanup survives malformed worker IDs", {
   private <- new.env(parent = emptyenv())
   private[["shiny_worker_id"]] <- character()
 
@@ -14,7 +14,7 @@ testthat::test_that("test AppDriver cleanup survives malformed worker IDs", {
   drv[[".__enclos_env__"]] <- enclosing
   drv[["stop"]] <- function() stop("simulated shinytest2 logging failure")
 
-  testthat::expect_silent(stop_test_app_driver(drv))
-  testthat::expect_identical(private[["shiny_worker_id"]], NA_character_)
-  testthat::expect_false(process[["alive"]])
+  expect_silent(stop_test_app_driver(drv))
+  expect_identical(private[["shiny_worker_id"]], NA_character_)
+  expect_false(process[["alive"]])
 })

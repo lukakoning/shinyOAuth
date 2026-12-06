@@ -16,11 +16,11 @@ reset_async_otel_test_state <- function() {
 }
 
 otel_async <- function(desc, code) {
-  testthat::test_that(desc, {
-    testthat::skip_if_not_installed("otelsdk")
-    testthat::skip_if_not_installed("mirai")
-    testthat::skip_if_not_installed("promises")
-    testthat::skip_if_not_installed("later")
+  test_that(desc, {
+    skip_if_not_installed("otelsdk")
+    skip_if_not_installed("mirai")
+    skip_if_not_installed("promises")
+    skip_if_not_installed("later")
     reset_async_otel_test_state()
     withr::defer(reset_async_otel_test_state())
     withr::local_options(list(
@@ -33,13 +33,13 @@ otel_async <- function(desc, code) {
 }
 
 otel_async_daemon <- function(desc, code) {
-  testthat::test_that(desc, {
-    testthat::skip_on_cran()
-    testthat::skip_if_not_installed("otelsdk")
-    testthat::skip_if_not_installed("mirai")
-    testthat::skip_if_not_installed("promises")
-    testthat::skip_if_not_installed("later")
-    testthat::skip_if_not_installed("webfakes")
+  test_that(desc, {
+    skip_on_cran()
+    skip_if_not_installed("otelsdk")
+    skip_if_not_installed("mirai")
+    skip_if_not_installed("promises")
+    skip_if_not_installed("later")
+    skip_if_not_installed("webfakes")
     reset_async_otel_test_state()
     withr::defer(reset_async_otel_test_state())
     withr::local_options(list(
@@ -181,13 +181,13 @@ otel_span_status_is_error <- function(span) {
 
 expect_unique_span_attributes <- function(span, keys) {
   for (key in keys) {
-    testthat::expect_length(otel_attr_values(span[["attributes"]], key), 1L)
+    expect_length(otel_attr_values(span[["attributes"]], key), 1L)
   }
 }
 
 expect_no_duplicate_span_attributes <- function(span, keys) {
   for (key in keys) {
-    testthat::expect_lte(
+    expect_lte(
       length(otel_attr_values(span[["attributes"]], key)),
       1L
     )
@@ -284,9 +284,9 @@ expect_async_operation_spans <- function(
   worker_span <- otel_find_spans(spans, worker_name)
   http_span <- otel_find_spans(spans, http_name)
 
-  testthat::expect_length(operation_spans, 2L)
-  testthat::expect_length(worker_span, 1L)
-  testthat::expect_length(http_span, 1L)
+  expect_length(operation_spans, 2L)
+  expect_length(worker_span, 1L)
+  expect_length(http_span, 1L)
 
   if (
     length(operation_spans) != 2L ||
@@ -307,8 +307,8 @@ expect_async_operation_spans <- function(
     operation_spans
   )
 
-  testthat::expect_length(main_operation, 1L)
-  testthat::expect_length(worker_operation, 1L)
+  expect_length(main_operation, 1L)
+  expect_length(worker_operation, 1L)
 
   if (length(main_operation) != 1L || length(worker_operation) != 1L) {
     return(NULL)
@@ -329,21 +329,21 @@ expect_async_operation_spans <- function(
     function(span) span[["trace_id"]],
     character(1)
   ))
-  testthat::expect_length(trace_ids, 1L)
-  testthat::expect_identical(
+  expect_length(trace_ids, 1L)
+  expect_identical(
     worker_span[[1L]][["parent_span_id"]],
     main_operation[[1L]][["span_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     worker_operation[[1L]][["parent_span_id"]],
     worker_span[[1L]][["span_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     http_span[[1L]][["parent_span_id"]],
     worker_operation[[1L]][["span_id"]]
   )
   if (!is.null(http_status)) {
-    testthat::expect_identical(
+    expect_identical(
       as.integer(otel_span_attribute(
         http_span[[1L]],
         "http.response.status_code"
@@ -351,7 +351,7 @@ expect_async_operation_spans <- function(
       as.integer(http_status)
     )
   }
-  testthat::expect_false(
+  expect_false(
     identical(
       main_operation[[1L]][["process_id"]],
       worker_span[[1L]][["process_id"]]
@@ -454,17 +454,17 @@ otel_async("async parent/worker span propagation via sync mirai", {
       Sys.sleep(0.01)
     }
 
-    testthat::expect_false(is.null(resolved))
+    expect_false(is.null(resolved))
     shinyOAuth:::replay_async_conditions(resolved)
     shinyOAuth:::otel_end_async_parent(parent, status = "ok")
   })
 
   span_names <- names(r[["traces"]])
-  testthat::expect_true("shinyOAuth.test.async.parent" %in% span_names)
+  expect_true("shinyOAuth.test.async.parent" %in% span_names)
 
   # sync mirai runs in-process, so worker and child spans may also be captured
   parent_span <- r[["traces"]][["shinyOAuth.test.async.parent"]]
-  testthat::expect_true(parent_span[["status"]] %in% c("ok", "unset"))
+  expect_true(parent_span[["status"]] %in% c("ok", "unset"))
 })
 
 otel_async("async parent span marked error on failure", {
@@ -480,8 +480,8 @@ otel_async("async parent span marked error on failure", {
   })
 
   s <- r[["traces"]][["shinyOAuth.test.async.err"]]
-  testthat::expect_identical(s[["status"]], "error")
-  testthat::expect_true(length(s[["events"]]) > 0)
+  expect_identical(s[["status"]], "error")
+  expect_true(length(s[["events"]]) > 0)
 })
 
 otel_async("async context headers contain traceparent", {
@@ -494,21 +494,12 @@ otel_async("async context headers contain traceparent", {
     hdrs
   })
 
-  testthat::expect_true("traceparent" %in% names(r[["value"]]))
-  testthat::expect_true(nzchar(r[["value"]][["traceparent"]]))
+  expect_true("traceparent" %in% names(r[["value"]]))
+  expect_true(nzchar(r[["value"]][["traceparent"]]))
 })
 
 otel_async_daemon("async parent/worker span propagation via real mirai daemon", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  testthat::skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   otel_file <- otel_temp_jsonl_path("shinyoauth-otel-async")
   if (file.exists(otel_file)) {
@@ -536,7 +527,7 @@ otel_async_daemon("async parent/worker span propagation via real mirai daemon", 
       "shinyOAuth.test.async.parent",
       attributes = list(oauth.phase = "test")
     )
-    testthat::expect_true(
+    expect_true(
       is.character(async_parent[["headers"]][["traceparent"]]) &&
         nzchar(async_parent[["headers"]][["traceparent"]])
     )
@@ -566,13 +557,13 @@ otel_async_daemon("async parent/worker span propagation via real mirai daemon", 
 
     async_parent
   })
-  testthat::expect_true(
+  expect_true(
     is.character(parent[["headers"]][["traceparent"]]) &&
       nzchar(parent[["headers"]][["traceparent"]])
   )
 
   poll_for_async(function() !is.null(resolved), timeout = 10)
-  testthat::expect_false(is.null(resolved))
+  expect_false(is.null(resolved))
   shinyOAuth:::replay_async_conditions(resolved)
   shinyOAuth:::otel_end_async_parent(parent, status = "ok")
 
@@ -599,38 +590,38 @@ otel_async_daemon("async parent/worker span propagation via real mirai daemon", 
   worker_span <- otel_find_spans(spans, "shinyOAuth.test.async.worker")
   child_span <- otel_find_spans(spans, "shinyOAuth.test.async.child")
 
-  testthat::expect_length(parent_span, 1L)
-  testthat::expect_length(worker_span, 1L)
-  testthat::expect_length(child_span, 1L)
-  testthat::expect_identical(
+  expect_length(parent_span, 1L)
+  expect_length(worker_span, 1L)
+  expect_length(child_span, 1L)
+  expect_identical(
     parent_span[[1L]][["trace_id"]],
     worker_span[[1L]][["trace_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     worker_span[[1L]][["trace_id"]],
     child_span[[1L]][["trace_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     worker_span[[1L]][["parent_span_id"]],
     parent_span[[1L]][["span_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     child_span[[1L]][["parent_span_id"]],
     worker_span[[1L]][["span_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     otel_span_attribute(parent_span[[1L]], "shinyoauth.trace_id"),
     app_trace_id
   )
-  testthat::expect_identical(
+  expect_identical(
     otel_span_attribute(worker_span[[1L]], "shinyoauth.trace_id"),
     app_trace_id
   )
-  testthat::expect_identical(
+  expect_identical(
     otel_span_attribute(child_span[[1L]], "shinyoauth.trace_id"),
     app_trace_id
   )
-  testthat::expect_false(
+  expect_false(
     identical(
       parent_span[[1L]][["process_id"]],
       worker_span[[1L]][["process_id"]]
@@ -639,16 +630,7 @@ otel_async_daemon("async parent/worker span propagation via real mirai daemon", 
 })
 
 otel_async_daemon("async parent/worker propagation survives stale worker tracing option in real mirai daemon", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  testthat::skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   otel_file <- otel_temp_jsonl_path("shinyoauth-otel-stale-option")
   if (file.exists(otel_file)) {
@@ -708,7 +690,7 @@ otel_async_daemon("async parent/worker propagation survives stale worker tracing
   )
 
   poll_for_async(function() !is.null(resolved), timeout = 10)
-  testthat::expect_false(is.null(resolved))
+  expect_false(is.null(resolved))
   worker_pid <- shinyOAuth:::replay_async_conditions(resolved)
   shinyOAuth:::otel_end_async_parent(parent, status = "ok")
 
@@ -730,9 +712,9 @@ otel_async_daemon("async parent/worker propagation survives stale worker tracing
   worker_span <- otel_find_spans(spans, "shinyOAuth.test.async.stale.worker")
   child_span <- otel_find_spans(spans, "shinyOAuth.test.async.stale.child")
 
-  testthat::expect_length(parent_span, 1L)
-  testthat::expect_length(worker_span, 1L)
-  testthat::expect_length(child_span, 1L)
+  expect_length(parent_span, 1L)
+  expect_length(worker_span, 1L)
+  expect_length(child_span, 1L)
 
   if (
     length(parent_span) != 1L ||
@@ -746,40 +728,31 @@ otel_async_daemon("async parent/worker propagation survives stale worker tracing
   worker_span <- worker_span[[1L]]
   child_span <- child_span[[1L]]
 
-  testthat::expect_identical(worker_pid, poison_pid)
-  testthat::expect_true(
+  expect_identical(worker_pid, poison_pid)
+  expect_true(
     as.character(worker_span[["status_code"]]) %in% c("STATUS_CODE_OK", "1")
   )
-  testthat::expect_identical(worker_span[["process_id"]], poison_pid)
-  testthat::expect_identical(
+  expect_identical(worker_span[["process_id"]], poison_pid)
+  expect_identical(
     worker_span[["trace_id"]],
     parent_span[["trace_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     child_span[["trace_id"]],
     parent_span[["trace_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     worker_span[["parent_span_id"]],
     parent_span[["span_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     child_span[["parent_span_id"]],
     worker_span[["span_id"]]
   )
 })
 
 otel_async_daemon("async error propagation exports error parent and worker spans from a real mirai daemon", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  testthat::skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   otel_file <- otel_temp_jsonl_path("shinyoauth-otel-async-error")
   if (file.exists(otel_file)) {
@@ -837,8 +810,8 @@ otel_async_daemon("async error propagation exports error parent and worker spans
   )
 
   poll_for_async(function() !is.null(resolved_error), timeout = 10)
-  testthat::expect_false(is.null(resolved_error))
-  testthat::expect_s3_class(resolved_error, "error")
+  expect_false(is.null(resolved_error))
+  expect_s3_class(resolved_error, "error")
   shinyOAuth:::otel_end_async_parent(
     parent,
     status = "error",
@@ -860,8 +833,8 @@ otel_async_daemon("async error propagation exports error parent and worker spans
   parent_span <- otel_find_spans(spans, "shinyOAuth.test.async.error.parent")
   worker_span <- otel_find_spans(spans, "shinyOAuth.test.async.error.worker")
 
-  testthat::expect_length(parent_span, 1L)
-  testthat::expect_length(worker_span, 1L)
+  expect_length(parent_span, 1L)
+  expect_length(worker_span, 1L)
 
   if (length(parent_span) != 1L || length(worker_span) != 1L) {
     return(invisible(NULL))
@@ -870,38 +843,29 @@ otel_async_daemon("async error propagation exports error parent and worker spans
   parent_span <- parent_span[[1L]]
   worker_span <- worker_span[[1L]]
 
-  testthat::expect_identical(
+  expect_identical(
     parent_span[["trace_id"]],
     worker_span[["trace_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     worker_span[["parent_span_id"]],
     parent_span[["span_id"]]
   )
-  testthat::expect_true(otel_span_status_is_error(parent_span))
-  testthat::expect_true(otel_span_status_is_error(worker_span))
-  testthat::expect_true(otel_span_has_event(parent_span, "exception"))
-  testthat::expect_true(otel_span_has_event(worker_span, "exception"))
+  expect_true(otel_span_status_is_error(parent_span))
+  expect_true(otel_span_status_is_error(worker_span))
+  expect_true(otel_span_has_event(parent_span, "exception"))
+  expect_true(otel_span_has_event(worker_span, "exception"))
   restored_worker <- mirai::mirai({
     list(pid = Sys.getpid(), tracing = getOption("shinyOAuth.otel_tracing_enabled"))
   })
   mirai::call_mirai(restored_worker)
-  testthat::expect_identical(worker_span[["process_id"]], poison_pid)
-  testthat::expect_identical(restored_worker[["data"]][["pid"]], poison_pid)
-  testthat::expect_false(restored_worker[["data"]][["tracing"]])
+  expect_identical(worker_span[["process_id"]], poison_pid)
+  expect_identical(restored_worker[["data"]][["pid"]], poison_pid)
+  expect_false(restored_worker[["data"]][["tracing"]])
 })
 
 otel_async_daemon("reused real mirai daemons clear stale file exporters after env restore", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  testthat::skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   old_otel_state <- capture_test_otel_state()
   withr::defer(restore_test_otel_state(old_otel_state))
@@ -943,7 +907,7 @@ otel_async_daemon("reused real mirai daemons clear stale file exporters after en
     )
 
     poll_for_async(function() !is.null(resolved), timeout = 10)
-    testthat::expect_false(is.null(resolved))
+    expect_false(is.null(resolved))
     shinyOAuth:::replay_async_conditions(resolved)
   }
 
@@ -1006,30 +970,21 @@ otel_async_daemon("reused real mirai daemons clear stale file exporters after en
     "shinyOAuth.test.async.file.unset"
   )
 
-  testthat::expect_true(isTRUE(first_result[["tracing_enabled"]]))
-  testthat::expect_identical(first_result[["traces_exporter"]], "otlp/file")
-  testthat::expect_identical(first_result[["traces_file"]], otel_file)
-  testthat::expect_length(first_spans, 1L)
+  expect_true(isTRUE(first_result[["tracing_enabled"]]))
+  expect_identical(first_result[["traces_exporter"]], "otlp/file")
+  expect_identical(first_result[["traces_file"]], otel_file)
+  expect_length(first_spans, 1L)
 
-  testthat::expect_identical(second_result[["pid"]], first_result[["pid"]])
-  testthat::expect_false(isTRUE(second_result[["tracing_enabled"]]))
-  testthat::expect_true(is.na(second_result[["traces_exporter"]]))
-  testthat::expect_true(is.na(second_result[["traces_file"]]))
-  testthat::expect_length(second_spans, 0L)
-  testthat::expect_length(spans_after_second, length(spans_after_first))
+  expect_identical(second_result[["pid"]], first_result[["pid"]])
+  expect_false(isTRUE(second_result[["tracing_enabled"]]))
+  expect_true(is.na(second_result[["traces_exporter"]]))
+  expect_true(is.na(second_result[["traces_file"]]))
+  expect_length(second_spans, 0L)
+  expect_length(spans_after_second, length(spans_after_first))
 })
 
 otel_async_daemon("async module callback/login success exports correct main and worker session metadata", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  testthat::skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   app <- webfakes::new_app()
   app[["post"]]("/par", function(req, res) {
@@ -1100,7 +1055,7 @@ otel_async_daemon("async module callback/login success exports correct main and 
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
       auth_url <- NULL
       promises::then(values[["build_auth_url"]](), function(url) {
         auth_url <<- url
@@ -1112,7 +1067,7 @@ otel_async_daemon("async module callback/login success exports correct main and 
         "",
         request_uri
       )
-      testthat::expect_true(is.character(enc) && nzchar(enc))
+      expect_true(is.character(enc) && nzchar(enc))
 
       values[[".process_query"]](paste0("?code=ok&state=", enc))
       poll_for_async(
@@ -1126,9 +1081,9 @@ otel_async_daemon("async module callback/login success exports correct main and 
         timeout = 15
       )
 
-      testthat::expect_true(isTRUE(values[["authenticated"]]))
-      testthat::expect_null(values[["error"]])
-      testthat::expect_false(is.null(values[["token"]]))
+      expect_true(isTRUE(values[["authenticated"]]))
+      expect_null(values[["error"]])
+      expect_false(is.null(values[["token"]]))
     }
   )
 
@@ -1176,15 +1131,15 @@ otel_async_daemon("async module callback/login success exports correct main and 
   token_exchange_span <- otel_find_spans(spans, "shinyOAuth.token.exchange")
   token_http_span <- otel_find_spans(spans, "shinyOAuth.token.exchange.http")
 
-  testthat::expect_length(login_span, 1L)
-  testthat::expect_length(par_span, 1L)
-  testthat::expect_length(par_http_span, 1L)
-  testthat::expect_length(callback_span, 1L)
-  testthat::expect_length(worker_span, 1L)
-  testthat::expect_length(state_payload_span, 1L)
-  testthat::expect_length(state_store_span, 1L)
-  testthat::expect_length(token_exchange_span, 1L)
-  testthat::expect_length(token_http_span, 1L)
+  expect_length(login_span, 1L)
+  expect_length(par_span, 1L)
+  expect_length(par_http_span, 1L)
+  expect_length(callback_span, 1L)
+  expect_length(worker_span, 1L)
+  expect_length(state_payload_span, 1L)
+  expect_length(state_store_span, 1L)
+  expect_length(token_exchange_span, 1L)
+  expect_length(token_http_span, 1L)
 
   if (
     length(login_span) != 1L ||
@@ -1210,93 +1165,93 @@ otel_async_daemon("async module callback/login success exports correct main and 
   token_exchange_span <- token_exchange_span[[1L]]
   token_http_span <- token_http_span[[1L]]
 
-  testthat::expect_identical(par_span[["trace_id"]], login_span[["trace_id"]])
+  expect_identical(par_span[["trace_id"]], login_span[["trace_id"]])
   preparation_worker <- otel_find_spans(
     spans,
     "shinyOAuth.login.request.worker"
   )
-  testthat::expect_length(preparation_worker, 1L)
-  testthat::expect_identical(
+  expect_length(preparation_worker, 1L)
+  expect_identical(
     preparation_worker[[1L]][["parent_span_id"]],
     login_span[["span_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     par_span[["parent_span_id"]],
     preparation_worker[[1L]][["span_id"]]
   )
-  testthat::expect_false(identical(par_span[["process_id"]], Sys.getpid()))
-  testthat::expect_identical(
+  expect_false(identical(par_span[["process_id"]], Sys.getpid()))
+  expect_identical(
     par_http_span[["trace_id"]],
     par_span[["trace_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     par_http_span[["parent_span_id"]],
     par_span[["span_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     otel_span_attribute(par_span, "oauth.phase"),
     "login.par"
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(otel_span_attribute(par_http_span, "http.response.status_code")),
     201L
   )
-  testthat::expect_identical(
+  expect_identical(
     callback_span[["trace_id"]],
     login_span[["trace_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     callback_span[["parent_span_id"]],
     login_span[["span_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     worker_span[["trace_id"]],
     callback_span[["trace_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     worker_span[["parent_span_id"]],
     callback_span[["span_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     token_exchange_span[["parent_span_id"]],
     worker_span[["span_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     token_http_span[["parent_span_id"]],
     token_exchange_span[["span_id"]]
   )
 
   for (span in list(state_payload_span, state_store_span)) {
-    testthat::expect_identical(span[["trace_id"]], callback_span[["trace_id"]])
-    testthat::expect_identical(
+    expect_identical(span[["trace_id"]], callback_span[["trace_id"]])
+    expect_identical(
       span[["parent_span_id"]],
       callback_span[["span_id"]]
     )
-    testthat::expect_identical(span[["process_id"]], Sys.getpid())
-    testthat::expect_identical(
+    expect_identical(span[["process_id"]], Sys.getpid())
+    expect_identical(
       otel_span_attribute(span, "shiny.session.is_async"),
       FALSE
     )
-    testthat::expect_identical(
+    expect_identical(
       as.integer(otel_span_attribute(span, "shiny.session.process_id")),
       Sys.getpid()
     )
   }
 
-  testthat::expect_false(identical(worker_span[["process_id"]], Sys.getpid()))
-  testthat::expect_identical(
+  expect_false(identical(worker_span[["process_id"]], Sys.getpid()))
+  expect_identical(
     otel_span_attribute(worker_span, "shiny.session.is_async"),
     TRUE
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(otel_span_attribute(worker_span, "shiny.session.process_id")),
     worker_span[["process_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     token_exchange_span[["process_id"]],
     worker_span[["process_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(otel_span_attribute(
       token_exchange_span,
       "shiny.session.process_id"
@@ -1330,16 +1285,7 @@ otel_async_daemon("async module callback/login success exports correct main and 
 })
 
 otel_async_daemon("async callback exports worker userinfo spans and logs from a real daemon", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  testthat::skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
   withr::local_options(list(shinyOAuth.otel_logging_enabled = TRUE))
 
   app <- webfakes::new_app()
@@ -1402,10 +1348,10 @@ otel_async_daemon("async callback exports worker userinfo spans and logs from a 
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
       auth_url <- values[["build_auth_url"]]()
       enc <- parse_query_param(auth_url, "state")
-      testthat::expect_true(is.character(enc) && nzchar(enc))
+      expect_true(is.character(enc) && nzchar(enc))
 
       values[[".process_query"]](paste0("?code=ok&state=", enc))
       poll_for_async(
@@ -1419,8 +1365,8 @@ otel_async_daemon("async callback exports worker userinfo spans and logs from a 
         timeout = 15
       )
 
-      testthat::expect_true(isTRUE(values[["authenticated"]]))
-      testthat::expect_identical(
+      expect_true(isTRUE(values[["authenticated"]]))
+      expect_identical(
         values[["token"]]@userinfo[["sub"]] %||% NA_character_,
         "user-123"
       )
@@ -1470,12 +1416,12 @@ otel_async_daemon("async callback exports worker userinfo spans and logs from a 
     otel_scope_logs(log_file)
   )
 
-  testthat::expect_length(worker_span, 1L)
-  testthat::expect_length(userinfo_span, 1L)
-  testthat::expect_length(userinfo_http_span, 1L)
-  testthat::expect_length(callback_received_logs, 1L)
-  testthat::expect_length(login_success_logs, 1L)
-  testthat::expect_length(userinfo_logs, 1L)
+  expect_length(worker_span, 1L)
+  expect_length(userinfo_span, 1L)
+  expect_length(userinfo_http_span, 1L)
+  expect_length(callback_received_logs, 1L)
+  expect_length(login_success_logs, 1L)
+  expect_length(userinfo_logs, 1L)
 
   if (
     length(worker_span) != 1L ||
@@ -1520,19 +1466,19 @@ otel_async_daemon("async callback exports worker userinfo spans and logs from a 
     )
   )
 
-  testthat::expect_identical(
+  expect_identical(
     userinfo_span[["trace_id"]],
     worker_span[["trace_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     userinfo_span[["parent_span_id"]],
     worker_span[["span_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     userinfo_http_span[["parent_span_id"]],
     userinfo_span[["span_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(otel_span_attribute(
       userinfo_http_span,
       "http.response.status_code"
@@ -1540,77 +1486,68 @@ otel_async_daemon("async callback exports worker userinfo spans and logs from a 
     200L
   )
 
-  testthat::expect_identical(
+  expect_identical(
     callback_received_log[["trace_id"]],
     worker_span[["trace_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     callback_received_log[["span_id"]],
     worker_span[["span_id"]]
   )
-  testthat::expect_true(is.character(otel_log_attribute(
+  expect_true(is.character(otel_log_attribute(
     callback_received_log,
     "code_digest"
   )))
-  testthat::expect_true(is.character(otel_log_attribute(
+  expect_true(is.character(otel_log_attribute(
     callback_received_log,
     "state_digest"
   )))
-  testthat::expect_true(is.character(otel_log_attribute(
+  expect_true(is.character(otel_log_attribute(
     callback_received_log,
     "browser_token_digest"
   )))
-  testthat::expect_null(otel_log_attribute(callback_received_log, "code"))
-  testthat::expect_null(otel_log_attribute(callback_received_log, "state"))
-  testthat::expect_null(otel_log_attribute(
+  expect_null(otel_log_attribute(callback_received_log, "code"))
+  expect_null(otel_log_attribute(callback_received_log, "state"))
+  expect_null(otel_log_attribute(
     callback_received_log,
     "browser_token"
   ))
 
-  testthat::expect_identical(
+  expect_identical(
     login_success_log[["trace_id"]],
     worker_span[["trace_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     login_success_log[["span_id"]],
     worker_span[["span_id"]]
   )
-  testthat::expect_null(otel_log_attribute(login_success_log, "refresh_token"))
+  expect_null(otel_log_attribute(login_success_log, "refresh_token"))
 
-  testthat::expect_identical(
+  expect_identical(
     userinfo_log[["trace_id"]],
     worker_span[["trace_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     userinfo_log[["span_id"]],
     userinfo_span[["span_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     otel_log_attribute(userinfo_log, "oauth.status"),
     "ok"
   )
-  testthat::expect_true(is.character(otel_log_attribute(
+  expect_true(is.character(otel_log_attribute(
     userinfo_log,
     "sub_digest"
   )))
-  testthat::expect_null(otel_log_attribute(userinfo_log, "access_token"))
-  testthat::expect_identical(
+  expect_null(otel_log_attribute(userinfo_log, "access_token"))
+  expect_identical(
     otel_log_attribute(userinfo_log, "shinyoauth.trace_id"),
     otel_span_attribute(userinfo_span, "shinyoauth.trace_id")
   )
 })
 
 otel_async_daemon("refresh_token async exports correlated spans from a real daemon", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  testthat::skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   app <- webfakes::new_app()
   app[["post"]]("/token", function(req, res) {
@@ -1671,10 +1608,10 @@ otel_async_daemon("refresh_token async exports correlated spans from a real daem
   )
 
   poll_for_async(function() !is.null(resolved), timeout = 10)
-  testthat::expect_false(is.null(resolved))
+  expect_false(is.null(resolved))
   refreshed <- shinyOAuth:::replay_async_conditions(resolved)
-  testthat::expect_true(S7::S7_inherits(refreshed, shinyOAuth::OAuthToken))
-  testthat::expect_identical(refreshed@access_token, "new_at")
+  expect_true(S7::S7_inherits(refreshed, shinyOAuth::OAuthToken))
+  expect_identical(refreshed@access_token, "new_at")
 
   poll_for_async(
     function() {
@@ -1699,16 +1636,7 @@ otel_async_daemon("refresh_token async exports correlated spans from a real daem
 })
 
 otel_async_daemon("refresh_token async exports logs correlated with spans from a real daemon", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  testthat::skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
   withr::local_options(list(shinyOAuth.otel_logging_enabled = TRUE))
 
   app <- webfakes::new_app()
@@ -1775,10 +1703,10 @@ otel_async_daemon("refresh_token async exports logs correlated with spans from a
   )
 
   poll_for_async(function() !is.null(resolved), timeout = 10)
-  testthat::expect_false(is.null(resolved))
+  expect_false(is.null(resolved))
   refreshed <- shinyOAuth:::replay_async_conditions(resolved)
-  testthat::expect_true(S7::S7_inherits(refreshed, shinyOAuth::OAuthToken))
-  testthat::expect_identical(refreshed@access_token, "new_at")
+  expect_true(S7::S7_inherits(refreshed, shinyOAuth::OAuthToken))
+  expect_identical(refreshed@access_token, "new_at")
 
   poll_for_async(
     function() {
@@ -1808,8 +1736,8 @@ otel_async_daemon("refresh_token async exports logs correlated with spans from a
     otel_scope_logs(log_file)
   )
 
-  testthat::expect_true(length(refresh_logs) >= 1L)
-  testthat::expect_true(any(vapply(
+  expect_true(length(refresh_logs) >= 1L)
+  expect_true(any(vapply(
     refresh_logs,
     function(log_record) {
       identical(
@@ -1823,7 +1751,7 @@ otel_async_daemon("refresh_token async exports logs correlated with spans from a
     },
     logical(1)
   )))
-  testthat::expect_true(any(vapply(
+  expect_true(any(vapply(
     refresh_logs,
     function(log_record) {
       value <- otel_log_attribute(log_record, "shinyoauth.trace_id")
@@ -1834,16 +1762,7 @@ otel_async_daemon("refresh_token async exports logs correlated with spans from a
 })
 
 otel_async_daemon("revoke_token async exports correlated spans from a real daemon", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  testthat::skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   app <- webfakes::new_app()
   app[["post"]]("/revoke", function(req, res) {
@@ -1897,11 +1816,11 @@ otel_async_daemon("revoke_token async exports correlated spans from a real daemo
   )
 
   poll_for_async(function() !is.null(resolved), timeout = 10)
-  testthat::expect_false(is.null(resolved))
+  expect_false(is.null(resolved))
   revoke_result <- shinyOAuth:::replay_async_conditions(resolved)
-  testthat::expect_true(isTRUE(revoke_result[["supported"]]))
-  testthat::expect_true(isTRUE(revoke_result[["revoked"]]))
-  testthat::expect_identical(revoke_result[["status"]], "ok")
+  expect_true(isTRUE(revoke_result[["supported"]]))
+  expect_true(isTRUE(revoke_result[["revoked"]]))
+  expect_identical(revoke_result[["status"]], "ok")
 
   poll_for_async(
     function() {
@@ -1927,16 +1846,7 @@ otel_async_daemon("revoke_token async exports correlated spans from a real daemo
 })
 
 otel_async_daemon("introspect_token async exports correlated spans from a real daemon", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  testthat::skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   app <- webfakes::new_app()
   app[["post"]]("/introspect", function(req, res) {
@@ -1990,11 +1900,11 @@ otel_async_daemon("introspect_token async exports correlated spans from a real d
   )
 
   poll_for_async(function() !is.null(resolved), timeout = 10)
-  testthat::expect_false(is.null(resolved))
+  expect_false(is.null(resolved))
   introspection <- shinyOAuth:::replay_async_conditions(resolved)
-  testthat::expect_true(isTRUE(introspection[["supported"]]))
-  testthat::expect_true(isTRUE(introspection[["active"]]))
-  testthat::expect_identical(introspection[["status"]], "ok")
+  expect_true(isTRUE(introspection[["supported"]]))
+  expect_true(isTRUE(introspection[["active"]]))
+  expect_identical(introspection[["status"]], "ok")
 
   poll_for_async(
     function() {

@@ -57,7 +57,7 @@ test_that("no-scope introspection preserves an explicit empty grant through refr
   expect_identical(introspect_token(client, token)[["status"]], "invalid_json")
 })
 
-testthat::test_that("introspect_token handles unsupported and missing tokens", {
+test_that("introspect_token handles unsupported and missing tokens", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
 
   # 1) Unsupported: no introspection_url -> supported = FALSE
@@ -69,10 +69,10 @@ testthat::test_that("introspect_token handles unsupported and missing tokens", {
     id_token = NA_character_
   )
   res <- introspect_token(cli, t, token_kind = "access", async = FALSE)
-  testthat::expect_type(res, "list")
-  testthat::expect_false(isTRUE(res[["supported"]]))
-  testthat::expect_true(is.na(res[["active"]]))
-  testthat::expect_identical(res[["status"]], "introspection_unsupported")
+  expect_type(res, "list")
+  expect_false(isTRUE(res[["supported"]]))
+  expect_true(is.na(res[["active"]]))
+  expect_identical(res[["status"]], "introspection_unsupported")
 
   # 2) Supported but missing refresh token -> active = NA, status = "missing_token"
   cli@provider@introspection_url <- "https://example.com/introspect"
@@ -88,12 +88,12 @@ testthat::test_that("introspect_token handles unsupported and missing tokens", {
     token_kind = "refresh",
     async = FALSE
   )
-  testthat::expect_true(isTRUE(res3[["supported"]]))
-  testthat::expect_true(is.na(res3[["active"]]))
-  testthat::expect_identical(res3[["status"]], "missing_token")
+  expect_true(isTRUE(res3[["supported"]]))
+  expect_true(is.na(res3[["active"]]))
+  expect_identical(res3[["status"]], "missing_token")
 })
 
-testthat::test_that("introspect_token requires Boolean active values", {
+test_that("introspect_token requires Boolean active values", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@introspection_url <- "https://example.com/introspect"
   t <- OAuthToken(
@@ -104,7 +104,7 @@ testthat::test_that("introspect_token requires Boolean active values", {
   )
 
   # HTTP error -> active = NA, supported = TRUE, status = "http_<code>"
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -116,9 +116,9 @@ testthat::test_that("introspect_token requires Boolean active values", {
     .package = "shinyOAuth"
   )
   res_err <- introspect_token(cli, t, token_kind = "access", async = FALSE)
-  testthat::expect_true(isTRUE(res_err[["supported"]]))
-  testthat::expect_true(is.na(res_err[["active"]]))
-  testthat::expect_match(res_err[["status"]], "^http_404$")
+  expect_true(isTRUE(res_err[["supported"]]))
+  expect_true(is.na(res_err[["active"]]))
+  expect_match(res_err[["status"]], "^http_404$")
 
   # Swap mock to return different JSON bodies for each call
   bodies <- list(
@@ -132,7 +132,7 @@ testthat::test_that("introspect_token requires Boolean active values", {
     'not-json'
   )
   i <- 0
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       i <<- i + 1
       body <- bodies[[i]]
@@ -147,35 +147,35 @@ testthat::test_that("introspect_token requires Boolean active values", {
   )
   # true
   r1 <- introspect_token(cli, t, token_kind = "access", async = FALSE)
-  testthat::expect_true(isTRUE(r1[["active"]]))
+  expect_true(isTRUE(r1[["active"]]))
   # false
   r2 <- introspect_token(cli, t, token_kind = "access", async = FALSE)
-  testthat::expect_false(isTRUE(r2[["active"]]))
+  expect_false(isTRUE(r2[["active"]]))
   # Non-Boolean values fail closed.
   r3 <- introspect_token(cli, t, token_kind = "access", async = FALSE)
-  testthat::expect_true(is.na(r3[["active"]]))
-  testthat::expect_identical(r3[["status"]], "invalid_active")
+  expect_true(is.na(r3[["active"]]))
+  expect_identical(r3[["status"]], "invalid_active")
   r4 <- introspect_token(cli, t, token_kind = "access", async = FALSE)
-  testthat::expect_true(is.na(r4[["active"]]))
-  testthat::expect_identical(r4[["status"]], "invalid_active")
+  expect_true(is.na(r4[["active"]]))
+  expect_identical(r4[["status"]], "invalid_active")
   r5 <- introspect_token(cli, t, token_kind = "access", async = FALSE)
-  testthat::expect_true(is.na(r5[["active"]]))
-  testthat::expect_identical(r5[["status"]], "invalid_active")
+  expect_true(is.na(r5[["active"]]))
+  expect_identical(r5[["status"]], "invalid_active")
   r6 <- introspect_token(cli, t, token_kind = "access", async = FALSE)
-  testthat::expect_true(is.na(r6[["active"]]))
-  testthat::expect_identical(r6[["status"]], "invalid_active")
+  expect_true(is.na(r6[["active"]]))
+  expect_identical(r6[["status"]], "invalid_active")
   # missing field -> NA
   r7 <- introspect_token(cli, t, token_kind = "access", async = FALSE)
-  testthat::expect_true(is.na(r7[["active"]]))
-  testthat::expect_identical(r7[["status"]], "missing_active")
+  expect_true(is.na(r7[["active"]]))
+  expect_identical(r7[["status"]], "missing_active")
 
   # invalid JSON -> NA + descriptive status
   r8 <- introspect_token(cli, t, token_kind = "access", async = FALSE)
-  testthat::expect_true(is.na(r8[["active"]]))
-  testthat::expect_identical(r8[["status"]], "invalid_json")
+  expect_true(is.na(r8[["active"]]))
+  expect_identical(r8[["status"]], "invalid_json")
 })
 
-testthat::test_that("introspect_token rejects legacy active values", {
+test_that("introspect_token rejects legacy active values", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@introspection_url <- "https://example.com/introspect"
   t <- OAuthToken(
@@ -191,7 +191,7 @@ testthat::test_that("introspect_token rejects legacy active values", {
     '{"active":0}'
   )
   i <- 0L
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       i <<- i + 1L
       httr2::response(
@@ -206,8 +206,8 @@ testthat::test_that("introspect_token rejects legacy active values", {
 
   for (body in bodies) {
     result <- introspect_token(cli, t, async = FALSE)
-    testthat::expect_identical(result[["active"]], NA, info = body)
-    testthat::expect_identical(
+    expect_identical(result[["active"]], NA, info = body)
+    expect_identical(
       result[["status"]],
       "invalid_active",
       info = body
@@ -215,7 +215,7 @@ testthat::test_that("introspect_token rejects legacy active values", {
   }
 })
 
-testthat::test_that("introspect_token treats duplicate active members as invalid_json", {
+test_that("introspect_token treats duplicate active members as invalid_json", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@introspection_url <- "https://example.com/introspect"
   t <- OAuthToken(
@@ -225,7 +225,7 @@ testthat::test_that("introspect_token treats duplicate active members as invalid
     id_token = NA_character_
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -238,11 +238,11 @@ testthat::test_that("introspect_token treats duplicate active members as invalid
   )
 
   res <- introspect_token(cli, t, token_kind = "access", async = FALSE)
-  testthat::expect_true(is.na(res[["active"]]))
-  testthat::expect_identical(res[["status"]], "invalid_json")
+  expect_true(is.na(res[["active"]]))
+  expect_identical(res[["status"]], "invalid_json")
 })
 
-testthat::test_that("introspect_token rejects malformed JSON shapes", {
+test_that("introspect_token rejects malformed JSON shapes", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@introspection_url <- "https://example.com/introspect"
   t <- OAuthToken(
@@ -261,7 +261,7 @@ testthat::test_that("introspect_token rejects malformed JSON shapes", {
   )
   i <- 0
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       i <<- i + 1
       httr2::response(
@@ -280,8 +280,8 @@ testthat::test_that("introspect_token rejects malformed JSON shapes", {
     token_kind = "access",
     async = FALSE
   )
-  testthat::expect_true(is.na(top_level_array[["active"]]))
-  testthat::expect_identical(top_level_array[["status"]], "invalid_json")
+  expect_true(is.na(top_level_array[["active"]]))
+  expect_identical(top_level_array[["status"]], "invalid_json")
 
   top_level_scalar <- introspect_token(
     cli,
@@ -289,12 +289,12 @@ testthat::test_that("introspect_token rejects malformed JSON shapes", {
     token_kind = "access",
     async = FALSE
   )
-  testthat::expect_true(is.na(top_level_scalar[["active"]]))
-  testthat::expect_identical(top_level_scalar[["status"]], "invalid_json")
+  expect_true(is.na(top_level_scalar[["active"]]))
+  expect_identical(top_level_scalar[["status"]], "invalid_json")
 
   active_array <- introspect_token(cli, t, token_kind = "access", async = FALSE)
-  testthat::expect_true(is.na(active_array[["active"]]))
-  testthat::expect_identical(active_array[["status"]], "invalid_active")
+  expect_true(is.na(active_array[["active"]]))
+  expect_identical(active_array[["status"]], "invalid_active")
 
   active_object <- introspect_token(
     cli,
@@ -302,8 +302,8 @@ testthat::test_that("introspect_token rejects malformed JSON shapes", {
     token_kind = "access",
     async = FALSE
   )
-  testthat::expect_true(is.na(active_object[["active"]]))
-  testthat::expect_identical(active_object[["status"]], "invalid_active")
+  expect_true(is.na(active_object[["active"]]))
+  expect_identical(active_object[["status"]], "invalid_active")
 
   active_multi_string <- introspect_token(
     cli,
@@ -311,15 +311,15 @@ testthat::test_that("introspect_token rejects malformed JSON shapes", {
     token_kind = "access",
     async = FALSE
   )
-  testthat::expect_true(is.na(active_multi_string[["active"]]))
-  testthat::expect_identical(active_multi_string[["status"]], "invalid_active")
+  expect_true(is.na(active_multi_string[["active"]]))
+  expect_identical(active_multi_string[["status"]], "invalid_active")
 })
 
-testthat::test_that("introspect_token async returns a resolved promise", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("mirai")
-  testthat::skip_if_not_installed("later")
+test_that("introspect_token async returns a resolved promise", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("later")
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@introspection_url <- "https://example.com/introspect"
@@ -330,7 +330,7 @@ testthat::test_that("introspect_token async returns a resolved promise", {
     id_token = NA_character_
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -349,7 +349,7 @@ testthat::test_that("introspect_token async returns a resolved promise", {
   p <- introspect_token(cli, t, token_kind = "access", async = TRUE)
   # mirai objects implement as.promise() so convert explicitly
   p <- promises::as.promise(p)
-  testthat::expect_s3_class(p, "promise")
+  expect_s3_class(p, "promise")
   val <- NULL
   p[["then"]](function(x) {
     val <<- x
@@ -359,9 +359,9 @@ testthat::test_that("introspect_token async returns a resolved promise", {
     later::run_now(0.05)
     Sys.sleep(0.02)
   }
-  testthat::expect_type(val, "list")
-  testthat::expect_false(isTRUE(val[[".shinyOAuth_async_wrapped"]]))
-  testthat::expect_true(isTRUE(val[["active"]]))
+  expect_type(val, "list")
+  expect_false(isTRUE(val[[".shinyOAuth_async_wrapped"]]))
+  expect_true(isTRUE(val[["active"]]))
 })
 
 test_that("introspection normalizes failures from bounded response reading", {

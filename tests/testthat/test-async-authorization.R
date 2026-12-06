@@ -14,7 +14,7 @@ test_that("async authorization retains main-process state and discards stale res
     cli <- make_test_client(use_nonce = FALSE)
     cli@provider@par_url <- "https://example.com/par"
     work <- authorization_deferred_work()
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       async_dispatch = function(expr, args, ...) {
         work[["args"]] <- args
         work[["promise"]]
@@ -91,7 +91,7 @@ test_that("async Request Objects publish only after returning to the owning sess
     )
     work <- authorization_deferred_work()
     published <- 0L
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       async_dispatch = function(expr, args, ...) {
         work[["expr"]] <- expr
         work[["args"]] <- args
@@ -158,7 +158,7 @@ test_that("async JARM defers signatures and preserves state until valid completi
     )
     work <- authorization_deferred_work()
     signatures <- 0L
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       async_dispatch = function(expr, args, ...) {
         work[["expr"]] <- expr
         work[["args"]] <- args
@@ -224,19 +224,23 @@ for (backend in c("mirai", "future")) {
     skip_on_cran()
     skip_if_not_installed("mirai")
     skip_if_not_installed("webfakes")
-    mirai::daemons(1)
-    withr::defer(mirai::daemons(0))
-    assert_shinyoauth_available_in_daemon()
     if (backend == "future") {
       skip_if_not_installed("future")
+      expected_path <- local_shinyoauth_install()
       mirai::daemons(0)
       old_plan <- future::plan()
       withr::defer(future::plan(old_plan))
       future::plan(future::multisession, workers = I(1))
-      expect_false(identical(
-        future::value(future::future(Sys.getpid())),
-        Sys.getpid()
-      ))
+      probe <- future::value(future::future({
+        list(
+          pid = Sys.getpid(),
+          path = getNamespaceInfo(loadNamespace("shinyOAuth"), "path")
+        )
+      }))
+      expect_false(identical(probe[["pid"]], Sys.getpid()))
+      assert_shinyoauth_worker_path(probe[["path"]], expected_path)
+    } else {
+      local_daemons(1)
     }
 
     withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
@@ -266,7 +270,7 @@ for (backend in c("mirai", "future")) {
     cli <- make_test_client(use_nonce = FALSE)
     cli@provider@par_url <- paste0(server[["url"]](), "par")
     dispatch <- shinyOAuth:::async_dispatch
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       async_dispatch = function(expr, args, ...) {
         wrapped <- bquote({
           answer <- .(expr)

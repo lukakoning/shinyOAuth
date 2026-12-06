@@ -19,7 +19,7 @@ response_mode_case_discover <- function(oidc, modes = NULL) {
   } else {
     oauth_provider_oauth_discover
   }
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = req[["url"]],
@@ -206,7 +206,7 @@ test_that("literal response-mode capabilities bind pending callbacks before cons
     expect_length(keys, 1L)
     pending <- client@state_store[["get"]](keys[[1L]])
     requests <- 0L
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       req_with_retry = function(req, ...) {
         expect_identical(req[["url"]], provider@token_url)
         requests <<- requests + 1L

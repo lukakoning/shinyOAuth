@@ -1,4 +1,4 @@
-testthat::test_that("introspect_token uses JWT client assertion for client_secret_jwt with introspection aud", {
+test_that("introspect_token uses JWT client assertion for client_secret_jwt with introspection aud", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@client_secret <- strrep("s", 32L)
   cli@provider@introspection_url <- "https://example.com/introspect"
@@ -13,7 +13,7 @@ testthat::test_that("introspect_token uses JWT client assertion for client_secre
   called <- FALSE
   got_aud <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     build_client_assertion = function(client, aud) {
       called <<- TRUE
       got_aud <<- aud
@@ -32,14 +32,14 @@ testthat::test_that("introspect_token uses JWT client assertion for client_secre
   )
 
   res <- introspect_token(cli, t, token_kind = "access", async = FALSE)
-  testthat::expect_true(isTRUE(res[["supported"]]))
-  testthat::expect_true(isTRUE(res[["active"]]))
-  testthat::expect_true(called)
-  testthat::expect_identical(got_aud, cli@provider@introspection_url)
+  expect_true(isTRUE(res[["supported"]]))
+  expect_true(isTRUE(res[["active"]]))
+  expect_true(called)
+  expect_identical(got_aud, cli@provider@introspection_url)
 })
 
 
-testthat::test_that("introspect_token uses JWT client assertion for private_key_jwt with introspection aud", {
+test_that("introspect_token uses JWT client assertion for private_key_jwt with introspection aud", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   # Provide a dummy private key before switching auth style to satisfy validation
   cli@client_assertion_private_key <- openssl::rsa_keygen()
@@ -55,7 +55,7 @@ testthat::test_that("introspect_token uses JWT client assertion for private_key_
   called <- FALSE
   got_aud <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     build_client_assertion = function(client, aud) {
       called <<- TRUE
       got_aud <<- aud
@@ -73,8 +73,8 @@ testthat::test_that("introspect_token uses JWT client assertion for private_key_
   )
 
   res <- introspect_token(cli, t, token_kind = "refresh", async = FALSE)
-  testthat::expect_true(isTRUE(res[["supported"]]))
-  testthat::expect_true(isTRUE(res[["active"]]))
-  testthat::expect_true(called)
-  testthat::expect_identical(got_aud, cli@provider@introspection_url)
+  expect_true(isTRUE(res[["supported"]]))
+  expect_true(isTRUE(res[["active"]]))
+  expect_true(called)
+  expect_identical(got_aud, cli@provider@introspection_url)
 })

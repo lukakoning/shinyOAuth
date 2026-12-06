@@ -407,7 +407,7 @@ test_that("JARM parser diagnostics redact JWT and JWE response data", {
     shinyOAuth.expose_error_body = FALSE
   ))
 
-  errors <- testthat::with_mocked_bindings(
+  errors <- with_mocked_bindings(
     log = function(msg, severity, attributes = NULL, ...) {
       log_calls[[length(log_calls) + 1L]] <<- list(
         msg = msg,
@@ -483,7 +483,7 @@ test_that("handle_callback rejects direct code/state callbacks for JARM clients"
 
 test_that("OIDC discovery records JARM metadata", {
   discover_provider <- function(metadata) {
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       .discover_fetch_response = function(req, issuer) {
         structure(list(), class = "mock_discovery_response")
       },
@@ -532,7 +532,7 @@ test_that("OIDC discovery records JARM metadata", {
 
 test_that("oauth_client rejects non-canonical JARM discovery metadata casing", {
   discover_provider <- function(metadata) {
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       .discover_fetch_response = function(req, issuer) {
         structure(list(), class = "mock_discovery_response")
       },
@@ -676,7 +676,7 @@ test_that("validate_jarm_response verifies signed JARM payloads", {
   )
   jwks <- list(keys = list(make_jarm_public_jwk(sig_key, kid = "sig-1")))
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) jwks,
     .package = "shinyOAuth"
   )
@@ -706,7 +706,7 @@ test_that("JARM authenticates sealed state before any JWKS lookup", {
   )
   jwks_fetches <- 0L
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) {
       jwks_fetches <<- jwks_fetches + 1L
       list(keys = list())
@@ -714,19 +714,19 @@ test_that("JARM authenticates sealed state before any JWKS lookup", {
     .package = "shinyOAuth"
   )
 
-  testthat::expect_error(
+  expect_error(
     shinyOAuth:::validate_jarm_response(
       client,
       response,
       authenticate_state = function(state) {
-        testthat::expect_identical(state, "attacker-state")
+        expect_identical(state, "attacker-state")
         shinyOAuth:::err_invalid_state("sealed state is invalid")
       }
     ),
     class = "shinyOAuth_state_error",
     regexp = "sealed state is invalid"
   )
-  testthat::expect_identical(jwks_fetches, 0L)
+  expect_identical(jwks_fetches, 0L)
 })
 
 test_that("validate_jarm_response refreshes JWKS once when JARM kid is missing", {
@@ -752,7 +752,7 @@ test_that("validate_jarm_response refreshes JWKS once when JARM kid is missing",
   )
   fetch_call_count <- 0L
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) {
       fetch_call_count <<- fetch_call_count + 1L
       args <- list(...)
@@ -797,7 +797,7 @@ test_that("validate_jarm_response refreshes rotated material with the same kid",
   )
   fetches <- 0L
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(..., force_refresh = FALSE) {
       fetches <<- fetches + 1L
       if (isTRUE(force_refresh)) fresh_jwks else stale_jwks
@@ -828,7 +828,7 @@ test_that("validate_jarm_response fails closed when JARM JWKS refresh is rate-li
   )
   stale_jwks <- list(keys = list())
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) stale_jwks,
     jwks_force_refresh_allowed = function(...) FALSE,
     .package = "shinyOAuth"
@@ -882,9 +882,9 @@ test_that("validate_jarm_response rejects non-canonical signed alg casing", {
     alg = "HS256"
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     verify_hmac_jws_signature_no_time = function(...) {
-      testthat::fail(
+      fail(
         "non-canonical JARM alg should be rejected before signature verification"
       )
     },
@@ -1004,9 +1004,9 @@ test_that("validate_jarm_response rejects partially matched signed header names"
     )
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         "validate_jarm_response should reject missing exact alg before JWKS fetch"
       )
     },
@@ -1071,9 +1071,9 @@ test_that("validate_jarm_response rejects clients that did not request JARM", {
     state = "state-1"
   ))
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         "validate_jarm_response should reject non-JARM clients before JWKS fetch"
       )
     },
@@ -1103,9 +1103,9 @@ test_that("validate_jarm_response rejects issuer mismatch before JWKS fetch", {
     kid = "sig-1"
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         "validate_jarm_response should reject issuer mismatch before JWKS fetch"
       )
     },
@@ -1158,9 +1158,9 @@ test_that("validate_jarm_response rejects aud and exp failures before JWKS fetch
     )
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "validate_jarm_response should reject bad aud or exp claims",
           "before JWKS fetch"
@@ -1191,7 +1191,7 @@ test_that("validate_jarm_response rejects exp at the current second when leeway 
   sig_key <- openssl::rsa_keygen()
   client <- make_jarm_test_client(response_mode = "query.jwt")
   client@provider@leeway <- 0
-  response <- testthat::with_mocked_bindings(
+  response <- with_mocked_bindings(
     Sys.time = function() fixed_now,
     .package = "base",
     make_signed_jarm(
@@ -1207,9 +1207,9 @@ test_that("validate_jarm_response rejects exp at the current second when leeway 
     )
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "validate_jarm_response should reject exp at the current second",
           "before JWKS fetch"
@@ -1220,7 +1220,7 @@ test_that("validate_jarm_response rejects exp at the current second when leeway 
   )
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       Sys.time = function() fixed_now,
       .package = "base",
       shinyOAuth:::validate_jarm_response(client, response)
@@ -1252,9 +1252,9 @@ test_that("validate_jarm_response rejects malformed exp before signature verific
     alg = "HS256"
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     verify_hmac_jws_signature_no_time = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "validate_jarm_response should reject malformed exp",
           "before signature verification"
@@ -1384,7 +1384,7 @@ test_that("validate_jarm_response rejects payloads with both code and error", {
   )
   jwks <- list(keys = list(make_jarm_public_jwk(sig_key, kid = "sig-1")))
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) jwks,
     .package = "shinyOAuth"
   )
@@ -1413,7 +1413,7 @@ test_that("validate_jarm_response requires state before signature verification",
   jwks <- list(keys = list(make_jarm_public_jwk(sig_key, kid = "sig-1")))
   verified <- FALSE
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) jwks,
     verify_jws_signature_no_time = function(...) {
       verified <<- TRUE
@@ -1494,7 +1494,7 @@ test_that("validate_jarm_response rejects partially matched JARM claim names", {
     )
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) jwks,
     .package = "shinyOAuth"
   )
@@ -1599,7 +1599,7 @@ test_that("validate_jarm_response validates JARM callback claim sizes and types"
     )
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) jwks,
     .package = "shinyOAuth"
   )
@@ -1808,7 +1808,7 @@ test_that("validate_jarm_response accepts matching outer iss parameter", {
     kid = "sig-1"
   )
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     .package = "shinyOAuth",
     {
@@ -1840,9 +1840,9 @@ test_that("validate_jarm_response rejects mismatched outer iss parameter", {
     kid = "sig-1"
   )
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "outer iss mismatches should be rejected before JARM signature",
           "verification"
@@ -1882,10 +1882,10 @@ test_that("oauth_module_server rejects mixed query.jwt and direct callback param
     orig(type, message)
   }
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     swap_code_for_token_set = function(...) {
-      testthat::fail(
+      fail(
         "oauth_module_server should reject mixed JARM/direct params before token exchange"
       )
     },
@@ -2059,7 +2059,7 @@ test_that("oauth_module_server accepts matching outer iss with query.jwt callbac
   jwks <- list(keys = list(make_jarm_public_jwk(sig_key, kid = "sig-1")))
   browser_token <- valid_browser_token()
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     swap_code_for_token_set = function(...) {
       list(access_token = "t", token_type = "Bearer", expires_in = 3600)
@@ -2114,9 +2114,9 @@ test_that("oauth_module_server rejects direct query callbacks for query.jwt clie
   client <- make_jarm_test_client(response_mode = "query.jwt")
   browser_token <- valid_browser_token()
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "oauth_module_server should reject direct query callbacks for",
           "JARM clients before token exchange"
@@ -2173,7 +2173,7 @@ test_that("oauth_module_server rejects direct query callbacks for form_post.jwt 
   ui <- oauth_form_post_ui(shiny::fluidPage(), id = "auth", client = client)
   exchanged_codes <- character(0)
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     swap_code_for_token_set = function(client, code, code_verifier) {
       exchanged_codes <<- c(exchanged_codes, code)
@@ -2268,9 +2268,9 @@ test_that("oauth_module_server ignores query response params for form_post.jwt c
     orig(type, message)
   }
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "oauth_module_server should ignore query response params for",
           "form_post.jwt clients before JWKS fetch"
@@ -2278,7 +2278,7 @@ test_that("oauth_module_server ignores query response params for form_post.jwt c
       )
     },
     swap_code_for_token_set = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "oauth_module_server should ignore query response params for",
           "form_post.jwt clients before token exchange"
@@ -2372,9 +2372,9 @@ test_that("oauth_module_server rejects invalid query response params for query.j
     orig(type, message)
   }
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "oauth_module_server should ignore unrelated query response",
           "params before JWKS fetch"
@@ -2382,7 +2382,7 @@ test_that("oauth_module_server rejects invalid query response params for query.j
       )
     },
     swap_code_for_token_set = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "oauth_module_server should ignore unrelated query response",
           "params before token exchange"
@@ -2440,9 +2440,9 @@ test_that("oauth_module_server rejects invalid query response params for jwt ali
     orig(type, message)
   }
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "oauth_module_server should ignore unrelated query response",
           "params for the jwt alias before JWKS fetch"
@@ -2450,7 +2450,7 @@ test_that("oauth_module_server rejects invalid query response params for jwt ali
       )
     },
     swap_code_for_token_set = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "oauth_module_server should ignore unrelated query response",
           "params for the jwt alias before token exchange"
@@ -2508,9 +2508,9 @@ test_that("oauth_module_server ignores response app params off the query JARM ca
       orig(type, message)
     }
 
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       fetch_jwks = function(...) {
-        testthat::fail(
+        fail(
           paste(
             "oauth_module_server should ignore off-route response app",
             "params before JWKS fetch"
@@ -2518,7 +2518,7 @@ test_that("oauth_module_server ignores response app params off the query JARM ca
         )
       },
       swap_code_for_token_set = function(...) {
-        testthat::fail(
+        fail(
           paste(
             "oauth_module_server should ignore off-route response app",
             "params before token exchange"
@@ -2583,9 +2583,9 @@ test_that("oauth_module_server rejects malformed query JARM response params", {
       orig(type, message)
     }
 
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       fetch_jwks = function(...) {
-        testthat::fail(
+        fail(
           paste(
             "oauth_module_server should reject malformed query JARM",
             "before JWKS fetch"
@@ -2593,7 +2593,7 @@ test_that("oauth_module_server rejects malformed query JARM response params", {
         )
       },
       swap_code_for_token_set = function(...) {
-        testthat::fail(
+        fail(
           paste(
             "oauth_module_server should reject malformed query JARM",
             "before token exchange"
@@ -2648,10 +2648,10 @@ test_that("oauth_module_server handles query.jwt error callbacks and blocks repl
   jwks <- list(keys = list(make_jarm_public_jwk(sig_key, kid = "sig-1")))
   browser_token <- valid_browser_token()
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     swap_code_for_token_set = function(...) {
-      testthat::fail(
+      fail(
         "oauth_module_server should not exchange tokens for JARM error callbacks"
       )
     },
@@ -2751,7 +2751,7 @@ test_that("validate_jarm_response decrypts encrypted JARM payloads", {
   )
   jwks <- list(keys = list(make_jarm_public_jwk(sig_key, kid = "sig-1")))
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) jwks,
     .package = "shinyOAuth"
   )
@@ -2803,14 +2803,14 @@ test_that("validate_jarm_response rejects non-canonical encrypted JARM header ca
     extra_header = list(enc = "a256cbc-hs512")
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     jwe_compact_decrypt = function(...) {
-      testthat::fail(
+      fail(
         "non-canonical encrypted JARM headers should be rejected before decryption"
       )
     },
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "non-canonical encrypted JARM headers should be rejected before",
           "signature verification"
@@ -2863,14 +2863,14 @@ test_that("validate_jarm_response rejects encrypted JARM crit headers", {
     extra_header = list(crit = list("exp"), exp = TRUE)
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     jwe_compact_decrypt = function(...) {
-      testthat::fail(
+      fail(
         "outer JWE crit headers should be rejected before decryption"
       )
     },
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         "outer JWE crit headers should be rejected before signature verification"
       )
     },
@@ -2921,14 +2921,14 @@ test_that("validate_jarm_response rejects encrypted JARM without JWT cty", {
     cty = "application/jwt"
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     jwe_compact_decrypt = function(...) {
-      testthat::fail(
+      fail(
         "outer JWE cty should be rejected before decryption"
       )
     },
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         "outer JWE cty should be rejected before signature verification"
       )
     },
@@ -2963,9 +2963,9 @@ test_that("validate_jarm_response rejects partially matched encrypted header nam
     '{"alg":"RSA-OAEP","enc":"A256CBC-HS512","ctyx":"JWT"}'
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     jwe_compact_decrypt = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "validate_jarm_response should reject exact-name encrypted header",
           "mismatches before decryption"
@@ -2973,7 +2973,7 @@ test_that("validate_jarm_response rejects partially matched encrypted header nam
       )
     },
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "validate_jarm_response should reject exact-name encrypted header",
           "mismatches before JWKS fetch"
@@ -3027,14 +3027,14 @@ test_that("validate_jarm_response rejects encrypted JARM with wrong kid", {
     cty = "JWT"
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     jwe_compact_decrypt = function(...) {
-      testthat::fail(
+      fail(
         "outer JWE kid mismatch should be rejected before decryption"
       )
     },
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         "outer JWE kid mismatch should be rejected before signature verification"
       )
     },
@@ -3147,7 +3147,7 @@ test_that("oauth_module_server handles query.jwt callbacks", {
   jwks <- list(keys = list(make_jarm_public_jwk(sig_key, kid = "sig-1")))
   browser_token <- valid_browser_token()
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(access_token = "t", token_type = "Bearer", expires_in = 3600)
@@ -3219,10 +3219,10 @@ test_that("oauth_module_server exposes one encrypted query.jwt decryption failur
     client@provider@jarm_encryption_enc_values_supported <-
       "A256CBC-HS512"
 
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       fetch_jwks = function(...) jwks,
       swap_code_for_token_set = function(...) {
-        testthat::fail(
+        fail(
           paste(
             "encrypted JARM decryption failures must be rejected before token exchange",
             case[["label"]]
@@ -3331,15 +3331,15 @@ test_that("oauth_module_server ignores prefixed direct code callbacks for query 
     client <- make_jarm_test_client(response_mode = response_mode)
     browser_token <- valid_browser_token()
 
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       fetch_jwks = function(...) {
-        testthat::fail(paste(
+        fail(paste(
           "Prefixed direct callback params must not trigger JARM JWKS fetches",
           info
         ))
       },
       swap_code_for_token_set = function(...) {
-        testthat::fail(paste(
+        fail(paste(
           "Prefixed direct callback params must not trigger token exchange",
           info
         ))
@@ -3448,9 +3448,9 @@ test_that("oauth_module_server rejects query JARM responses for form_post.jwt cl
   client <- make_jarm_test_client(response_mode = "form_post.jwt")
   browser_token <- valid_browser_token()
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "oauth_module_server should reject query JARM responses for",
           "form_post.jwt clients before JARM signature validation"
@@ -3458,7 +3458,7 @@ test_that("oauth_module_server rejects query JARM responses for form_post.jwt cl
       )
     },
     swap_code_for_token_set = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "oauth_module_server should reject query JARM responses for",
           "form_post.jwt clients before token exchange"
@@ -3608,9 +3608,9 @@ test_that("oauth_form_post_ui rejects prefixed response fields for form_post.jwt
   )
   keys_before <- sort(client@state_store[["keys"]]())
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "Prefixed response fields must be rejected before JARM validation",
           "runs"
@@ -3663,7 +3663,7 @@ test_that("oauth_form_post_ui accepts matching outer iss in form_post.jwt bodies
     kid = "sig-1"
   )
 
-  resp <- testthat::with_mocked_bindings(
+  resp <- with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     .package = "shinyOAuth",
     {
@@ -3739,7 +3739,7 @@ test_that("oauth_form_post_ui stores compact encrypted form_post.jwt bridge payl
     cty = "JWT"
   )
 
-  resp <- testthat::with_mocked_bindings(
+  resp <- with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     .package = "shinyOAuth",
     {
@@ -3794,7 +3794,7 @@ test_that("oauth_form_post_ui records form_post.jwt telemetry for JARM bodies", 
   )
   recorded_modes <- character(0)
 
-  resp <- testthat::with_mocked_bindings(
+  resp <- with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     otel_set_span_attributes = function(attributes, ...) {
       mode <- attributes[["oauth.response_mode"]] %||% NULL
@@ -3841,9 +3841,9 @@ test_that("oauth_form_post_ui rejects mismatched outer iss in form_post.jwt bodi
   )
   keys_before <- sort(client@state_store[["keys"]]())
 
-  resp <- testthat::with_mocked_bindings(
+  resp <- with_mocked_bindings(
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "mismatched outer iss should be rejected before JARM signature",
           "verification"
@@ -3895,7 +3895,7 @@ test_that("oauth_form_post_ui rejects form_post.jwt bodies with invalid inner st
     kid = "sig-1"
   )
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     .package = "shinyOAuth",
     {
@@ -3942,7 +3942,7 @@ test_that("oauth_form_post_ui emits one audit event for invalid inner-state form
   })
   on.exit(options(old), add = TRUE)
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     .package = "shinyOAuth",
     {
@@ -3999,7 +3999,7 @@ test_that("oauth_form_post_ui audits form_post.jwt validation failures", {
   })
   on.exit(options(old), add = TRUE)
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     .package = "shinyOAuth",
     {
@@ -4048,7 +4048,7 @@ test_that("oauth_module_server handles bridged form_post.jwt callbacks", {
   browser_token <- valid_browser_token()
   ui <- oauth_form_post_ui(shiny::fluidPage(), id = "auth", client = client)
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(access_token = "t", token_type = "Bearer", expires_in = 3600)
@@ -4114,14 +4114,14 @@ test_that("oauth_module_server reuses bridged form_post.jwt validation after the
   ui <- oauth_form_post_ui(shiny::fluidPage(), id = "auth", client = client)
   fetch_calls <- 0L
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) {
       fetch_calls <<- fetch_calls + 1L
       if (fetch_calls == 1L) {
         return(jwks)
       }
 
-      testthat::fail(
+      fail(
         paste(
           "oauth_module_server should reuse the POST bridge's validated",
           "form_post.jwt payload instead of fetching JWKS again"
@@ -4193,7 +4193,7 @@ test_that("oauth_module_server rejects tampered bridged form_post.jwt payloads",
   ui <- oauth_form_post_ui(shiny::fluidPage(), id = "auth", client = client)
   exchanged_codes <- character(0)
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     swap_code_for_token_set = function(client, code, code_verifier) {
       exchanged_codes <<- c(exchanged_codes, code)
@@ -4294,13 +4294,13 @@ test_that("oauth_module_server rejects bridged form_post.jwt callbacks after JAR
   ui <- oauth_form_post_ui(shiny::fluidPage(), id = "auth", client = client)
   fetch_calls <- 0L
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) {
       fetch_calls <<- fetch_calls + 1L
       jwks
     },
     swap_code_for_token_set = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "oauth_module_server should reject expired bridged JARM",
           "callbacks before token exchange"
@@ -4319,13 +4319,13 @@ test_that("oauth_module_server rejects bridged form_post.jwt callbacks after JAR
         ),
         expr = {
           values[["browser_token"]] <- browser_token
-          url <- testthat::with_mocked_bindings(
+          url <- with_mocked_bindings(
             Sys.time = function() fixed_now,
             .package = "base",
             values[["build_auth_url"]]()
           )
           enc_state <- parse_query_param(url, "state")
-          response <- testthat::with_mocked_bindings(
+          response <- with_mocked_bindings(
             Sys.time = function() fixed_now,
             .package = "base",
             make_signed_jarm(
@@ -4341,7 +4341,7 @@ test_that("oauth_module_server rejects bridged form_post.jwt callbacks after JAR
             )
           )
 
-          post_resp <- testthat::with_mocked_bindings(
+          post_resp <- with_mocked_bindings(
             Sys.time = function() fixed_now,
             .package = "base",
             ui(make_jarm_form_post_req(
@@ -4358,7 +4358,7 @@ test_that("oauth_module_server rejects bridged form_post.jwt callbacks after JAR
             decode = TRUE
           )
 
-          testthat::with_mocked_bindings(
+          with_mocked_bindings(
             Sys.time = function() expired_now,
             .package = "base",
             {
@@ -4392,10 +4392,10 @@ test_that("oauth_module_server rechecks pending query.jwt callbacks after JARM e
   jwks <- list(keys = list(make_jarm_public_jwk(sig_key, kid = "sig-1")))
   state_browser_token <- valid_browser_token()
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     swap_code_for_token_set = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "oauth_module_server should reject expired pending JARM",
           "callbacks before token exchange"
@@ -4414,7 +4414,7 @@ test_that("oauth_module_server rechecks pending query.jwt callbacks after JARM e
         ),
         expr = {
           values[["browser_token"]] <- state_browser_token
-          url <- testthat::with_mocked_bindings(
+          url <- with_mocked_bindings(
             Sys.time = function() fixed_now,
             .package = "base",
             prepare_call(client, browser_token = state_browser_token)
@@ -4422,7 +4422,7 @@ test_that("oauth_module_server rechecks pending query.jwt callbacks after JARM e
           enc_state <- parse_query_param(url, "state")
           values[["browser_token"]] <- NULL
 
-          response <- testthat::with_mocked_bindings(
+          response <- with_mocked_bindings(
             Sys.time = function() fixed_now,
             .package = "base",
             make_signed_jarm(
@@ -4438,7 +4438,7 @@ test_that("oauth_module_server rechecks pending query.jwt callbacks after JARM e
             )
           )
 
-          testthat::with_mocked_bindings(
+          with_mocked_bindings(
             Sys.time = function() fixed_now,
             .package = "base",
             {
@@ -4454,7 +4454,7 @@ test_that("oauth_module_server rechecks pending query.jwt callbacks after JARM e
           expect_type(values[["pending_callback"]], "list")
           expect_identical(values[["pending_callback"]][["type"]], "jarm")
 
-          testthat::with_mocked_bindings(
+          with_mocked_bindings(
             Sys.time = function() expired_now,
             .package = "base",
             {
@@ -4486,7 +4486,7 @@ test_that("oauth_module_server accepts bridged form_post.jwt callbacks with fixe
   browser_token <- valid_browser_token()
   ui <- oauth_form_post_ui(shiny::fluidPage(), id = "auth", client = client)
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(access_token = "t", token_type = "Bearer", expires_in = 3600)
@@ -4576,7 +4576,7 @@ test_that("deferred JARM resume ignores partial matches in pending callback payl
         )
       ))
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         revalidate_cached_jarm_response = function(
           client,
           normalized_response
@@ -4609,12 +4609,12 @@ test_that("deferred JARM resume ignores partial matches in pending callback payl
         }
       )
 
-      testthat::expect_true(isTRUE(values[["authenticated"]]))
-      testthat::expect_null(values[["error"]])
-      testthat::expect_null(values[["pending_callback"]])
-      testthat::expect_identical(callback_args[["code"]], "ok")
-      testthat::expect_identical(callback_args[["payload"]], enc_state)
-      testthat::expect_identical(
+      expect_true(isTRUE(values[["authenticated"]]))
+      expect_null(values[["error"]])
+      expect_null(values[["pending_callback"]])
+      expect_identical(callback_args[["code"]], "ok")
+      expect_identical(callback_args[["payload"]], enc_state)
+      expect_identical(
         callback_args[["browser_token"]],
         state_browser_token
       )
@@ -4630,9 +4630,9 @@ test_that("oauth_module_server rejects bridged form_post JARM callbacks for quer
   browser_token <- valid_browser_token()
   ui <- oauth_form_post_ui(shiny::fluidPage(), id = "auth", client = client)
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "oauth_module_server should reject form_post transport mismatches",
           "before JARM signature validation"
@@ -4640,7 +4640,7 @@ test_that("oauth_module_server rejects bridged form_post JARM callbacks for quer
       )
     },
     swap_code_for_token_set = function(...) {
-      testthat::fail(
+      fail(
         paste(
           "oauth_module_server should reject form_post transport mismatches",
           "before token exchange"
@@ -4714,7 +4714,7 @@ test_that("oauth_module_server rejects bridged form_post.jwt aud mismatches with
   })
   on.exit(options(old), add = TRUE)
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     fetch_jwks = function(...) jwks,
     swap_code_for_token_set = function(client, code, code_verifier) {
       exchanged_codes <<- c(exchanged_codes, code)

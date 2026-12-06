@@ -63,7 +63,7 @@ compute_expected_at_hash <- function(access_token, alg, eddsa_curve = NULL) {
 }
 
 make_ed25519_keypair <- function() {
-  testthat::skip_if_not_installed("sodium")
+  skip_if_not_installed("sodium")
 
   secret <- sodium::sig_keygen()
   list(pubkey = sodium::sig_pubkey(secret), secret = secret)
@@ -321,7 +321,7 @@ test_that("at_hash validation rejects present optional Ed448 claims", {
   )
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       fetch_jwks = function(
         issuer,
         jwks_cache,
@@ -376,7 +376,7 @@ test_that("at_hash validation rejects required Ed448 claims when mapping is unav
   )
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       fetch_jwks = function(
         issuer,
         jwks_cache,
@@ -470,7 +470,7 @@ test_that("at_hash validation accepts Ed25519 tokens after verified curve resolu
     secret = keypair[["secret"]]
   )
 
-  expect_silent(testthat::with_mocked_bindings(
+  expect_silent(with_mocked_bindings(
     fetch_jwks = function(
       issuer,
       jwks_cache,

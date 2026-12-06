@@ -19,7 +19,7 @@ research_discovery <- function(
 }
 
 local_research_discovery <- function(doc, url, .env = parent.frame()) {
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       expect_identical(req[["url"]], url)
       httr2::response(

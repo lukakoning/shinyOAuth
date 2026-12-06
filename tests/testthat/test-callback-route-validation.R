@@ -214,14 +214,14 @@ test_that("distinct redirect routes stop a public-client provider mix-up", {
       "?code=honest-authorization-code&state=",
       malicious_state
     )
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       swap_code_for_token_set = function(client, code, code_verifier) {
         exchanges[[length(exchanges) + 1L]] <<- list(
           issuer = client@provider@issuer,
           code = code,
           code_verifier = code_verifier
         )
-        testthat::fail("no token endpoint may receive the mixed-up code")
+        fail("no token endpoint may receive the mixed-up code")
       },
       .package = "shinyOAuth",
       {

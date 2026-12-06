@@ -64,7 +64,7 @@ test_that("explicit TLS minima reject disabled verification and invalid options"
 
 test_that("TLS policy is checked immediately before package-owned HTTP performance", {
   withr::local_options(list(shinyOAuth.tls_min_version = "1.3"))
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_perform = function(req, ...) {
       expect_identical(req[["options"]][["sslversion"]], 7L)
       httr2::response(status = 200, body = raw())
@@ -107,7 +107,7 @@ test_that("TLS fixture capability handling preserves transport errors and minima
     parent = rlang::error_cnd("curl_error_not_built_in")
   )
   versions <- integer()
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_perform = function(req, ...) {
       versions <<- c(versions, req[["options"]][["sslversion"]])
       stop(failure)

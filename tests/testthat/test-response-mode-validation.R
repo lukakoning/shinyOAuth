@@ -461,7 +461,7 @@ test_that("oauth_client inherits provider response_mode when unset", {
 
 test_that("OIDC discovery records supported response modes", {
   discover_provider <- function(metadata) {
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       .discover_fetch_response = function(req, issuer) {
         structure(list(), class = "mock_discovery_response")
       },

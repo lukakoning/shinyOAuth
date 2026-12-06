@@ -50,7 +50,7 @@ test_that("form_post reminder warns when oauth_form_post_ui was not called", {
   cli <- make_form_post_test_client(use_pkce = TRUE, use_nonce = FALSE)
   id <- "auth_form_post_watchdog_missing"
 
-  warning_cnd <- testthat::with_mocked_bindings(
+  warning_cnd <- with_mocked_bindings(
     .package = "shinyOAuth",
     .is_test = function() FALSE,
     rlang::catch_cnd(
@@ -59,13 +59,13 @@ test_that("form_post reminder warns when oauth_form_post_ui was not called", {
     )
   )
 
-  testthat::expect_s3_class(warning_cnd, "warning")
-  testthat::expect_match(
+  expect_s3_class(warning_cnd, "warning")
+  expect_match(
     conditionMessage(warning_cnd),
     "oauth_form_post_ui",
     fixed = TRUE
   )
-  testthat::expect_match(
+  expect_match(
     conditionMessage(warning_cnd),
     "response_mode = \"form_post\"",
     fixed = TRUE
@@ -78,7 +78,7 @@ test_that("form_post reminder stays quiet once oauth_form_post_ui was called", {
 
   oauth_form_post_ui(shiny::fluidPage(), id = id, client = cli)
 
-  warning_cnd <- testthat::with_mocked_bindings(
+  warning_cnd <- with_mocked_bindings(
     .package = "shinyOAuth",
     .is_test = function() FALSE,
     rlang::catch_cnd(
@@ -87,7 +87,7 @@ test_that("form_post reminder stays quiet once oauth_form_post_ui was called", {
     )
   )
 
-  testthat::expect_null(warning_cnd)
+  expect_null(warning_cnd)
 })
 
 test_that("oauth_form_post_ui stores POST callback and redirects with handle", {
@@ -938,9 +938,9 @@ test_that("oauth_module_server consumes form_post callback handles", {
         list(code = "ok", state = decoded_state)
       )
 
-      token <- testthat::with_mocked_bindings(
+      token <- with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
-          testthat::expect_identical(code, "ok")
+          expect_identical(code, "ok")
           list(access_token = "t", token_type = "Bearer", expires_in = 3600)
         },
         .package = "shinyOAuth",
@@ -968,7 +968,7 @@ test_that("oauth_module_server revalidates original state freshness after form_p
   posted_at <- issued_at + 9
   resumed_at <- issued_at + 11
 
-  enc_state <- testthat::with_mocked_bindings(
+  enc_state <- with_mocked_bindings(
     Sys.time = function() issued_at,
     .package = "base",
     {
@@ -979,7 +979,7 @@ test_that("oauth_module_server revalidates original state freshness after form_p
     }
   )
 
-  resp <- testthat::with_mocked_bindings(
+  resp <- with_mocked_bindings(
     Sys.time = function() posted_at,
     .package = "base",
     {
@@ -1003,13 +1003,13 @@ test_that("oauth_module_server revalidates original state freshness after form_p
     expr = {
       values[["browser_token"]] <- browser_token
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         Sys.time = function() resumed_at,
         .package = "base",
         {
-          testthat::with_mocked_bindings(
+          with_mocked_bindings(
             swap_code_for_token_set = function(...) {
-              testthat::fail(
+              fail(
                 paste(
                   "oauth_module_server should reject expired bridged state",
                   "before token exchange"
@@ -1103,9 +1103,9 @@ test_that("oauth_module_server keeps ordinary response params with form_post han
         list(code = "ok", state = decoded_state)
       )
 
-      token <- testthat::with_mocked_bindings(
+      token <- with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
-          testthat::expect_identical(code, "ok")
+          expect_identical(code, "ok")
           list(access_token = "t", token_type = "Bearer", expires_in = 3600)
         },
         .package = "shinyOAuth",
@@ -1922,7 +1922,7 @@ test_that("form_post bridge does not duplicate callback validation success audit
     expr = {
       values[["browser_token"]] <- browser_token
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           list(access_token = "t", token_type = "Bearer", expires_in = 3600)
         },
@@ -1949,7 +1949,7 @@ test_that("form_post callback path emits existing OTel spans", {
   cli <- make_form_post_test_client(use_pkce = TRUE, use_nonce = FALSE)
   spans <- character(0)
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     with_otel_span = function(name, code, ...) {
       spans <<- c(spans, name)
       force(code)
@@ -2189,7 +2189,7 @@ test_that("replaying a colliding transaction preserves another browser's pending
     ))
 
     exchanges <- 0L
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       swap_code_for_token_set = function(client, code, code_verifier) {
         exchanges <<- exchanges + 1L
         expect_identical(code, "victim-code")

@@ -1,5 +1,5 @@
-testthat::test_that("get_userinfo preserves transport errors", {
-  source(testthat::test_path("helper-login.R"), local = TRUE)
+test_that("get_userinfo preserves transport errors", {
+  source(test_path("helper-login.R"), local = TRUE)
 
   cli <- make_test_client()
   cli@provider@userinfo_url <- "https://example.com/userinfo"
@@ -15,7 +15,7 @@ testthat::test_that("get_userinfo preserves transport errors", {
   )
   on.exit(options(old_opts), add = TRUE)
 
-  err <- testthat::with_mocked_bindings(
+  err <- with_mocked_bindings(
     req_perform = function(request, ...) {
       stop("network down")
     },
@@ -25,10 +25,10 @@ testthat::test_that("get_userinfo preserves transport errors", {
     }
   )
 
-  testthat::expect_true(inherits(err, "shinyOAuth_transport_error"))
-  testthat::expect_false(inherits(err, "shinyOAuth_userinfo_error"))
+  expect_true(inherits(err, "shinyOAuth_transport_error"))
+  expect_false(inherits(err, "shinyOAuth_userinfo_error"))
 
   types <- vapply(events, function(event) event[["type"]] %||% "", character(1))
-  testthat::expect_true("transport_error" %in% types)
-  testthat::expect_false("audit_userinfo" %in% types)
+  expect_true("transport_error" %in% types)
+  expect_false("audit_userinfo" %in% types)
 })

@@ -67,7 +67,7 @@ test_that("compact JWE helpers reject RSA keys smaller than 2048 bits", {
 test_that("compact JWE helpers collapse authenticated decryption failures", {
   comparisons <- 0L
   compare <- shinyOAuth:::constant_time_compare
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     constant_time_compare = function(...) {
       comparisons <<- comparisons + 1L
       compare(...)

@@ -1,4 +1,4 @@
-testthat::test_that("successful redirect and callback share one flow trace_id", {
+test_that("successful redirect and callback share one flow trace_id", {
   withr::local_options(list(
     shinyOAuth.skip_browser_token = TRUE,
     shinyOAuth.otel_logging_enabled = FALSE,
@@ -17,7 +17,7 @@ testthat::test_that("successful redirect and callback share one flow trace_id", 
   url <- shinyOAuth::prepare_call(cli, browser_token = btok)
   enc <- parse_query_param(url, "state")
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(access_token = "at", token_type = "Bearer", expires_in = 3600)
     },
@@ -51,12 +51,12 @@ testthat::test_that("successful redirect and callback share one flow trace_id", 
     character(1)
   )
 
-  testthat::expect_true(all(wanted %in% types))
-  testthat::expect_true(all(nzchar(trace_ids)))
-  testthat::expect_length(unique(trace_ids), 1L)
+  expect_true(all(wanted %in% types))
+  expect_true(all(nzchar(trace_ids)))
+  expect_length(unique(trace_ids), 1L)
 })
 
-testthat::test_that("async pre-dispatch callback failures retain specific phase", {
+test_that("async pre-dispatch callback failures retain specific phase", {
   withr::local_options(list(
     shinyOAuth.skip_browser_token = TRUE,
     shinyOAuth.otel_logging_enabled = FALSE,
@@ -101,14 +101,14 @@ testthat::test_that("async pre-dispatch callback failures retain specific phase"
   )
   failed <- events[[match("audit_login_failed", types)]]
 
-  testthat::expect_false(is.null(failed))
-  testthat::expect_identical(
+  expect_false(is.null(failed))
+  expect_identical(
     failed[["phase"]],
     "async_state_store_lookup"
   )
 })
 
-testthat::test_that("error callback state consumption keeps flow trace and logical state digest", {
+test_that("error callback state consumption keeps flow trace and logical state digest", {
   withr::local_options(list(
     shinyOAuth.skip_browser_token = TRUE,
     shinyOAuth.otel_logging_enabled = FALSE,
@@ -150,17 +150,17 @@ testthat::test_that("error callback state consumption keeps flow trace and logic
       redirect_event <- events[[match("audit_redirect_issued", types)]]
       consumed_event <- events[[match("audit_error_state_consumed", types)]]
 
-      testthat::expect_false(is.null(redirect_event))
-      testthat::expect_false(is.null(consumed_event))
-      testthat::expect_identical(
+      expect_false(is.null(redirect_event))
+      expect_false(is.null(consumed_event))
+      expect_identical(
         consumed_event[["trace_id"]] %||% "",
         redirect_event[["trace_id"]] %||% ""
       )
-      testthat::expect_identical(
+      expect_identical(
         consumed_event[["state_digest"]],
         plain_digest
       )
-      testthat::expect_false(identical(
+      expect_false(identical(
         consumed_event[["state_digest"]],
         encrypted_digest
       ))
@@ -168,7 +168,7 @@ testthat::test_that("error callback state consumption keeps flow trace and logic
   )
 })
 
-testthat::test_that("error callback state consumption failure keeps flow trace and logical state digest", {
+test_that("error callback state consumption failure keeps flow trace and logical state digest", {
   withr::local_options(list(
     shinyOAuth.skip_browser_token = TRUE,
     shinyOAuth.otel_logging_enabled = FALSE,
@@ -215,17 +215,17 @@ testthat::test_that("error callback state consumption failure keeps flow trace a
         types
       )]]
 
-      testthat::expect_false(is.null(redirect_event))
-      testthat::expect_false(is.null(failed_event))
-      testthat::expect_identical(
+      expect_false(is.null(redirect_event))
+      expect_false(is.null(failed_event))
+      expect_identical(
         failed_event[["trace_id"]] %||% "",
         redirect_event[["trace_id"]] %||% ""
       )
-      testthat::expect_identical(
+      expect_identical(
         failed_event[["state_digest"]],
         plain_digest
       )
-      testthat::expect_false(identical(
+      expect_false(identical(
         failed_event[["state_digest"]],
         encrypted_digest
       ))

@@ -63,7 +63,7 @@ expect_form_post_candidate_isolation <- function(
   )
 
   exchanges <- 0L
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       exchanges <<- exchanges + 1L
       expect_identical(code, "browser-response")

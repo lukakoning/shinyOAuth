@@ -1,4 +1,4 @@
-testthat::test_that("explicit endpoint headers are sent on revoke requests", {
+test_that("explicit endpoint headers are sent on revoke requests", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@revocation_url <- "https://example.com/revoke"
   cli@provider@extra_token_headers <- c(
@@ -18,7 +18,7 @@ testthat::test_that("explicit endpoint headers are sent on revoke requests", {
   )
 
   captured_req <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       captured_req <<- req
       httr2::response(
@@ -32,17 +32,17 @@ testthat::test_that("explicit endpoint headers are sent on revoke requests", {
   )
 
   res <- revoke_token(cli, tok, token_kind = "access", async = FALSE)
-  testthat::expect_identical(res[["status"]], "ok")
-  testthat::expect_true(isTRUE(res[["revoked"]]))
+  expect_identical(res[["status"]], "ok")
+  expect_true(isTRUE(res[["revoked"]]))
 
   # Verify custom headers were applied to the request
-  testthat::expect_false(is.null(captured_req))
+  expect_false(is.null(captured_req))
   hdrs <- captured_req[["headers"]]
-  testthat::expect_identical(hdrs[["X-Custom"]], "custom-value")
-  testthat::expect_identical(hdrs[["Accept"]], "application/json")
+  expect_identical(hdrs[["X-Custom"]], "custom-value")
+  expect_identical(hdrs[["Accept"]], "application/json")
 })
 
-testthat::test_that("explicit endpoint headers are sent on introspect requests", {
+test_that("explicit endpoint headers are sent on introspect requests", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@introspection_url <- "https://example.com/introspect"
   cli@provider@extra_token_headers <- c(
@@ -62,7 +62,7 @@ testthat::test_that("explicit endpoint headers are sent on introspect requests",
   )
 
   captured_req <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       captured_req <<- req
       httr2::response(
@@ -76,17 +76,17 @@ testthat::test_that("explicit endpoint headers are sent on introspect requests",
   )
 
   res <- introspect_token(cli, tok, token_kind = "access", async = FALSE)
-  testthat::expect_identical(res[["status"]], "ok")
-  testthat::expect_true(isTRUE(res[["active"]]))
+  expect_identical(res[["status"]], "ok")
+  expect_true(isTRUE(res[["active"]]))
 
   # Verify custom headers were applied to the request
-  testthat::expect_false(is.null(captured_req))
+  expect_false(is.null(captured_req))
   hdrs <- captured_req[["headers"]]
-  testthat::expect_identical(hdrs[["X-Custom"]], "custom-value")
-  testthat::expect_identical(hdrs[["Accept"]], "application/json")
+  expect_identical(hdrs[["X-Custom"]], "custom-value")
+  expect_identical(hdrs[["Accept"]], "application/json")
 })
 
-testthat::test_that("revoke and introspect work without extra_token_headers", {
+test_that("revoke and introspect work without extra_token_headers", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@revocation_url <- "https://example.com/revoke"
   cli@provider@introspection_url <- "https://example.com/introspect"
@@ -99,7 +99,7 @@ testthat::test_that("revoke and introspect work without extra_token_headers", {
     id_token = NA_character_
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -113,8 +113,8 @@ testthat::test_that("revoke and introspect work without extra_token_headers", {
 
   # Both should succeed without errors when no extra headers are set
   res_revoke <- revoke_token(cli, tok, token_kind = "access", async = FALSE)
-  testthat::expect_identical(res_revoke[["status"]], "ok")
+  expect_identical(res_revoke[["status"]], "ok")
 
   res_intro <- introspect_token(cli, tok, token_kind = "access", async = FALSE)
-  testthat::expect_identical(res_intro[["status"]], "ok")
+  expect_identical(res_intro[["status"]], "ok")
 })

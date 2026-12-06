@@ -49,7 +49,7 @@ test_that("login flow: fetch_userinfo is called after validate_id_token", {
   # Track call order
   call_order <- character()
 
-  result <- testthat::with_mocked_bindings(
+  result <- with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "test-access-token",
@@ -143,7 +143,7 @@ test_that("handle_callback binds userinfo to a nonce-validated id_token even whe
   enc <- parse_query_param(url, "state")
   match_called <- FALSE
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "test-access-token",
@@ -273,7 +273,7 @@ test_that("login flow: fetch_userinfo not called when ID token validation fails"
   userinfo_called <- FALSE
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       swap_code_for_token_set = function(client, code, code_verifier) {
         list(
           access_token = "test-access-token",
@@ -380,7 +380,7 @@ test_that("verify_token_set: initial login does not call userinfo match (no user
   match_called <- FALSE
 
   # Mock validate_id_token to avoid JWKS fetch, and verify match is not called
-  result <- testthat::with_mocked_bindings(
+  result <- with_mocked_bindings(
     validate_id_token = function(
       client,
       id_token,
@@ -471,7 +471,7 @@ test_that("verify_token_set: refresh with both userinfo and id_token calls match
 
   match_called <- FALSE
 
-  result <- testthat::with_mocked_bindings(
+  result <- with_mocked_bindings(
     validate_id_token = function(
       client,
       id_token,
@@ -561,7 +561,7 @@ test_that("verify_token_set: refresh without userinfo skips match", {
 
   match_called <- FALSE
 
-  result <- testthat::with_mocked_bindings(
+  result <- with_mocked_bindings(
     validate_id_token = function(
       client,
       id_token,
@@ -638,7 +638,7 @@ test_that("verify_token_set: refresh without id_token fails closed when policy r
     scope = "openid"
   )
 
-  testthat::expect_error(
+  expect_error(
     shinyOAuth:::verify_token_set(
       cli,
       token_set = token_set,
@@ -702,7 +702,7 @@ test_that("handle_callback: userinfo/id_token match IS performed after userinfo 
   match_called <- FALSE
   match_args <- list()
 
-  result <- testthat::with_mocked_bindings(
+  result <- with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "test-access-token",
@@ -806,7 +806,7 @@ test_that("handle_callback: userinfo/id_token mismatch aborts login", {
   # Let the real verify_userinfo_id_token_subject_match run - it should detect mismatch
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       swap_code_for_token_set = function(client, code, code_verifier) {
         list(
           access_token = "test-access-token",

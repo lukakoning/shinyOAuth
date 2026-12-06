@@ -20,7 +20,7 @@ test_that("client_secret_jwt composes client_assertion and omits secret in body"
 
   captured <- NULL
   # Capture the form params passed to req_body_form and return request
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_body_form = function(req, ...) {
       captured <<- list(...)
       req
@@ -28,7 +28,7 @@ test_that("client_secret_jwt composes client_assertion and omits secret in body"
     .package = "httr2"
   )
   # Return a simple JSON token response
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = cli@provider@token_url,
@@ -132,14 +132,14 @@ test_that("private_key_jwt composes client_assertion with kid and claims", {
   )
 
   captured <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_body_form = function(req, ...) {
       captured <<- list(...)
       req
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = cli@provider@token_url,
@@ -265,14 +265,14 @@ test_that("client_assertion_audience overrides aud for token endpoint assertions
   )
 
   captured <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_body_form = function(req, ...) {
       captured <<- list(...)
       req
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = cli@provider@token_url,
@@ -305,14 +305,14 @@ test_that("client_assertion_audience overrides aud for token endpoint assertions
   )
 
   captured2 <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_body_form = function(req, ...) {
       captured2 <<- list(...)
       req
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = cli@provider@token_url,
@@ -333,7 +333,7 @@ test_that("client_assertion_audience overrides aud for token endpoint assertions
 })
 
 test_that("oauth_client_secret_apple composes expected ES256 JWT", {
-  testthat::skip_if_not_installed("jose")
+  skip_if_not_installed("jose")
 
   key <- openssl::ec_keygen(curve = "P-256")
   secret <- oauth_client_secret_apple(
@@ -444,14 +444,14 @@ test_that("client_assertion_audience overrides aud for introspection/revocation 
 
   # Revocation
   captured_revoke <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_body_form = function(req, ...) {
       captured_revoke <<- list(...)
       req
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = prov@revocation_url,
@@ -471,14 +471,14 @@ test_that("client_assertion_audience overrides aud for introspection/revocation 
 
   # Introspection
   captured_intro <- NULL
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_body_form = function(req, ...) {
       captured_intro <<- list(...)
       req
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = prov@introspection_url,
@@ -566,7 +566,7 @@ test_that("revocation and introspection retries rebuild JWT client assertions", 
     shinyOAuth.retry_backoff_cap = 0.01
   ))
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_perform = function(req, ...) {
       body_text <- request_body_text(req)
       assertion <- parse_query_param(
@@ -614,7 +614,7 @@ test_that("revocation and introspection retries rebuild JWT client assertions", 
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     Sys.sleep = function(time) invisible(NULL),
     .package = "base"
   )

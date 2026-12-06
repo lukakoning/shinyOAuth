@@ -51,7 +51,7 @@ outbound_alg_asym_cases <- function() {
 
 expect_jws_alg <- function(jwt, alg) {
   hdr <- shinyOAuth:::parse_jwt_header(jwt)
-  testthat::expect_identical(hdr[["alg"]], alg)
+  expect_identical(hdr[["alg"]], alg)
 }
 
 outbound_alg_hash <- function(data, alg) {
@@ -77,7 +77,7 @@ outbound_alg_hmac <- function(data, alg, secret) {
 
 outbound_alg_parts <- function(jwt) {
   parts <- strsplit(jwt, ".", fixed = TRUE)[[1]]
-  testthat::expect_length(parts, 3L)
+  expect_length(parts, 3L)
   list(
     data = charToRaw(paste(parts[1:2], collapse = ".")),
     sig = jose::base64url_decode(parts[[3]])
@@ -87,7 +87,7 @@ outbound_alg_parts <- function(jwt) {
 expect_hmac_jwt_verifies <- function(jwt, alg, secret) {
   expect_jws_alg(jwt, alg)
   parts <- outbound_alg_parts(jwt)
-  testthat::expect_identical(
+  expect_identical(
     parts[["sig"]],
     unclass(outbound_alg_hmac(parts[["data"]], alg, secret))
   )
@@ -103,7 +103,7 @@ expect_sig_jwt_verifies <- function(jwt, alg, key) {
     s <- sig[seq_len(bitsize) + bitsize]
     sig <- openssl::ecdsa_write(r, s)
   }
-  testthat::expect_true(openssl::signature_verify(
+  expect_true(openssl::signature_verify(
     outbound_alg_hash(parts[["data"]], alg),
     sig,
     hash = NULL,
@@ -111,8 +111,8 @@ expect_sig_jwt_verifies <- function(jwt, alg, key) {
   ))
 }
 
-testthat::test_that("client assertions self-verify for every outbound alg", {
-  testthat::skip_if_not_installed("jose")
+test_that("client assertions self-verify for every outbound alg", {
+  skip_if_not_installed("jose")
 
   secret <- paste(rep("s", 64), collapse = "")
   for (alg in c("HS256", "HS384", "HS512")) {
@@ -139,8 +139,8 @@ testthat::test_that("client assertions self-verify for every outbound alg", {
   }
 })
 
-testthat::test_that("authorization request objects self-verify for every outbound alg", {
-  testthat::skip_if_not_installed("jose")
+test_that("authorization request objects self-verify for every outbound alg", {
+  skip_if_not_installed("jose")
 
   params <- list(
     response_type = "code",
@@ -175,8 +175,8 @@ testthat::test_that("authorization request objects self-verify for every outboun
   }
 })
 
-testthat::test_that("DPoP proofs self-verify for every outbound alg", {
-  testthat::skip_if_not_installed("jose")
+test_that("DPoP proofs self-verify for every outbound alg", {
+  skip_if_not_installed("jose")
 
   asym_cases <- outbound_alg_asym_cases()
   for (alg in names(asym_cases)) {
@@ -196,12 +196,12 @@ testthat::test_that("DPoP proofs self-verify for every outbound alg", {
   }
 })
 
-testthat::test_that("unsupported RSA-family outbound algs are rejected", {
+test_that("unsupported RSA-family outbound algs are rejected", {
   rsa <- openssl::rsa_keygen(2048)
   unsupported <- c("RS512", "PS256", "PS384", "PS512")
 
   for (alg in unsupported) {
-    testthat::expect_error(
+    expect_error(
       outbound_alg_client(
         provider = outbound_alg_provider("private_key_jwt"),
         client_secret = "",
@@ -211,7 +211,7 @@ testthat::test_that("unsupported RSA-family outbound algs are rejected", {
       regexp = "client_assertion_alg"
     )
 
-    testthat::expect_error(
+    expect_error(
       outbound_alg_client(
         client_secret = "",
         client_assertion_private_key = rsa,
@@ -221,7 +221,7 @@ testthat::test_that("unsupported RSA-family outbound algs are rejected", {
       regexp = "request_object_signing_alg"
     )
 
-    testthat::expect_error(
+    expect_error(
       outbound_alg_client(
         client_secret = "",
         dpop_private_key = rsa,
@@ -232,15 +232,15 @@ testthat::test_that("unsupported RSA-family outbound algs are rejected", {
   }
 })
 
-testthat::test_that("inbound defaults exclude unsupported RSA-PSS algs", {
+test_that("inbound defaults exclude unsupported RSA-PSS algs", {
   prov <- outbound_alg_provider()
 
-  testthat::expect_true(all(c("RS384", "RS512") %in% prov@allowed_algs))
-  testthat::expect_false(any(
+  expect_true(all(c("RS384", "RS512") %in% prov@allowed_algs))
+  expect_false(any(
     c("PS256", "PS384", "PS512") %in% prov@allowed_algs
   ))
 
-  testthat::expect_error(
+  expect_error(
     oauth_provider(
       name = "example",
       auth_url = "https://example.com/auth",

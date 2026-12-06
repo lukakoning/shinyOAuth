@@ -50,7 +50,7 @@ test_that("manual OIDC UserInfo requires and matches a cryptographically validat
   )
   key <- openssl::rsa_keygen(2048)
   jwk <- jsonlite::fromJSON(write_test_jwk(key[["pubkey"]]), simplifyVector = FALSE)
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     fetch_jwks = function(...) list(keys = list(jwk)),
     .package = "shinyOAuth"
   )
@@ -73,7 +73,7 @@ test_that("manual OIDC UserInfo requires and matches a cryptographically validat
   response_sub <- "alice"
   response_type <- "application/json"
   requests <- 0L
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       requests <<- requests + 1L
       profile <- list(sub = response_sub, iss = provider@issuer, aud = client@client_id)
@@ -108,7 +108,7 @@ test_that("manual OIDC UserInfo requires and matches a cryptographically validat
   before_login <- requests
   browser <- valid_browser_token()
   state <- parse_query_param(shinyOAuth:::prepare_call(client, browser_token = browser), "state")
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     swap_code_for_token_set = function(...) list(
       access_token = "access-token", token_type = "Bearer", id_token = id_token,
       scope = "openid", expires_in = 300

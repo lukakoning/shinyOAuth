@@ -13,7 +13,7 @@ test_that("handle_callback with introspect=TRUE fails when introspection unsuppo
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -32,7 +32,7 @@ test_that("handle_callback with introspect=TRUE fails when introspection unsuppo
     .package = "shinyOAuth",
     {
       # With introspect=TRUE and mock returning unsupported, should fail
-      testthat::expect_error(
+      expect_error(
         shinyOAuth:::handle_callback(
           cli,
           code = "abc",
@@ -55,7 +55,7 @@ test_that("handle_callback respects client@introspect setting (no introspect by 
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -72,7 +72,7 @@ test_that("handle_callback respects client@introspect setting (no introspect by 
         state = enc,
         browser_token = tok
       )
-      testthat::expect_true(S7::S7_inherits(tok_ok, shinyOAuth::OAuthToken))
+      expect_true(S7::S7_inherits(tok_ok, shinyOAuth::OAuthToken))
     }
   )
 })
@@ -82,7 +82,7 @@ test_that("OAuthClient validates introspect configuration at construction time",
 
   # Providing elements while introspect is FALSE is an error
   # (S7 validation returns an S7_error, not shinyOAuth_config_error)
-  testthat::expect_error(
+  expect_error(
     make_test_client(
       use_pkce = TRUE,
       use_nonce = FALSE,
@@ -97,7 +97,7 @@ test_that("OAuthClient validates introspect configuration at construction time",
   prov <- make_test_provider(use_pkce = TRUE, use_nonce = FALSE)
   prov@introspection_url <- "https://example.com/introspect"
 
-  testthat::expect_error(
+  expect_error(
     shinyOAuth::oauth_client(
       provider = prov,
       client_id = "abc",
@@ -110,7 +110,7 @@ test_that("OAuthClient validates introspect configuration at construction time",
   )
 
   # NA / empty string should be rejected
-  testthat::expect_error(
+  expect_error(
     shinyOAuth::oauth_client(
       provider = prov,
       client_id = "abc",
@@ -122,7 +122,7 @@ test_that("OAuthClient validates introspect configuration at construction time",
     regexp = "must not contain NA"
   )
 
-  testthat::expect_error(
+  expect_error(
     shinyOAuth::oauth_client(
       provider = prov,
       client_id = "abc",
@@ -164,7 +164,7 @@ test_that("handle_callback with introspect=TRUE fails when token is inactive", {
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -183,7 +183,7 @@ test_that("handle_callback with introspect=TRUE fails when token is inactive", {
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_error(
+      expect_error(
         shinyOAuth:::handle_callback(
           cli,
           code = "abc",
@@ -204,7 +204,7 @@ test_that("handle_callback with introspect=TRUE succeeds when token is active", 
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -229,8 +229,8 @@ test_that("handle_callback with introspect=TRUE succeeds when token is active", 
         state = enc,
         browser_token = tok
       )
-      testthat::expect_true(S7::S7_inherits(tok_obj, shinyOAuth::OAuthToken))
-      testthat::expect_equal(tok_obj@access_token, "at")
+      expect_true(S7::S7_inherits(tok_obj, shinyOAuth::OAuthToken))
+      expect_equal(tok_obj@access_token, "at")
     }
   )
 })
@@ -249,7 +249,7 @@ test_that("handle_callback with introspect=TRUE backfills cnf from introspection
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "opaque-access-token",
@@ -279,7 +279,7 @@ test_that("handle_callback with introspect=TRUE backfills cnf from introspection
         browser_token = tok
       )
 
-      testthat::expect_identical(
+      expect_identical(
         tok_obj@cnf[["x5t#S256"]],
         thumbprint
       )
@@ -297,7 +297,7 @@ test_that("introspect_elements can require sub match from a validated id_token",
 
   idt <- .build_dummy_jwt(list(sub = "u1"))
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -332,14 +332,14 @@ test_that("introspect_elements can require sub match from a validated id_token",
         state = enc,
         browser_token = tok
       )
-      testthat::expect_equal(tok_obj@access_token, "at")
+      expect_equal(tok_obj@access_token, "at")
     }
   )
 
   # Mismatch should fail
   url2 <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc2 <- parse_query_param(url2, "state")
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -368,7 +368,7 @@ test_that("introspect_elements can require sub match from a validated id_token",
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_error(
+      expect_error(
         shinyOAuth:::handle_callback(
           cli,
           code = "abc",
@@ -394,7 +394,7 @@ test_that("introspect_elements sub falls back to userinfo before an unvalidated 
 
   idt <- .build_dummy_jwt(list(sub = "u1"))
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -422,14 +422,14 @@ test_that("introspect_elements sub falls back to userinfo before an unvalidated 
         state = enc,
         browser_token = tok
       )
-      testthat::expect_equal(tok_obj@userinfo[["sub"]], "u2")
-      testthat::expect_false(tok_obj@id_token_validated)
+      expect_equal(tok_obj@userinfo[["sub"]], "u2")
+      expect_false(tok_obj@id_token_validated)
     }
   )
 
   url2 <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc2 <- parse_query_param(url2, "state")
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -451,7 +451,7 @@ test_that("introspect_elements sub falls back to userinfo before an unvalidated 
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_error(
+      expect_error(
         shinyOAuth:::handle_callback(
           cli,
           code = "abc",
@@ -480,7 +480,7 @@ test_that("introspect_elements sub uses userinfo_id_selector for userinfo fallba
 
   idt <- .build_dummy_jwt(list(sub = "id-token-sub"))
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -508,14 +508,14 @@ test_that("introspect_elements sub uses userinfo_id_selector for userinfo fallba
         state = enc,
         browser_token = tok
       )
-      testthat::expect_identical(tok_obj@userinfo[["id"]], 42)
-      testthat::expect_false(tok_obj@id_token_validated)
+      expect_identical(tok_obj@userinfo[["id"]], 42)
+      expect_false(tok_obj@id_token_validated)
     }
   )
 
   url2 <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc2 <- parse_query_param(url2, "state")
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -537,7 +537,7 @@ test_that("introspect_elements sub uses userinfo_id_selector for userinfo fallba
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_error(
+      expect_error(
         shinyOAuth:::handle_callback(
           cli,
           code = "abc",
@@ -559,7 +559,7 @@ test_that("introspect_elements can require client_id match", {
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(access_token = "at", expires_in = 3600, token_type = "Bearer")
     },
@@ -573,7 +573,7 @@ test_that("introspect_elements can require client_id match", {
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_silent(
+      expect_silent(
         shinyOAuth:::handle_callback(
           cli,
           code = "abc",
@@ -586,7 +586,7 @@ test_that("introspect_elements can require client_id match", {
 
   url2 <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc2 <- parse_query_param(url2, "state")
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(access_token = "at", expires_in = 3600, token_type = "Bearer")
     },
@@ -600,7 +600,7 @@ test_that("introspect_elements can require client_id match", {
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_error(
+      expect_error(
         shinyOAuth:::handle_callback(
           cli,
           code = "abc",
@@ -627,7 +627,7 @@ test_that("introspect_elements can require scopes", {
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -646,7 +646,7 @@ test_that("introspect_elements can require scopes", {
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_silent(
+      expect_silent(
         shinyOAuth:::handle_callback(
           cli,
           code = "abc",
@@ -670,7 +670,7 @@ test_that("introspect_elements can require scopes", {
   encs <- parse_query_param(urls, "state")
 
   err <- NULL
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -704,9 +704,9 @@ test_that("introspect_elements can require scopes", {
     }
   )
 
-  testthat::expect_true(inherits(err, "shinyOAuth_token_error"))
-  testthat::expect_true(grepl("profile", conditionMessage(err), fixed = TRUE))
-  testthat::expect_false(grepl(
+  expect_true(inherits(err, "shinyOAuth_token_error"))
+  expect_true(grepl("profile", conditionMessage(err), fixed = TRUE))
+  expect_false(grepl(
     "openid profile",
     conditionMessage(err),
     fixed = TRUE
@@ -722,7 +722,7 @@ test_that("introspect_elements can require scopes", {
   cli_warn@introspect_elements <- "scope"
   urlw <- shinyOAuth:::prepare_call(cli_warn, browser_token = tok)
   encw <- parse_query_param(urlw, "state")
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -741,7 +741,7 @@ test_that("introspect_elements can require scopes", {
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_warning(
+      expect_warning(
         shinyOAuth:::handle_callback(
           cli_warn,
           code = "abc",
@@ -762,7 +762,7 @@ test_that("introspect_elements can require scopes", {
   cli_none@introspect_elements <- "scope"
   urln <- shinyOAuth:::prepare_call(cli_none, browser_token = tok)
   encn <- parse_query_param(urln, "state")
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -781,7 +781,7 @@ test_that("introspect_elements can require scopes", {
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_silent(
+      expect_silent(
         shinyOAuth:::handle_callback(
           cli_none,
           code = "abc",
@@ -794,7 +794,7 @@ test_that("introspect_elements can require scopes", {
 
   url2 <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc2 <- parse_query_param(url2, "state")
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -813,7 +813,7 @@ test_that("introspect_elements can require scopes", {
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_error(
+      expect_error(
         shinyOAuth:::handle_callback(
           cli,
           code = "abc",
@@ -865,7 +865,7 @@ test_that("introspection scope checks use effective OIDC callback scopes", {
   url <- suppressWarnings(shinyOAuth:::prepare_call(cli, browser_token = tok))
   enc <- parse_query_param(url, "state")
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -884,7 +884,7 @@ test_that("introspection scope checks use effective OIDC callback scopes", {
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_error(
+      expect_error(
         shinyOAuth:::handle_callback(
           cli,
           code = "abc",
@@ -911,7 +911,7 @@ test_that("introspection scope validation does not split comma-bearing tokens", 
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -930,7 +930,7 @@ test_that("introspection scope validation does not split comma-bearing tokens", 
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_error(
+      expect_error(
         shinyOAuth:::handle_callback(
           cli,
           code = "abc",
@@ -954,7 +954,7 @@ test_that("introspect_elements errors when required fields are missing", {
 
   idt <- .build_dummy_jwt(list(sub = "u1"))
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -974,7 +974,7 @@ test_that("introspect_elements errors when required fields are missing", {
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_error(
+      expect_error(
         shinyOAuth:::handle_callback(
           cli,
           code = "abc",
@@ -1001,7 +1001,7 @@ test_that("handle_callback rejects conflicting introspection cnf values", {
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = .build_dummy_jwt(list(
@@ -1025,7 +1025,7 @@ test_that("handle_callback rejects conflicting introspection cnf values", {
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_error(
+      expect_error(
         shinyOAuth:::handle_callback(
           cli,
           code = "abc",
@@ -1053,7 +1053,7 @@ test_that("introspect_elements can require token_type for DPoP tokens", {
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "opaque-dpop-at",
@@ -1081,8 +1081,8 @@ test_that("introspect_elements can require token_type for DPoP tokens", {
         browser_token = tok
       )
 
-      testthat::expect_identical(tok_ok@token_type, "DPoP")
-      testthat::expect_identical(tok_ok@cnf[["jkt"]], jkt)
+      expect_identical(tok_ok@token_type, "DPoP")
+      expect_identical(tok_ok@cnf[["jkt"]], jkt)
     }
   )
 })
@@ -1094,7 +1094,7 @@ test_that("handle_callback with introspect=TRUE fails on introspection http erro
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -1114,7 +1114,7 @@ test_that("handle_callback with introspect=TRUE fails on introspection http erro
     .package = "shinyOAuth",
     {
       # HTTP error results in active=NA which should fail the login
-      testthat::expect_error(
+      expect_error(
         shinyOAuth:::handle_callback(
           cli,
           code = "abc",
@@ -1142,7 +1142,7 @@ test_that("introspect_token emits audit events during login", {
   })
   on.exit(options(shinyOAuth.audit_hook = old_hook), add = TRUE)
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -1170,13 +1170,13 @@ test_that("introspect_token emits audit events during login", {
   )
 
   event_types <- vapply(events, function(e) e[["type"]], character(1))
-  testthat::expect_true("audit_token_introspection" %in% event_types)
+  expect_true("audit_token_introspection" %in% event_types)
 
   intro_evt <- events[[which(event_types == "audit_token_introspection")]]
-  testthat::expect_true(isTRUE(intro_evt[["supported"]]))
-  testthat::expect_true(isTRUE(intro_evt[["active"]]))
-  testthat::expect_equal(intro_evt[["status"]], "ok")
-  testthat::expect_equal(intro_evt[["which"]], "access")
+  expect_true(isTRUE(intro_evt[["supported"]]))
+  expect_true(isTRUE(intro_evt[["active"]]))
+  expect_equal(intro_evt[["status"]], "ok")
+  expect_equal(intro_evt[["which"]], "access")
 })
 
 test_that("introspect_token emits audit events even when login fails", {
@@ -1193,7 +1193,7 @@ test_that("introspect_token emits audit events even when login fails", {
   })
   on.exit(options(shinyOAuth.audit_hook = old_hook), add = TRUE)
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(
         access_token = "at",
@@ -1211,7 +1211,7 @@ test_that("introspect_token emits audit events even when login fails", {
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_error(
+      expect_error(
         shinyOAuth:::handle_callback(
           cli,
           code = "abc",
@@ -1225,13 +1225,13 @@ test_that("introspect_token emits audit events even when login fails", {
   )
 
   event_types <- vapply(events, function(e) e[["type"]], character(1))
-  testthat::expect_true("audit_token_introspection" %in% event_types)
+  expect_true("audit_token_introspection" %in% event_types)
 
   intro_evt <- events[[which(event_types == "audit_token_introspection")[1]]]
-  testthat::expect_true(isTRUE(intro_evt[["supported"]]))
-  testthat::expect_false(isTRUE(intro_evt[["active"]]))
-  testthat::expect_equal(intro_evt[["status"]], "ok")
-  testthat::expect_equal(intro_evt[["which"]], "access")
+  expect_true(isTRUE(intro_evt[["supported"]]))
+  expect_false(isTRUE(intro_evt[["active"]]))
+  expect_equal(intro_evt[["status"]], "ok")
+  expect_equal(intro_evt[["which"]], "access")
 })
 
 test_that("handle_callback forwards shiny_session to introspect_token", {
@@ -1249,7 +1249,7 @@ test_that("handle_callback forwards shiny_session to introspect_token", {
     main_process_id = 1234L
   )
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "at",
@@ -1281,9 +1281,9 @@ test_that("handle_callback forwards shiny_session to introspect_token", {
         browser_token = tok,
         shiny_session = shiny_session
       )
-      testthat::expect_true(S7::S7_inherits(tok_obj, shinyOAuth::OAuthToken))
+      expect_true(S7::S7_inherits(tok_obj, shinyOAuth::OAuthToken))
     }
   )
 
-  testthat::expect_identical(captured, shiny_session)
+  expect_identical(captured, shiny_session)
 })

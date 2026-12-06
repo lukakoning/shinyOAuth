@@ -1,4 +1,4 @@
-testthat::test_that("session_started audit event is emitted and enriched", {
+test_that("session_started audit event is emitted and enriched", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   # Capture audit events via option hook
@@ -29,29 +29,29 @@ testthat::test_that("session_started audit event is emitted and enriched", {
     character(1)
   )
   idx <- grep("^audit_session_started$", types)
-  testthat::expect_true(length(idx) >= 1)
+  expect_true(length(idx) >= 1)
 
   ev <- events[[idx[[1]]]]
   # Basic shape checks (non-sensitive fields only)
-  testthat::expect_equal(
+  expect_equal(
     ev[["module_id"]] %||% NA_character_,
     "auth"
   )
-  testthat::expect_true(!is.null(ev[["client_id_digest"]]))
+  expect_true(!is.null(ev[["client_id_digest"]]))
 
   # Shiny enrichment is grouped under `shiny_session`
-  testthat::expect_true("shiny_session" %in% names(ev))
+  expect_true("shiny_session" %in% names(ev))
   ss <- ev[["shiny_session"]]
   # Subfields may be NULL in test env; we only assert presence of names
-  testthat::expect_true(all(c("http", "session_token_digest") %in% names(ss)))
-  testthat::expect_false("token" %in% names(ss))
+  expect_true(all(c("http", "session_token_digest") %in% names(ss)))
+  expect_false("token" %in% names(ss))
 
   # Ensure it is JSON-serializable
   j <- jsonlite::toJSON(ev, auto_unbox = TRUE, null = "null")
-  testthat::expect_true(nchar(as.character(j)) > 0)
+  expect_true(nchar(as.character(j)) > 0)
 })
 
-testthat::test_that("shinyOAuth.audit_include_http = FALSE excludes http from events", {
+test_that("shinyOAuth.audit_include_http = FALSE excludes http from events", {
   withr::local_options(list(
     shinyOAuth.skip_browser_token = TRUE,
     shinyOAuth.audit_include_http = FALSE
@@ -84,20 +84,20 @@ testthat::test_that("shinyOAuth.audit_include_http = FALSE excludes http from ev
     character(1)
   )
   idx <- grep("^audit_session_started$", types)
-  testthat::expect_true(length(idx) >= 1)
+  expect_true(length(idx) >= 1)
 
   ev <- events[[idx[[1]]]]
   ss <- ev[["shiny_session"]]
 
   # http should be NULL when audit_include_http = FALSE
 
-  testthat::expect_null(ss[["http"]])
+  expect_null(ss[["http"]])
   # session digest should still be present
-  testthat::expect_true("session_token_digest" %in% names(ss))
-  testthat::expect_false("token" %in% names(ss))
+  expect_true("session_token_digest" %in% names(ss))
+  expect_false("token" %in% names(ss))
 })
 
-testthat::test_that("audit_event omits query values and headers by default", {
+test_that("audit_event omits query values and headers by default", {
   sentinels <- c(
     "TOPSECRET_UNKNOWN_QUERY",
     "alice.sentinel@example.test",
@@ -129,7 +129,7 @@ testthat::test_that("audit_event omits query values and headers by default", {
     shinyOAuth.audit_redact_http = NULL
   ))
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     get_current_shiny_request = function() req,
     get_current_shiny_session_token = function() "session-token",
     .package = "shinyOAuth",
@@ -142,23 +142,23 @@ testthat::test_that("audit_event omits query values and headers by default", {
     function(e) e[["type"]] == "audit_test_http_context",
     events
   )
-  testthat::expect_length(http_event, 1L)
+  expect_length(http_event, 1L)
 
   http <- http_event[[1L]][["shiny_session"]][[
     "http",
     exact = TRUE
   ]]
-  testthat::expect_identical(
+  expect_identical(
     http_event[[1L]][["shiny_session"]][["session_token_digest"]],
     shinyOAuth:::string_digest("session-token")
   )
-  testthat::expect_null(
+  expect_null(
     http_event[[1L]][["shiny_session"]][["token"]]
   )
-  testthat::expect_equal(http[["method"]], "GET")
-  testthat::expect_null(http[["query_string"]])
-  testthat::expect_null(http[["headers"]])
-  testthat::expect_null(http[["remote_addr"]])
+  expect_equal(http[["method"]], "GET")
+  expect_null(http[["query_string"]])
+  expect_null(http[["headers"]])
+  expect_null(http[["remote_addr"]])
 
   serialized <- as.character(jsonlite::toJSON(
     http_event[[1L]],
@@ -166,11 +166,11 @@ testthat::test_that("audit_event omits query values and headers by default", {
     null = "null"
   ))
   for (sentinel in sentinels) {
-    testthat::expect_no_match(serialized, sentinel, fixed = TRUE)
+    expect_no_match(serialized, sentinel, fixed = TRUE)
   }
 })
 
-testthat::test_that("audit_event omits malformed callback query strings", {
+test_that("audit_event omits malformed callback query strings", {
   events <- list()
   req <- list(
     REQUEST_METHOD = "GET",
@@ -195,7 +195,7 @@ testthat::test_that("audit_event omits malformed callback query strings", {
     shinyOAuth.audit_redact_http = TRUE
   ))
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     get_current_shiny_request = function() req,
     get_current_shiny_session_token = function() "session-token",
     .package = "shinyOAuth",
@@ -208,18 +208,18 @@ testthat::test_that("audit_event omits malformed callback query strings", {
     function(e) e[["type"]] == "audit_test_http_context_malformed",
     events
   )
-  testthat::expect_length(http_event, 1L)
+  expect_length(http_event, 1L)
 
   http <- http_event[[1L]][["shiny_session"]][[
     "http",
     exact = TRUE
   ]]
-  testthat::expect_null(http[["query_string"]])
-  testthat::expect_null(http[["headers"]])
+  expect_null(http[["query_string"]])
+  expect_null(http[["headers"]])
 })
 
-testthat::test_that("raw query fallback redacts sensitive callback values", {
-  testthat::expect_identical(
+test_that("raw query fallback redacts sensitive callback values", {
+  expect_identical(
     shinyOAuth:::redact_query_string_fallback(
       paste(
         "code=authcode123%ZZ",
@@ -267,7 +267,7 @@ testthat::test_that("raw query fallback redacts sensitive callback values", {
   )
 })
 
-testthat::test_that("audit_event can include raw HTTP context when redaction is disabled", {
+test_that("audit_event can include raw HTTP context when redaction is disabled", {
   events <- list()
   req <- list(
     REQUEST_METHOD = "GET",
@@ -288,7 +288,7 @@ testthat::test_that("audit_event can include raw HTTP context when redaction is 
     shinyOAuth.audit_redact_http = FALSE
   ))
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     get_current_shiny_request = function() req,
     get_current_shiny_session_token = function() "session-token",
     .package = "shinyOAuth",
@@ -301,28 +301,28 @@ testthat::test_that("audit_event can include raw HTTP context when redaction is 
     function(e) e[["type"]] == "audit_test_http_context_raw",
     events
   )
-  testthat::expect_length(http_event, 1L)
+  expect_length(http_event, 1L)
 
   http <- http_event[[1L]][["shiny_session"]][[
     "http",
     exact = TRUE
   ]]
   headers <- http[["headers"]]
-  testthat::expect_match(http[["query_string"]], "authcode123")
-  testthat::expect_match(http[["query_string"]], "mystate")
-  testthat::expect_equal(headers[["cookie"]], "session=secret123")
-  testthat::expect_equal(
+  expect_match(http[["query_string"]], "authcode123")
+  expect_match(http[["query_string"]], "mystate")
+  expect_equal(headers[["cookie"]], "session=secret123")
+  expect_equal(
     headers[["authorization"]],
     "Bearer token123"
   )
-  testthat::expect_equal(
+  expect_equal(
     headers[["x_forwarded_for"]],
     "192.168.1.1"
   )
-  testthat::expect_equal(http[["remote_addr"]], "192.168.1.1")
+  expect_equal(http[["remote_addr"]], "192.168.1.1")
 })
 
-testthat::test_that("audit hooks can opt back into raw Shiny session tokens", {
+test_that("audit hooks can opt back into raw Shiny session tokens", {
   events <- list()
 
   withr::local_options(list(
@@ -332,7 +332,7 @@ testthat::test_that("audit hooks can opt back into raw Shiny session tokens", {
     shinyOAuth.audit_include_raw_session_token = TRUE
   ))
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     get_current_shiny_request = function() NULL,
     get_current_shiny_session_token = function() "session-token",
     .package = "shinyOAuth",
@@ -345,12 +345,12 @@ testthat::test_that("audit hooks can opt back into raw Shiny session tokens", {
     function(e) e[["type"]] == "audit_test_raw_session_token",
     events
   )
-  testthat::expect_length(raw_event, 1L)
-  testthat::expect_identical(
+  expect_length(raw_event, 1L)
+  expect_identical(
     raw_event[[1L]][["shiny_session"]][["token"]],
     "session-token"
   )
-  testthat::expect_identical(
+  expect_identical(
     raw_event[[1L]][["shiny_session"]][["session_token_digest"]],
     shinyOAuth:::string_digest("session-token")
   )

@@ -1,6 +1,6 @@
 test_that("token exchange HTTP error surfaces as shinyOAuth_http_error", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
 
   app <- webfakes::new_app()
   app[["post"]]("/token", function(req, res) {
@@ -63,8 +63,8 @@ test_that("token exchange HTTP error surfaces as shinyOAuth_http_error", {
 })
 
 test_that("userinfo HTTP error surfaces as shinyOAuth_http_error when required", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
 
   app <- webfakes::new_app()
   app[["post"]]("/token", function(req, res) {
@@ -133,8 +133,8 @@ test_that("userinfo HTTP error surfaces as shinyOAuth_http_error when required",
 })
 
 test_that("userinfo success populates token userinfo when required", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
 
   app <- webfakes::new_app()
   app[["post"]]("/token", function(req, res) {
@@ -185,7 +185,7 @@ test_that("userinfo success populates token userinfo when required", {
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  token <- testthat::with_mocked_bindings(
+  token <- with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(access_token = "t", token_type = "Bearer", expires_in = 60)
     },

@@ -280,7 +280,7 @@ test_that("verify_token_set: passes when acr matches allowlist", {
     scope = "openid"
   )
 
-  result <- testthat::with_mocked_bindings(
+  result <- with_mocked_bindings(
     validate_id_token = function(
       client,
       id_token,
@@ -328,7 +328,7 @@ test_that("verify_token_set: errors when acr claim is missing", {
   )
 
   err <- tryCatch(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       validate_id_token = function(
         client,
         id_token,
@@ -383,7 +383,7 @@ test_that("verify_token_set: errors when acr claim not in allowlist", {
   )
 
   err <- tryCatch(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       validate_id_token = function(
         client,
         id_token,
@@ -433,7 +433,7 @@ test_that("verify_token_set: no acr enforcement when required_acr_values is empt
     scope = "openid"
   )
 
-  result <- testthat::with_mocked_bindings(
+  result <- with_mocked_bindings(
     validate_id_token = function(
       client,
       id_token,
@@ -492,7 +492,7 @@ test_that("verify_token_set: acr enforcement on refresh with new ID token", {
   )
 
   err <- tryCatch(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       validate_id_token = function(
         client,
         id_token,
@@ -537,7 +537,7 @@ test_that("verify_token_set: acr enforcement skipped on refresh without new ID t
     # No id_token
   )
 
-  result <- testthat::with_mocked_bindings(
+  result <- with_mocked_bindings(
     validate_id_token = function(...) invisible(NULL),
     .package = "shinyOAuth",
     {
@@ -578,7 +578,7 @@ test_that("verify_token_set: acr with single value works", {
     scope = "openid"
   )
 
-  result <- testthat::with_mocked_bindings(
+  result <- with_mocked_bindings(
     validate_id_token = function(
       client,
       id_token,

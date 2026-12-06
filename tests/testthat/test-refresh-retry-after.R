@@ -241,9 +241,7 @@ test_that("real refresh errors pace sibling targets and queued acquisitions", {
 test_that("Retry-After survives a real refresh worker without retaining its response", {
   skip_if_not_installed("webfakes")
   skip_if_not_installed("mirai")
-  mirai::daemons(1)
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1)
   app <- webfakes::new_app()
   app[["post"]]("/token", function(req, res) {
     res[["set_status"]](503L)

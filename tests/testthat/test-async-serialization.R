@@ -18,8 +18,8 @@ process_bound_jwks_cache <- function(connection) {
   )
 }
 
-testthat::test_that("process-bound caches fall back during PAR, JAR and JARM preparation", {
-  testthat::skip_if_not_installed("promises")
+test_that("process-bound caches fall back during PAR, JAR and JARM preparation", {
+  skip_if_not_installed("promises")
   withr::local_options(shinyOAuth.skip_browser_token = TRUE)
   key <- openssl::rsa_keygen()
   jwk <- canonicalize_local_public_jwk(jsonlite::parse_json(
@@ -46,7 +46,7 @@ testthat::test_that("process-bound caches fall back during PAR, JAR and JARM pre
     }
     pushes <- 0L
     published <- 0L
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       async_dispatch = function(...) stop("Unsafe cache was dispatched"),
       publish_shiny_request_object = function(...) {
         published <<- published + 1L
@@ -75,16 +75,16 @@ testthat::test_that("process-bound caches fall back during PAR, JAR and JARM pre
       } else {
         url <- result
       }
-      testthat::expect_null(values[["error"]], info = mode)
-      testthat::expect_true(is_valid_string(url), info = mode)
+      expect_null(values[["error"]], info = mode)
+      expect_true(is_valid_string(url), info = mode)
       if (mode == "par") {
-        testthat::expect_identical(pushes, 1L)
-        testthat::expect_identical(parse_query_param(url, "request_uri", decode = TRUE),
+        expect_identical(pushes, 1L)
+        expect_identical(parse_query_param(url, "request_uri", decode = TRUE),
           "urn:test:cache-par")
       } else if (mode == "request") {
-        testthat::expect_true(is_valid_string(parse_query_param(url, "request", decode = TRUE)))
+        expect_true(is_valid_string(parse_query_param(url, "request", decode = TRUE)))
       } else if (mode == "request_uri") {
-        testthat::expect_identical(published, 1L)
+        expect_identical(published, 1L)
       } else {
         state <- parse_query_param(url, "state", decode = TRUE)
         payload <- state_decrypt_gcm(state, cli@state_key)
@@ -96,73 +96,74 @@ testthat::test_that("process-bound caches fall back during PAR, JAR and JARM pre
         suppressWarnings(values[[".process_query"]](paste0("?response=", jwt)))
         poll_for_async(function() !is.null(values[["error"]]), session)
         if (mode == "jarm") {
-          testthat::expect_identical(values[["error"]], "access_denied")
-          testthat::expect_null(cli@state_store[["get"]](state_key, missing = NULL))
+          expect_identical(values[["error"]], "access_denied")
+          expect_null(cli@state_store[["get"]](state_key, missing = NULL))
         } else {
-          testthat::expect_false(identical(values[["error"]], "access_denied"))
-          testthat::expect_false(is.null(cli@state_store[["get"]](state_key, missing = NULL)))
+          expect_false(identical(values[["error"]], "access_denied"))
+          expect_false(is.null(cli@state_store[["get"]](state_key, missing = NULL)))
         }
       }
     })
   }
 })
 
-testthat::test_that("prepare_client_for_worker returns serializable client with dummy state_store", {
+test_that("prepare_client_for_worker returns serializable client with dummy state_store", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
 
   worker_cli <- shinyOAuth:::prepare_client_for_worker(cli)
 
   # Should return a non-NULL OAuthClient
 
-  testthat::expect_true(!is.null(worker_cli))
-  testthat::expect_true(S7::S7_inherits(worker_cli, shinyOAuth::OAuthClient))
+  expect_true(!is.null(worker_cli))
+  expect_true(S7::S7_inherits(worker_cli, shinyOAuth::OAuthClient))
 
   # The state_store should be different from the original (replaced with a dummy)
-  testthat::expect_false(identical(cli@state_store, worker_cli@state_store))
+  expect_false(identical(cli@state_store, worker_cli@state_store))
 
   # The worker client should be serializable
-  testthat::expect_no_error(serialize(worker_cli, connection = NULL))
+  expect_no_error(serialize(worker_cli, connection = NULL))
 
   # All other fields should be preserved
-  testthat::expect_identical(worker_cli@client_id, cli@client_id)
-  testthat::expect_identical(worker_cli@client_secret, cli@client_secret)
-  testthat::expect_identical(worker_cli@redirect_uri, cli@redirect_uri)
-  testthat::expect_identical(worker_cli@scopes, cli@scopes)
-  testthat::expect_identical(worker_cli@state_key, cli@state_key)
-  testthat::expect_identical(worker_cli@provider@name, cli@provider@name)
-  testthat::expect_identical(
+  expect_identical(worker_cli@client_id, cli@client_id)
+  expect_identical(worker_cli@client_secret, cli@client_secret)
+  expect_identical(worker_cli@redirect_uri, cli@redirect_uri)
+  expect_identical(worker_cli@scopes, cli@scopes)
+  expect_identical(worker_cli@state_key, cli@state_key)
+  expect_identical(worker_cli@provider@name, cli@provider@name)
+  expect_identical(
     worker_cli@provider@token_url,
     cli@provider@token_url
   )
 })
 
-testthat::test_that("prepare_client_for_worker does not mutate the original client", {
+test_that("prepare_client_for_worker does not mutate the original client", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   original_store <- cli@state_store
 
   shinyOAuth:::prepare_client_for_worker(cli)
 
   # The original client's state_store should be unchanged
-  testthat::expect_identical(cli@state_store, original_store)
+  expect_identical(cli@state_store, original_store)
 })
 
-testthat::test_that("serialization does not qualify a process-bound JWKS cache for dispatch", {
+test_that("serialization does not qualify a process-bound JWKS cache for dispatch", {
   connection <- file(withr::local_tempfile(), "w+b")
   withr::defer(close(connection))
   cache <- process_bound_jwks_cache(connection)
   cache[["set"]]("present", "parent-value")
-  testthat::expect_identical(cache[["get"]]("present"), "parent-value")
+  expect_identical(cache[["get"]]("present"), "parent-value")
   bytes <- serialize(cache, NULL)
-  testthat::expect_true(is.raw(bytes))
+  expect_true(is.raw(bytes))
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@jwks_cache <- cache
-  testthat::expect_no_error(serialize(cli, NULL))
-  testthat::expect_null(prepare_client_for_worker(cli))
-  testthat::expect_identical(cli@provider@jwks_cache, cache)
+  expect_no_error(serialize(cli, NULL))
+  expect_null(prepare_client_for_worker(cli))
+  expect_identical(cli@provider@jwks_cache, cache)
 })
 
-testthat::test_that("explicit worker-safe caches reconnect and remain usable in a real worker", {
-  testthat::skip_if_not_installed("callr")
+test_that("explicit worker-safe caches reconnect and remain usable in a real worker", {
+  skip_if_not_installed("callr")
+  expected_path <- local_shinyoauth_install()
   directory <- withr::local_tempdir()
   cache <- local({
     path <- directory
@@ -180,27 +181,31 @@ testthat::test_that("explicit worker-safe caches reconnect and remain usable in 
   cli@provider@jwks_cache <- cache
   cache[["set"]]("key", "parent-value")
   prepared <- prepare_client_for_worker(cli)
-  testthat::expect_false(is.null(prepared))
-  worker <- callr::r(function(client) {
-    loadNamespace("shinyOAuth")
-    value <- client@provider@jwks_cache[["get"]]("key")
-    client@provider@jwks_cache[["set"]]("key", "worker-value")
-    list(pid = Sys.getpid(), value = value)
-  }, args = list(client = prepared))
-  testthat::expect_false(identical(worker[["pid"]], Sys.getpid()))
-  testthat::expect_identical(worker[["value"]], "parent-value")
-  testthat::expect_identical(cache[["get"]]("key"), "worker-value")
+  expect_false(is.null(prepared))
+  worker <- callr::r(
+    function(client) {
+      path <- getNamespaceInfo(loadNamespace("shinyOAuth"), "path")
+      value <- client@provider@jwks_cache[["get"]]("key")
+      client@provider@jwks_cache[["set"]]("key", "worker-value")
+      list(pid = Sys.getpid(), path = path, value = value)
+    },
+    args = list(client = prepared)
+  )
+  expect_false(identical(worker[["pid"]], Sys.getpid()))
+  assert_shinyoauth_worker_path(worker[["path"]], expected_path)
+  expect_identical(worker[["value"]], "parent-value")
+  expect_identical(cache[["get"]]("key"), "worker-value")
   cli@provider@jwks_cache <- cachem::cache_disk(directory)
-  testthat::expect_false(is.null(prepare_client_for_worker(cli)))
+  expect_false(is.null(prepare_client_for_worker(cli)))
 })
 
 # --- async fallback-to-sync integration tests --------------------------------
 
-testthat::test_that("async login with a process-bound JWKS cache falls back before code redemption", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("future")
-  testthat::skip_if_not_installed("later")
+test_that("async login with a process-bound JWKS cache falls back before code redemption", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("future")
+  skip_if_not_installed("later")
 
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -245,16 +250,16 @@ testthat::test_that("async login with a process-bound JWKS cache falls back befo
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
 
       # Build the authorization URL and capture encoded state
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
-      testthat::expect_true(is.character(enc) && nzchar(enc))
+      expect_true(is.character(enc) && nzchar(enc))
 
       # Keep preparation, cache access, state consumption and signature checks
       # real. Substitute only the two HTTP responses.
-      token <- testthat::with_mocked_bindings(
+      token <- with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           exchanges <<- exchanges + 1L
           list(
@@ -281,7 +286,7 @@ testthat::test_that("async login with a process-bound JWKS cache falls back befo
         {
           # The fallback should produce a warning
           rlang::reset_warning_verbosity("shinyOAuth-async-serialization-fallback")
-          testthat::expect_warning(
+          expect_warning(
             values[[".process_query"]](paste0("?code=ok&state=", enc)),
             class = "shinyOAuth_async_serialization_fallback"
           )
@@ -290,13 +295,13 @@ testthat::test_that("async login with a process-bound JWKS cache falls back befo
           token <- values[["token"]]
           refreshed <- NULL
           refresh_error <- NULL
-          testthat::with_mocked_bindings(
+          with_mocked_bindings(
             async_dispatch = function(...) stop("Unsafe cache was dispatched"),
             .package = "shinyOAuth",
             {
               promise <- suppressWarnings(refresh_token(cli, token, async = TRUE,
                 introspect = FALSE))
-              testthat::expect_true(promises::is.promise(promise))
+              expect_true(promises::is.promise(promise))
               promises::then(promise,
                 onFulfilled = function(value) {
                   refreshed <<- value
@@ -307,31 +312,31 @@ testthat::test_that("async login with a process-bound JWKS cache falls back befo
               poll_for_async(function() !is.null(refreshed) || !is.null(refresh_error), session)
             }
           )
-          testthat::expect_null(refresh_error)
-          testthat::expect_true(refreshed@id_token_validated)
-          testthat::expect_identical(refreshed@refresh_token, "rotated-refresh")
-          testthat::expect_identical(refresh_exchanges, 1L)
+          expect_null(refresh_error)
+          expect_true(refreshed@id_token_validated)
+          expect_identical(refreshed@refresh_token, "rotated-refresh")
+          expect_identical(refresh_exchanges, 1L)
           token
         }
       )
 
-      testthat::expect_null(values[["error"]], info = values[["error_description"]])
-      testthat::expect_false(is.null(token))
-      testthat::expect_identical(token@access_token, "t-sync-fallback")
-      testthat::expect_true(token@id_token_validated)
-      testthat::expect_identical(exchanges, 1L)
+      expect_null(values[["error"]], info = values[["error_description"]])
+      expect_false(is.null(token))
+      expect_identical(token@access_token, "t-sync-fallback")
+      expect_true(token@id_token_validated)
+      expect_identical(exchanges, 1L)
       # Sync fallback should NOT set async flag
-      testthat::expect_false(isTRUE(values[["last_login_async_used"]]))
-      testthat::expect_true(isTRUE(values[["authenticated"]]))
+      expect_false(isTRUE(values[["last_login_async_used"]]))
+      expect_true(isTRUE(values[["authenticated"]]))
     }
   )
 })
 
-testthat::test_that("async login with serializable client still uses async path", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("future")
-  testthat::skip_if_not_installed("later")
+test_that("async login with serializable client still uses async path", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("future")
+  skip_if_not_installed("later")
 
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -357,14 +362,14 @@ testthat::test_that("async login with serializable client still uses async path"
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
 
       # Build the authorization URL and capture encoded state
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
       # Normal async path should work (no warning)
-      token <- testthat::with_mocked_bindings(
+      token <- with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           list(
             access_token = "t-async-ok",
@@ -380,9 +385,9 @@ testthat::test_that("async login with serializable client still uses async path"
         }
       )
 
-      testthat::expect_false(is.null(token))
-      testthat::expect_identical(token@access_token, "t-async-ok")
-      testthat::expect_true(isTRUE(values[["last_login_async_used"]]))
+      expect_false(is.null(token))
+      expect_identical(token@access_token, "t-async-ok")
+      expect_true(isTRUE(values[["last_login_async_used"]]))
     }
   )
 })

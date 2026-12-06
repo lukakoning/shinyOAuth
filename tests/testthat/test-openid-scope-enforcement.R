@@ -314,7 +314,7 @@ test_that("handle_callback validates scopes against auto-added openid scope in s
   enc <- parse_query_param(url, "state")
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       swap_code_for_token_set = function(client, code, code_verifier) {
         list(
           access_token = "t",
