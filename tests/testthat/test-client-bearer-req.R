@@ -27,13 +27,13 @@ test_that("resource_req builds request metadata without network", {
   expect_equal(req[["method"]], "POST")
   expect_equal(req[["url"]], "https://example.com/base?a=1")
 
-  dry <- httr2::req_dry_run(req, quiet = TRUE, redact_headers = FALSE)
+  headers <- test_request_headers(req)
   expect_equal(
-    dry[["headers"]][["authorization"]],
+    headers[["authorization"]],
     "Bearer tok"
   )
   expect_equal(
-    dry[["headers"]][["x-test"]],
+    headers[["x-test"]],
     "1"
   )
 })
@@ -274,14 +274,14 @@ test_that("custom Authorization header is ignored and warned", {
     fixed = TRUE
   )
 
-  dry <- httr2::req_dry_run(req, quiet = TRUE, redact_headers = FALSE)
+  headers <- test_request_headers(req)
 
   expect_equal(
-    dry[["headers"]][["authorization"]],
+    headers[["authorization"]],
     "Bearer tok"
   )
   expect_equal(
-    dry[["headers"]][["x-other"]],
+    headers[["x-other"]],
     "ok"
   )
 })
@@ -448,13 +448,13 @@ test_that("perform_resource_req accepts prebuilt httr2 requests", {
 
   local_mocked_bindings(
     req_with_retry = function(req, idempotent = TRUE) {
-      dry <- httr2::req_dry_run(req, quiet = TRUE, redact_headers = FALSE)
+      headers <- test_request_headers(req)
       seen[["idempotent"]] <- idempotent
       seen[["method"]] <- req[["method"]]
       seen[["url"]] <- as.character(req[["url"]])
-      seen[["authorization"]] <- dry[["headers"]][["authorization"]]
-      seen[["x_from_req"]] <- dry[["headers"]][["x-from-req"]]
-      seen[["x_extra"]] <- dry[["headers"]][["x-extra"]]
+      seen[["authorization"]] <- headers[["authorization"]]
+      seen[["x_from_req"]] <- headers[["x-from-req"]]
+      seen[["x_extra"]] <- headers[["x-extra"]]
       httr2::response(
         url = as.character(req[["url"]]),
         status = 200,
@@ -525,7 +525,7 @@ test_that("perform_resource_req preserves original request body query and option
 
   local_mocked_bindings(
     req_with_retry = function(req, idempotent = TRUE) {
-      dry <- httr2::req_dry_run(req, quiet = TRUE, redact_headers = FALSE)
+      dry <- httr2::req_dry_run(req, quiet = TRUE)
       seen[["idempotent"]] <- idempotent
       seen[["url"]] <- as.character(req[["url"]])
       seen[["body"]] <- rawToChar(dry[["body"]])
@@ -695,12 +695,12 @@ test_that("perform_resource_req uses DPoP retry helper for DPoP tokens", {
       idempotent = TRUE,
       nonce = NULL
     ) {
-      dry <- httr2::req_dry_run(req, quiet = TRUE, redact_headers = FALSE)
+      headers <- test_request_headers(req)
       seen[["client"]] <- client
       seen[["access_token"]] <- access_token
       seen[["idempotent"]] <- idempotent
       seen[["nonce"]] <- nonce
-      seen[["authorization"]] <- dry[["headers"]][["authorization"]]
+      seen[["authorization"]] <- headers[["authorization"]]
       httr2::response(
         url = as.character(req[["url"]]),
         status = 200,
@@ -751,17 +751,17 @@ test_that("perform_resource_req accepts prebuilt DPoP httr2 requests", {
       idempotent = TRUE,
       nonce = NULL
     ) {
-      dry <- httr2::req_dry_run(req, quiet = TRUE, redact_headers = FALSE)
+      headers <- test_request_headers(req)
       seen[["client"]] <- client
       seen[["access_token"]] <- access_token
       seen[["idempotent"]] <- idempotent
       seen[["nonce"]] <- nonce
-      seen[["authorization"]] <- dry[["headers"]][["authorization"]]
-      seen[["has_dpop"]] <- is.character(dry[["headers"]][["dpop"]]) &&
-        nzchar(dry[["headers"]][["dpop"]])
+      seen[["authorization"]] <- headers[["authorization"]]
+      seen[["has_dpop"]] <- is.character(headers[["dpop"]]) &&
+        nzchar(headers[["dpop"]])
       seen[["method"]] <- req[["method"]]
       seen[["url"]] <- as.character(req[["url"]])
-      seen[["x_from_req"]] <- dry[["headers"]][["x-from-req"]]
+      seen[["x_from_req"]] <- headers[["x-from-req"]]
       httr2::response(
         url = as.character(req[["url"]]),
         status = 200,
@@ -818,9 +818,9 @@ test_that("perform_resource_req preserves original DPoP request body query and o
       idempotent = TRUE,
       nonce = NULL
     ) {
-      dry <- httr2::req_dry_run(req, quiet = TRUE, redact_headers = FALSE)
+      dry <- httr2::req_dry_run(req, quiet = TRUE)
       proof_parts <- strsplit(
-        dry[["headers"]][["dpop"]],
+        test_request_headers(req)[["dpop"]],
         ".",
         fixed = TRUE
       )[[1]]

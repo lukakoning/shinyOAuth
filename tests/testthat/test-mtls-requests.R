@@ -1379,11 +1379,11 @@ test_that("client bearer requests honor cnf in raw JWT access tokens", {
     client = client
   )
 
-  dry <- httr2::req_dry_run(req, quiet = TRUE, redact_headers = FALSE)
+  headers <- test_request_headers(req)
   expect_identical(req[["options"]][["sslcert"]], files[["cert_file"]])
   expect_identical(req[["options"]][["sslkey"]], files[["key_file"]])
   expect_identical(
-    dry[["headers"]][["authorization"]],
+    headers[["authorization"]],
     paste("Bearer", raw_token)
   )
 })

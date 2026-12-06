@@ -136,13 +136,7 @@ test_that("requests recheck authorization after configuration in both refresh mo
           expect_s3_class(result, "httr2_response")
           expect_length(sent, 1L)
           expect_identical(
-            httr2::req_dry_run(
-              sent[[1L]],
-              quiet = TRUE,
-              redact_headers = FALSE
-            )[[
-              "headers"
-            ]][["authorization"]],
+            test_request_authorization(sent[[1L]]),
             if (case[["action"]] == "rotate") {
               "Bearer refreshed-access"
             } else {

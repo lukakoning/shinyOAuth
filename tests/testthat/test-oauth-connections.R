@@ -16,10 +16,6 @@ connection_test_token <- function(
   )
 }
 
-connection_test_headers <- function(req) {
-  httr2::req_dry_run(req, quiet = TRUE, redact_headers = FALSE)[["headers"]]
-}
-
 test_that("optional API configuration belongs to the existing OAuthClient", {
   provider <- make_test_provider()
   client <- oauth_client(
@@ -67,7 +63,7 @@ test_that("ordinary clients can omit connection configuration and use existing h
     client = client
   )
   expect_identical(
-    connection_test_headers(request)[["authorization"]],
+    test_request_headers(request)[["authorization"]],
     "Bearer synthetic-access"
   )
   client@redirect_uri <- "https://app.example/callback"
@@ -121,7 +117,7 @@ test_that("each session connection uses its own current credentials and complete
         "https://api.example/site-a/v1?page=2"
       )
       expect_identical(
-        connection_test_headers(base_request)[["authorization"]],
+        test_request_headers(base_request)[["authorization"]],
         "Bearer synthetic-a"
       )
       expect_false(base_request[["options"]][["followlocation"]])
@@ -134,11 +130,11 @@ test_that("each session connection uses its own current credentials and complete
       )
       expect_identical(req_b[["url"]], "https://api.example/site-b/v1/records")
       expect_identical(
-        connection_test_headers(req_a)[["authorization"]],
+        test_request_headers(req_a)[["authorization"]],
         "Bearer synthetic-a"
       )
       expect_identical(
-        connection_test_headers(req_b)[["authorization"]],
+        test_request_headers(req_b)[["authorization"]],
         "Bearer synthetic-b"
       )
       expect_false(req_a[["options"]][["followlocation"]])
@@ -148,7 +144,7 @@ test_that("each session connection uses its own current credentials and complete
       )
       source_a(connection_test_token("synthetic-a-rotated"))
       expect_identical(
-        connection_test_headers(a[["request"]]("api", "records"))[[
+        test_request_headers(a[["request"]]("api", "records"))[[
           "authorization"
         ]],
         "Bearer synthetic-a-rotated"
@@ -274,10 +270,10 @@ test_that("connection requests preserve DPoP binding and redact transport failur
     "read"
   )
   expect_identical(
-    connection_test_headers(req)[["authorization"]],
+    test_request_headers(req)[["authorization"]],
     "DPoP synthetic-access"
   )
-  expect_true(nzchar(connection_test_headers(req)[["dpop"]]))
+  expect_true(nzchar(test_request_headers(req)[["dpop"]]))
   expect_false(req[["options"]][["followlocation"]])
   local_mocked_bindings(
     perform_resource_req = function(...) {
