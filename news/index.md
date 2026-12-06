@@ -3,6 +3,7 @@
 ## shinyOAuth (development version)
 
 - Updated request header validation for httr2 1.4.0’s redacted headers.
+  shinyOAuth now requires httr2 1.2.0 or later.
 
 ## shinyOAuth 0.9.0
 
