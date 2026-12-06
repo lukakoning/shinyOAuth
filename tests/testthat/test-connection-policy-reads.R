@@ -21,6 +21,50 @@ test_that("connection fingerprints validate the current host policy and TLS file
   )
 })
 
+test_that("managed authorization checks client policy before and after sealing", {
+  fixture <- manager_test_fixture()
+  fingerprint <- connection_client_fingerprint
+  seal <- connection_credentials_seal
+  calls <- new.env(parent = emptyenv())
+  local_mocked_bindings(
+    connection_client_fingerprint = function(...) {
+      calls[["events"]] <- c(calls[["events"]], "fingerprint")
+      fingerprint(...)
+    },
+    connection_credentials_seal = function(...) {
+      calls[["events"]] <- c(calls[["events"]], "seal")
+      seal(...)
+    }
+  )
+  shiny::testServer(
+    session = manager_test_session(manager_test_cookie(fixture)),
+    function(input, output, session) {
+      controller <- connection_manager_controller(fixture[["manager"]], session)
+    },
+    {
+      hooks <- controller[["hooks"]]("a")
+      calls[["events"]] <- character()
+      context <- hooks[["prepare"]]()
+      expect_identical(calls[["events"]], "fingerprint")
+
+      calls[["events"]] <- character()
+      expect_true(hooks[["validate"]](context))
+      expect_identical(calls[["events"]], "fingerprint")
+
+      calls[["events"]] <- character()
+      expect_true(hooks[["accept"]](
+        manager_test_token(),
+        context,
+        as.numeric(Sys.time())
+      ))
+      expect_identical(
+        calls[["events"]],
+        c("fingerprint", "seal", "fingerprint")
+      )
+    }
+  )
+})
+
 test_that("repeated connection reads recheck transport policy and key-file contents", {
   local_options(shinyOAuth.skip_browser_token = TRUE)
   local_options(shinyOAuth.tls_min_version = NULL)

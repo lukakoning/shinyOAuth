@@ -537,18 +537,19 @@ connection_manager_controller <- function(
       err_input("Unknown connection client")
     }
     client <- manager[["clients"]][[id]]
-    if (
-      check &&
-        !identical(
-          connection_client_fingerprint(client),
-          manager[["fingerprints"]][[id]]
-        )
-    ) {
+    if (check) {
+      check_client_fingerprint(id, client)
+    }
+    client
+  }
+  check_client_fingerprint <- function(id, client) {
+    fingerprint <- connection_client_fingerprint(client)
+    if (!identical(fingerprint, manager[["fingerprints"]][[id]])) {
       err_token(
         "Connection client configuration changed; reconnect with a new manager"
       )
     }
-    client
+    fingerprint
   }
   prune_pending <- function() {
     now <- as.numeric(Sys.time())
@@ -584,8 +585,8 @@ connection_manager_controller <- function(
     client_name,
     verified,
     replacement = NULL,
-    client = client_for(client_name),
-    fingerprint = connection_client_fingerprint(client)
+    client = client_for(client_name, check = FALSE),
+    fingerprint = check_client_fingerprint(client_name, client)
   ) {
     context <- list(
       version = 1L,
@@ -620,15 +621,8 @@ connection_manager_controller <- function(
   }
   prepare <- function(client_name) {
     verified <- guard(touch = TRUE)
-    # Recheck current client policy once for this operation and thread the
-    # fingerprint through context creation.
     client <- client_for(client_name, check = FALSE)
-    fingerprint <- connection_client_fingerprint(client)
-    if (!identical(fingerprint, manager[["fingerprints"]][[client_name]])) {
-      err_token(
-        "Connection client configuration changed; reconnect with a new manager"
-      )
-    }
+    fingerprint <- check_client_fingerprint(client_name, client)
     prune_pending()
     if (length(state[["pending"]]) >= 1000L) {
       err_token("Pending connection capacity reached")
@@ -672,10 +666,7 @@ connection_manager_controller <- function(
     )
     context
   }
-  # `fingerprint` lets a single operation pass along the client fingerprint it
-  # already computed, so each operation rechecks current client policy exactly
-  # once instead of once per sub-call.
-  validate <- function(context, fingerprint = NULL) {
+  validate <- function(context) {
     if (
       is.null(verify_owner()) ||
         !is.list(context) ||
@@ -701,10 +692,11 @@ connection_manager_controller <- function(
     ) {
       return(FALSE)
     }
+    client_name <- context[["client"]]
+    client <- client_for(client_name, check = FALSE)
     identical(
       context[["fingerprint"]],
-      fingerprint %||%
-        connection_client_fingerprint(client_for(context[["client"]]))
+      check_client_fingerprint(client_name, client)
     )
   }
   cancel <- function(context) {
@@ -724,15 +716,7 @@ connection_manager_controller <- function(
     # Callback JSON preserves values but turns scope vectors into lists. The
     # exact context was verified above; recover its original server-side types.
     context <- state[["pending"]][[context[["transaction"]]]][["context"]]
-    # Recheck current client policy once for this operation; the fingerprint is
-    # threaded through the seal and the post-seal validation below.
     client <- client_for(context[["client"]], check = FALSE)
-    fingerprint <- connection_client_fingerprint(client)
-    if (!identical(fingerprint, manager[["fingerprints"]][[context[["client"]]]])) {
-      err_token(
-        "Connection client configuration changed; reconnect with a new manager"
-      )
-    }
     if (
       !token_targets_configured(client) &&
         (!is.null(context[["requested_scopes"]]) ||
@@ -781,9 +765,10 @@ connection_manager_controller <- function(
         !is.null(context[["accepted_extra_scopes"]]),
       targets = targets,
       authorization_scopes = authorization_scopes,
-      checked_fingerprint = fingerprint
+      checked_fingerprint = context[["fingerprint"]]
     )
-    if (!validate(context, fingerprint = fingerprint)) {
+    # Recheck live policy before committing the sealed credentials.
+    if (!validate(context)) {
       err_token("Managed authorization owner is unavailable")
     }
     expiry <- as.numeric(Sys.time()) + manager[["retention_seconds"]]
@@ -1315,23 +1300,6 @@ connection_manager_controller <- function(
           if (is.null(verify_owner(require_session = FALSE))) {
             err_token("Connection owner is unavailable")
           }
-          # A key file or process policy may have changed while HTTP was pending.
-          # Recheck current client policy once and thread the fingerprint into
-          # the re-seal below.
-          refreshed_fingerprint <- connection_client_fingerprint(client_for(
-            claim[["client"]],
-            check = FALSE
-          ))
-          if (
-            !identical(
-              refreshed_fingerprint,
-              manager[["fingerprints"]][[claim[["client"]]]]
-            )
-          ) {
-            err_token(
-              "Connection client configuration changed; reconnect with a new manager"
-            )
-          }
           if (
             connection_credential_unusable(manager, list(refresh = credential))
           ) {
@@ -1367,6 +1335,11 @@ connection_manager_controller <- function(
           } else {
             NULL
           }
+          # A key file or process policy may have changed while HTTP was pending.
+          refreshed_fingerprint <- check_client_fingerprint(
+            claim[["client"]],
+            record[["client"]]
+          )
           sealed <- connection_credentials_seal(
             token,
             owner[["id"]],
