@@ -411,7 +411,11 @@ prepare_client_bearer_request <- function(
     validate_resource_request_policies(req)
     validate_http_request_headers(req)
   }
-  headers <- normalize_client_bearer_headers(headers, req %||% httr2::request(url))
+  # httr2 needs a request to inspect secret headers before we validate the URL.
+  headers <- normalize_client_bearer_headers(
+    headers,
+    req %||% httr2::request("https://example.invalid")
+  )
   request_method <- resolve_client_bearer_method(method = method, req = req)
   validate_client_bearer_method(method = request_method, req = req)
 

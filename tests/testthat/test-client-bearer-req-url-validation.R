@@ -175,6 +175,18 @@ test_that("resource_req rejects NULL and non-string URLs", {
     class = "shinyOAuth_input_error"
   )
 })
+
+test_that("resource_req reports the same invalid URL for ordinary and secret headers", {
+  skip_if_not("secret_value" %in% getNamespaceExports("httr2"))
+  secret_value <- getExportedValue("httr2", "secret_value")
+  for (value in list("fixture", secret_value("fixture"))) {
+    expect_error(
+      resource_req("tok", NA_character_, headers = list(`X-App` = value)),
+      "url must be a non-empty string", class = "shinyOAuth_input_error"
+    )
+  }
+})
+
 test_that("resource helpers reject invalid check_url before attaching credentials", {
   local_mocked_bindings(
     build_client_bearer_authorized_request = function(...) {
