@@ -239,12 +239,8 @@ test_that("PAR attaches DPoP proof and retries once on nonce challenge", {
   local_mocked_bindings(
     req_with_retry = function(req, ...) {
       retry_count <<- retry_count + 1L
-      dry <- httr2::req_dry_run(
-        req,
-        quiet = TRUE,
-        redact_headers = FALSE
-      )
-      proofs <<- c(proofs, dry[["headers"]][["dpop"]] %||% NA_character_)
+      proof <- test_request_headers(req)[["dpop"]]
+      proofs <<- c(proofs, proof %||% NA_character_)
 
       if (retry_count == 1L) {
         return(httr2::response(

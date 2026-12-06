@@ -1438,9 +1438,7 @@ test_that("request validation precedes token acquisition and runs configure once
           sent <- requests[[1L]]
           expect_identical(sent[["method"]], "POST")
           expect_identical(
-            httr2::req_dry_run(sent, quiet = TRUE, redact_headers = FALSE)[[
-              "headers"
-            ]][["authorization"]],
+            test_request_authorization(sent),
             "Bearer fresh-access"
           )
           expect_identical(

@@ -335,12 +335,16 @@ test_that("parse_token_response applies form plus decoding", {
     url = "https://example.com/token",
     status = 200,
     headers = list("content-type" = "application/x-www-form-urlencoded"),
-    body = charToRaw("scope=openid+profile&access_token=abc%2Bdef")
+    body = charToRaw(
+      'scope=openid+profile&access_token=abc%2Bdef&label="blue"&name=caf%C3%A9'
+    )
   )
 
   parsed <- shinyOAuth:::parse_token_response(form_resp)
   expect_identical(parsed[["scope"]], "openid profile")
   expect_identical(parsed[["access_token"]], "abc+def")
+  expect_identical(parsed[["label"]], '"blue"')
+  expect_identical(parsed[["name"]], "caf\u00e9")
 })
 
 test_that("parse_token_response falls back to form parsing for text/plain", {

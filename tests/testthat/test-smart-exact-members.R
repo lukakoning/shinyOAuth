@@ -518,4 +518,6 @@ test_that("SMART context and launch parameters do not accept similarly named ext
   )) {
     expect_error(smart_launch_query(query), "exact scalar parameters")
   }
+  fields <- smart_launch_query('?iss=https://ehr.example/fhir/R4&launch="test"')
+  expect_identical(fields[["launch"]], '"test"')
 })
