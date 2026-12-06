@@ -224,17 +224,23 @@ for (backend in c("mirai", "future")) {
     skip_on_cran()
     skip_if_not_installed("mirai")
     skip_if_not_installed("webfakes")
-    local_daemons(1)
     if (backend == "future") {
       skip_if_not_installed("future")
+      expected_path <- local_shinyoauth_install()
       mirai::daemons(0)
       old_plan <- future::plan()
       withr::defer(future::plan(old_plan))
       future::plan(future::multisession, workers = I(1))
-      expect_false(identical(
-        future::value(future::future(Sys.getpid())),
-        Sys.getpid()
-      ))
+      probe <- future::value(future::future({
+        list(
+          pid = Sys.getpid(),
+          path = getNamespaceInfo(loadNamespace("shinyOAuth"), "path")
+        )
+      }))
+      expect_false(identical(probe[["pid"]], Sys.getpid()))
+      assert_shinyoauth_worker_path(probe[["path"]], expected_path)
+    } else {
+      local_daemons(1)
     }
 
     withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))

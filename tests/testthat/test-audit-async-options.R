@@ -773,18 +773,7 @@ testthat::test_that("otel env vars propagate to actual mirai workers", {
   testthat::skip_if_not_installed("mirai")
   testthat::skip_if_not_installed("later")
 
-  local_shinyoauth_install()
-  ok <- tryCatch(
-    {
-      mirai::daemons(2, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  if (!ok) {
-    mirai::daemons(sync = TRUE)
-  }
-  withr::defer(mirai::daemons(0))
+  local_daemons(2, rs = "--vanilla")
 
   withr::local_envvar(c(
     OTEL_TRACES_EXPORTER = "none",

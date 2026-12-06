@@ -123,11 +123,18 @@ for (state_transport in c("encrypted", "reference")) {
       ]]
       key <- shinyOAuth:::state_cache_key(state)
       expect_type(store[["get"]](key), "list")
+      expected_path <- local_shinyoauth_install()
       cl <- parallel::makePSOCKcluster(2)
       on.exit(parallel::stopCluster(cl), add = TRUE)
-      set_library <- function(lib) .libPaths(lib)
+      set_library <- function(lib) {
+        .libPaths(lib)
+        getNamespaceInfo(loadNamespace("shinyOAuth"), "path")
+      }
       environment(set_library) <- baseenv()
-      parallel::clusterCall(cl, set_library, .libPaths())
+      worker_paths <- parallel::clusterCall(cl, set_library, .libPaths())
+      for (worker_path in worker_paths) {
+        assert_shinyoauth_worker_path(worker_path, expected_path)
+      }
       file.create(file.path(tmp, "barrier"))
       results <- parallel::parLapply(
         cl,
