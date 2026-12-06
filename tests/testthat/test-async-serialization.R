@@ -163,6 +163,7 @@ testthat::test_that("serialization does not qualify a process-bound JWKS cache f
 
 testthat::test_that("explicit worker-safe caches reconnect and remain usable in a real worker", {
   testthat::skip_if_not_installed("callr")
+  expected_path <- local_shinyoauth_install()
   directory <- withr::local_tempdir()
   cache <- local({
     path <- directory
@@ -181,13 +182,17 @@ testthat::test_that("explicit worker-safe caches reconnect and remain usable in 
   cache[["set"]]("key", "parent-value")
   prepared <- prepare_client_for_worker(cli)
   testthat::expect_false(is.null(prepared))
-  worker <- callr::r(function(client) {
-    loadNamespace("shinyOAuth")
-    value <- client@provider@jwks_cache[["get"]]("key")
-    client@provider@jwks_cache[["set"]]("key", "worker-value")
-    list(pid = Sys.getpid(), value = value)
-  }, args = list(client = prepared))
+  worker <- callr::r(
+    function(client) {
+      path <- getNamespaceInfo(loadNamespace("shinyOAuth"), "path")
+      value <- client@provider@jwks_cache[["get"]]("key")
+      client@provider@jwks_cache[["set"]]("key", "worker-value")
+      list(pid = Sys.getpid(), path = path, value = value)
+    },
+    args = list(client = prepared)
+  )
   testthat::expect_false(identical(worker[["pid"]], Sys.getpid()))
+  assert_shinyoauth_worker_path(worker[["path"]], expected_path)
   testthat::expect_identical(worker[["value"]], "parent-value")
   testthat::expect_identical(cache[["get"]]("key"), "worker-value")
   cli@provider@jwks_cache <- cachem::cache_disk(directory)

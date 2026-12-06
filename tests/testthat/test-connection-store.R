@@ -245,14 +245,16 @@ test_that("expiry, deduplication and capacity do not resurrect or evict credenti
 })
 
 test_that("memory stores reject a different worker process", {
+  expected_path <- local_shinyoauth_install()
   f <- store_test_fixture()
   result <- callr::r(
     function(store, owner, id) {
-      tryCatch(store[["read"]](owner, id), error = function(e) {
-        conditionMessage(e)
-      })
+      path <- getNamespaceInfo(loadNamespace("shinyOAuth"), "path")
+      message <- tryCatch(store[["read"]](owner, id), error = conditionMessage)
+      list(path = path, message = message)
     },
     args = list(store = f[["store"]], owner = f[["owner"]], id = f[["id"]])
   )
-  expect_match(result, "another R process")
+  assert_shinyoauth_worker_path(result[["path"]], expected_path)
+  expect_match(result[["message"]], "another R process")
 })
