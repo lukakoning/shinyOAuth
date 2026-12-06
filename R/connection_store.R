@@ -289,6 +289,9 @@ connection_store_memory_impl <- function(
     guard()
     id_check(owner)
     result <- lapply(ls(records, all.names = TRUE), function(id) {
+      if (!identical(records[[id]][["owner"]], owner)) {
+        return(NULL)
+      }
       record <- read(owner, id)
       if (is.null(record)) {
         return(NULL)

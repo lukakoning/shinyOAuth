@@ -50,6 +50,26 @@ test_that("connection stores isolate owners and reserve transaction identity", {
   expect_error(f[["create"]](expires_at = 1101), "store lifetime")
 })
 
+test_that("listing an owner only checks deadlines for that owner's records", {
+  ticks <- 0L
+  store <- connection_store_memory_impl(100, 10, 10L, function() {
+    ticks <<- ticks + 1L
+    1000
+  })
+  owner <- strrep("a", 32)
+  add <- function(owner, id) {
+    store[["create"]](owner, id, id, "client", "fingerprint", "sealed", 1100)
+  }
+  add(owner, strrep("b", 32))
+  ticks <- 0L
+  expected <- store[["list"]](owner)
+  own_ticks <- ticks
+  add(strrep("c", 32), strrep("d", 32))
+  ticks <- 0L
+  expect_identical(store[["list"]](owner), expected)
+  expect_identical(ticks, own_ticks)
+})
+
 test_that("refresh claims coordinate sessions and commit only the winning operation", {
   f <- store_test_fixture()
   original <- f[["create"]]()
