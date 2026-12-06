@@ -9,6 +9,17 @@ test_that("policy encoding v2 deliberately invalidates v1 fingerprints", {
   )
 })
 
+test_that("common policy values keep their canonical encoding", {
+  values <- list(FALSE, TRUE, NA, NULL, NA_character_, NA_real_, character(),
+                 list(), logical(), NA_integer_, NaN, c(flag = FALSE), I(TRUE))
+  for (value in values) {
+    expect_identical(
+      state_policy_component_string(value),
+      state_policy_encode_component(value)
+    )
+  }
+})
+
 test_that("policy fingerprints preserve scalar types and numeric precision", {
   values <- list(1, "1", TRUE, "true", NA_character_, "<na>", NA_real_, NaN,
     Inf, "Inf", 1.0000001, 1.0000002, 1L, as.raw(1L))

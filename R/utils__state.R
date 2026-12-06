@@ -257,6 +257,15 @@ state_policy_digest <- function(components) {
 #' @keywords internal
 #' @noRd
 state_policy_component_string <- function(value) {
+  for (i in seq_along(state_policy_constants)) {
+    if (identical(value, state_policy_constants[[i]], single.NA = FALSE)) {
+      return(state_policy_constant_encodings[[i]])
+    }
+  }
+  state_policy_encode_component(value)
+}
+
+state_policy_encode_component <- function(value) {
   normalized <- state_policy_normalize_value(value)
   enc2utf8(jsonlite::toJSON(
     normalized,
@@ -338,6 +347,14 @@ state_policy_normalize_value <- function(value) {
     value = data
   )
 }
+
+# Fixed v2 encodings shared by common policy defaults.
+state_policy_constants <- list(
+  FALSE, NA_character_, TRUE, character(), NULL, list(), NA, NA_real_
+)
+state_policy_constant_encodings <- lapply(
+  state_policy_constants, state_policy_encode_component
+)
 
 #' Normalize a character-like set for policy fingerprints
 #'
