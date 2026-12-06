@@ -22,7 +22,7 @@ test_that("received protocol diagnostics are literal and respect exposure", {
     ),
     list(
       run = function() {
-        reject_duplicate_form_encoded_members(
+        parse_unique_form_encoded_members(
           paste0(form_name, "=1&", form_name, "=2"),
           "Token response"
         )

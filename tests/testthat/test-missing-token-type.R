@@ -37,11 +37,7 @@ test_that("login and refresh only infer Bearer from an absent token type", {
       is_userinfo <- identical(req[["url"]], client@provider@userinfo_url)
       if (is_userinfo) {
         userinfo_calls <<- userinfo_calls + 1L
-        authorization <<- httr2::req_dry_run(
-          req,
-          quiet = TRUE,
-          redact_headers = FALSE
-        )[["headers"]][["authorization"]]
+        authorization <<- test_request_authorization(req)
       }
       httr2::response(
         status_code = 200L,

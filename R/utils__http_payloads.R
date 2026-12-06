@@ -216,10 +216,10 @@ normalize_token_response_json <- function(value, allow_empty_scope = FALSE) {
 #' @keywords internal
 #' @noRd
 parse_token_response_form <- function(body, allow_empty_scope = FALSE) {
-  reject_duplicate_form_encoded_members(body, "Token response body")
-  # httr2's query parser preserves "+", while HTML form encoding uses it for
-  # spaces. Convert only literal plus signs; percent-encoded %2B remains "+".
-  value <- httr2::url_query_parse(gsub("+", "%20", body, fixed = TRUE))
+  value <- parse_unique_form_encoded_members(body, "Token response body")
+  if (!length(value)) {
+    return(NULL)
+  }
   if ("scope" %in% names(value)) {
     validate_response_scope(value[["scope"]], allow_empty = allow_empty_scope)
   }
@@ -251,22 +251,6 @@ parse_lenient_token_response <- function(body, allow_empty_scope = FALSE) {
   parse_token_response_form(body, allow_empty_scope)
 }
 
-#' Reject duplicate form-encoded parameter names
-#'
-#' Used before form-encoded token responses are parsed. Duplicate token fields
-#' are rejected so callers do not have to infer which value a parser kept.
-#'
-#' @param form_text Form-encoded body text.
-#' @param label Human-readable label used in parse errors.
-#' @return Invisibly returns `NULL` on success. Otherwise this function raises a
-#'   parse error.
-#' @keywords internal
-#' @noRd
-reject_duplicate_form_encoded_members <- function(form_text, label) {
-  parse_unique_form_encoded_members(form_text, label)
-  invisible(NULL)
-}
-
 # Parse into preallocated vectors and use R's hashed duplicate check. Growing
 # and searching a vector (or named list) per field amplifies small hostile forms.
 parse_unique_form_encoded_members <- function(form_text, label) {
@@ -290,7 +274,7 @@ decode_form_member <- function(value, label, member, fail = err_parse) {
     ))
   }
   tryCatch(
-    utils::URLdecode(gsub("+", " ", value, fixed = TRUE)),
+    curl::curl_unescape(gsub("+", " ", value, fixed = TRUE)),
     warning = function(e) {
       fail(paste0(
         label,

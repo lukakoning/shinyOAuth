@@ -43,10 +43,7 @@ decode_dpop_payload <- function(proof) {
 }
 
 dpop_test_prepared_proof <- function(req) {
-  # Unit transport mocks inspect the prepared proof directly. req_dry_run starts
-  # a local echo server and has returned missing headers in full-suite runs.
-  # Real wire behavior is covered separately by webfakes and conformance tests.
-  proof <- req[["headers"]][["DPoP"]]
+  proof <- test_request_headers(req)[["dpop"]]
   expect_type(proof, "character")
   expect_length(proof, 1L)
   proof
@@ -100,7 +97,7 @@ test_that("prepare_call can combine DPoP dpop_jkt with form_post response_mode",
   )
 })
 
-test_that("resource_req builds DPoP authorization and proof headers", {
+test_that("resource_req builds redacted DPoP authorization and proof headers", {
   prov <- make_test_provider(use_pkce = TRUE, use_nonce = FALSE)
   cli <- make_dpop_test_client(prov, dpop_require_access_token = FALSE)
   tok <- OAuthToken(
@@ -115,15 +112,18 @@ test_that("resource_req builds DPoP authorization and proof headers", {
     client = cli
   )
 
-  dry <- httr2::req_dry_run(req, quiet = TRUE, redact_headers = FALSE)
+  headers <- test_request_headers(req)
   expect_identical(
-    dry[["headers"]][["authorization"]],
+    headers[["authorization"]],
     "DPoP access-token"
   )
-  expect_true(nzchar(dry[["headers"]][["dpop"]]))
+  expect_true(nzchar(headers[["dpop"]]))
+  printed <- capture.output(print(req))
+  expect_false(any(grepl(tok@access_token, printed, fixed = TRUE)))
+  expect_false(any(grepl(headers[["dpop"]], printed, fixed = TRUE)))
 
   payload <- decode_dpop_payload(
-    dry[["headers"]][["dpop"]]
+    headers[["dpop"]]
   )
   expect_identical(payload[["htm"]], "GET")
   expect_identical(payload[["htu"]], "https://resource.example.com/api")
@@ -234,12 +234,12 @@ test_that("resource_req keeps raw JWT access tokens on Bearer by default", {
     client = cli
   )
 
-  dry <- httr2::req_dry_run(req, quiet = TRUE, redact_headers = FALSE)
+  headers <- test_request_headers(req)
   expect_identical(
-    dry[["headers"]][["authorization"]],
+    headers[["authorization"]],
     paste("Bearer", raw_token)
   )
-  expect_null(dry[["headers"]][["dpop"]])
+  expect_null(headers[["dpop"]])
 })
 
 test_that("resource_req infers DPoP from explicit OAuthToken cnf.jkt", {
@@ -261,12 +261,12 @@ test_that("resource_req infers DPoP from explicit OAuthToken cnf.jkt", {
     client = cli
   )
 
-  dry <- httr2::req_dry_run(req, quiet = TRUE, redact_headers = FALSE)
+  headers <- test_request_headers(req)
   expect_identical(
-    dry[["headers"]][["authorization"]],
+    headers[["authorization"]],
     paste("DPoP", tok@access_token)
   )
-  expect_true(nzchar(dry[["headers"]][["dpop"]]))
+  expect_true(nzchar(headers[["dpop"]]))
 })
 
 test_that("resource_req rejects Bearer overrides for DPoP OAuthTokens", {
@@ -434,20 +434,20 @@ test_that("resource_req ignores custom Authorization and DPoP headers", {
     fixed = TRUE
   )
 
-  dry <- httr2::req_dry_run(req, quiet = TRUE, redact_headers = FALSE)
+  headers <- test_request_headers(req)
   expect_identical(
-    dry[["headers"]][["authorization"]],
+    headers[["authorization"]],
     "DPoP access-token"
   )
-  expect_true(nzchar(dry[["headers"]][["dpop"]]))
+  expect_true(nzchar(headers[["dpop"]]))
   expect_false(identical(
-    dry[["headers"]][["dpop"]],
+    headers[["dpop"]],
     "attacker-proof"
   ))
-  expect_identical(dry[["headers"]][["x-test"]], "ok")
+  expect_identical(headers[["x-test"]], "ok")
 
   payload <- decode_dpop_payload(
-    dry[["headers"]][["dpop"]]
+    headers[["dpop"]]
   )
   expect_identical(
     payload[["ath"]],
@@ -478,9 +478,9 @@ test_that("resource_req signs DPoP proof with method and target URI", {
   expect_match(req[["url"]], "from=url", fixed = TRUE)
   expect_match(req[["url"]], "a=1", fixed = TRUE)
 
-  dry <- httr2::req_dry_run(req, quiet = TRUE, redact_headers = FALSE)
+  headers <- test_request_headers(req)
   payload <- decode_dpop_payload(
-    dry[["headers"]][["dpop"]]
+    headers[["dpop"]]
   )
 
   expect_identical(payload[["htm"]], "PATCH")
@@ -524,7 +524,7 @@ test_that("DPoP proofs and nonce caches preserve escaped path identity", {
     req <- resource_req(token, url, client = client)
     expect_identical(req[["url"]], url)
     expect_identical(
-      decode_dpop_payload(req[["headers"]][["DPoP"]])[["htu"]],
+      decode_dpop_payload(dpop_test_prepared_proof(req))[["htu"]],
       url
     )
     expect_false(identical(
@@ -2680,7 +2680,7 @@ test_that("transient DPoP response nonces update every retry and the cache", {
     retry_backoff_delay = function(...) 0,
     req_perform_bounded = function(req) {
       expect_null(req[["shinyOAuth_response_observer"]])
-      claims <- parse_jwt_payload(req[["headers"]][["DPoP"]])
+      claims <- parse_jwt_payload(dpop_test_prepared_proof(req))
       nonces[length(nonces) + 1L] <<- list(claims[["nonce"]])
       attempt <- length(nonces)
       httr2::response(
