@@ -35,8 +35,12 @@ refresh_mtls_token <- function(client, token, async) {
   failure <- NULL
   promises::then(
     result,
-    onFulfilled = function(value) refreshed <<- value,
-    onRejected = function(error) failure <<- error
+    onFulfilled = function(value) {
+      refreshed <<- value
+    },
+    onRejected = function(error) {
+      failure <<- error
+    }
   )
   deadline <- Sys.time() + 30
   while (is.null(refreshed) && is.null(failure) && Sys.time() < deadline) {
