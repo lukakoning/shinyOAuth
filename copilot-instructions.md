@@ -251,9 +251,11 @@
   update a testthat test that asserts on the return value or condition
   class. Prefer modifying existing tests and fixtures over duplicating
   them.
-- Integration tests (Docker-based Keycloak, GCP) live in integration/;
-  these are separate from unit tests and run via CI workflows
-  (.github/workflows/integration-tests.yml).
+- The OAuth integration workflow
+  (.github/workflows/integration-tests.yml) runs the browser suite,
+  retained-connection checks, independent protocol fixture and
+  Docker-based Keycloak tests. The GCP and Posit examples have separate
+  deployment instructions.
 
 ## Documentation & Examples
 

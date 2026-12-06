@@ -147,7 +147,7 @@
 <li>Set <code>NOT_CRAN=true</code> environment variable to enable security/timing/webfakes tests that are skipped on CRAN (this is set automatically in CI workflows).</li>
 <li>Ensure state-store logic exposes <code>get</code>/<code>set</code>/<code>remove</code>/<code>missing</code> signatures so duck-typing checks in OAuthClient/OAuthProvider validators pass; use <code><a href="reference/custom_cache.html">custom_cache()</a></code> wrapper for non-cachem backends.</li>
 <li>Any new exported function or new <code>err_*</code>/<code>warn_*</code> helper must add or update a testthat test that asserts on the return value or condition class. Prefer modifying existing tests and fixtures over duplicating them.</li>
-<li>Integration tests (Docker-based Keycloak, GCP) live in integration/; these are separate from unit tests and run via CI workflows (.github/workflows/integration-tests.yml).</li>
+<li>The OAuth integration workflow (.github/workflows/integration-tests.yml) runs the browser suite, retained-connection checks, independent protocol fixture and Docker-based Keycloak tests. The GCP and Posit examples have separate deployment instructions.</li>
 </ul></div>
 <div class="section level2">
 <h2 id="documentation--examples">Documentation &amp; Examples<a class="anchor" aria-label="anchor" href="#documentation--examples"></a></h2>
