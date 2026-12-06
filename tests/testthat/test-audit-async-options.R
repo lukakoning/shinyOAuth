@@ -4,15 +4,7 @@ test_that("audit hook options propagate to async workers with async session cont
   skip_if_not_installed("mirai")
   skip_if_not_installed("later")
 
-  ok <- tryCatch(
-    {
-      mirai::daemons(2, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
+  local_daemons(2, rs = "--vanilla")
 
   main_pid <- Sys.getpid()
   withr::local_options(list(
@@ -183,16 +175,7 @@ test_that("reused daemons clear stale options absent from capture", {
   skip_on_cran()
   skip_if_not_installed("mirai")
 
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemon")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   captured <- withr::with_options(
     list(
@@ -323,6 +306,9 @@ test_that("with_async_options disables otel when cache reset is unavailable", {
   cache_state <- getFromNamespace("async_otel_cache_state", "shinyOAuth")
   old_verified <- cache_state[["verified_envvars"]]
   cache_state[["verified_envvars"]] <- NULL
+  # The warning fires .frequency = "once" per session; reset it so the test is
+  # independent of whether earlier tests already triggered it
+  rlang::reset_warning_verbosity("async_otel_cache_reset_missing")
   withr::defer({
     cache_state[["verified_envvars"]] <- old_verified
   })
@@ -787,17 +773,7 @@ test_that("otel env vars propagate to actual mirai workers", {
   skip_if_not_installed("mirai")
   skip_if_not_installed("later")
 
-  ok <- tryCatch(
-    {
-      mirai::daemons(2, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  if (!ok) {
-    mirai::daemons(sync = TRUE)
-  }
-  withr::defer(mirai::daemons(0))
+  local_daemons(2, rs = "--vanilla")
 
   withr::local_envvar(c(
     OTEL_TRACES_EXPORTER = "none",
@@ -857,15 +833,7 @@ test_that("reused async workers honor otel exporter disable transitions", {
   old_otel_state <- capture_test_otel_state()
   withr::defer(restore_test_otel_state(old_otel_state))
 
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
+  local_daemons(1, rs = "--vanilla")
 
   dispatch_state <- function() {
     resolved <- NULL
@@ -986,15 +954,7 @@ test_that("hook errors in async workers propagate to main process", {
   skip_if_not_installed("mirai")
   skip_if_not_installed("later")
 
-  ok <- tryCatch(
-    {
-      mirai::daemons(2, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
+  local_daemons(2, rs = "--vanilla")
 
   # Set an audit hook that always errors
   withr::local_options(list(
@@ -1052,15 +1012,7 @@ test_that("true-async: conditions captured in daemon worker are replayed on main
   skip_if_not_installed("mirai")
   skip_if_not_installed("later")
 
-  ok <- tryCatch(
-    {
-      mirai::daemons(2, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
+  local_daemons(2, rs = "--vanilla")
 
   m <- shinyOAuth:::async_dispatch(
     expr = quote({
@@ -1134,15 +1086,7 @@ test_that("true-async: audit_hook takes precedence over trace_hook alias", {
   skip_if_not_installed("mirai")
   skip_if_not_installed("later")
 
-  ok <- tryCatch(
-    {
-      mirai::daemons(2, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
+  local_daemons(2, rs = "--vanilla")
 
   # Set hooks that error - these get serialized and sent to the daemon
   withr::local_options(list(
@@ -1208,15 +1152,7 @@ test_that("true-async: trace_hook alias captures conditions from daemon worker",
   skip_if_not_installed("mirai")
   skip_if_not_installed("later")
 
-  ok <- tryCatch(
-    {
-      mirai::daemons(2, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
+  local_daemons(2, rs = "--vanilla")
 
   # Hooks that emit warnings and messages (but do NOT error)
   withr::local_options(list(
@@ -1301,15 +1237,7 @@ test_that("shinyOAuth.replay_async_conditions = FALSE suppresses replay", {
   skip_if_not_installed("mirai")
   skip_if_not_installed("later")
 
-  ok <- tryCatch(
-    {
-      mirai::daemons(2, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
+  local_daemons(2, rs = "--vanilla")
 
   m <- shinyOAuth:::async_dispatch(
     expr = quote({

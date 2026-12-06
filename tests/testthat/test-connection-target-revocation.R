@@ -321,9 +321,7 @@ test_that("batch revocation keeps identical values in different clients separate
 test_that("a real cleanup worker applies one attempt per credential", {
   skip_if_not_installed("webfakes")
   skip_if_not_installed("mirai")
-  mirai::daemons(1)
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1)
   local_options(shinyOAuth.retry_max_tries = 100L)
   app <- webfakes::new_app()
   app[["locals"]][["calls"]] <- 0L

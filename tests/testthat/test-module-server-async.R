@@ -78,12 +78,7 @@ test_that("async login failure surfaces error and keeps authenticated FALSE", {
   # Start a real mirai daemon so the test exercises true async behaviour:
   # handle_callback runs in a separate worker process and the promise
   # catch-handler propagates the error back on the main thread.
-  mirai::daemons(1)
-  withr::defer(mirai::daemons(0))
-
-  # The daemon is a separate R process and must load a current installed copy
-  # of shinyOAuth rather than a stale library build from an older checkout.
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1)
 
   # Stand up a webfakes server whose /token endpoint always returns HTTP 400.
   # The mirai worker process hits this real endpoint, so no mocking is needed
@@ -393,15 +388,7 @@ test_that("async_dispatch captures worker conditions and replay_async_conditions
   skip_if_not_installed("mirai")
   skip_if_not_installed("later")
 
-  ok <- tryCatch(
-    {
-      mirai::daemons(2)
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
+  local_daemons(2)
 
   m <- shinyOAuth:::async_dispatch(
     expr = quote({

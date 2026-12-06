@@ -415,9 +415,7 @@ test_that("a real worker delivers rejected credentials privately for bounded cle
     shinyOAuth.retry_max_tries = 100L,
     shinyOAuth.timeout = 30
   )
-  mirai::daemons(1)
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1)
   app <- webfakes::new_app()
   app[["use"]](webfakes::mw_urlencoded())
   app[["locals"]][["revoked"]] <- character()

@@ -499,16 +499,7 @@ otel_async("async context headers contain traceparent", {
 })
 
 otel_async_daemon("async parent/worker span propagation via real mirai daemon", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   otel_file <- otel_temp_jsonl_path("shinyoauth-otel-async")
   if (file.exists(otel_file)) {
@@ -639,16 +630,7 @@ otel_async_daemon("async parent/worker span propagation via real mirai daemon", 
 })
 
 otel_async_daemon("async parent/worker propagation survives stale worker tracing option in real mirai daemon", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   otel_file <- otel_temp_jsonl_path("shinyoauth-otel-stale-option")
   if (file.exists(otel_file)) {
@@ -770,16 +752,7 @@ otel_async_daemon("async parent/worker propagation survives stale worker tracing
 })
 
 otel_async_daemon("async error propagation exports error parent and worker spans from a real mirai daemon", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   otel_file <- otel_temp_jsonl_path("shinyoauth-otel-async-error")
   if (file.exists(otel_file)) {
@@ -892,16 +865,7 @@ otel_async_daemon("async error propagation exports error parent and worker spans
 })
 
 otel_async_daemon("reused real mirai daemons clear stale file exporters after env restore", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   old_otel_state <- capture_test_otel_state()
   withr::defer(restore_test_otel_state(old_otel_state))
@@ -1020,16 +984,7 @@ otel_async_daemon("reused real mirai daemons clear stale file exporters after en
 })
 
 otel_async_daemon("async module callback/login success exports correct main and worker session metadata", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   app <- webfakes::new_app()
   app[["post"]]("/par", function(req, res) {
@@ -1330,16 +1285,7 @@ otel_async_daemon("async module callback/login success exports correct main and 
 })
 
 otel_async_daemon("async callback exports worker userinfo spans and logs from a real daemon", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
   withr::local_options(list(shinyOAuth.otel_logging_enabled = TRUE))
 
   app <- webfakes::new_app()
@@ -1601,16 +1547,7 @@ otel_async_daemon("async callback exports worker userinfo spans and logs from a 
 })
 
 otel_async_daemon("refresh_token async exports correlated spans from a real daemon", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   app <- webfakes::new_app()
   app[["post"]]("/token", function(req, res) {
@@ -1699,16 +1636,7 @@ otel_async_daemon("refresh_token async exports correlated spans from a real daem
 })
 
 otel_async_daemon("refresh_token async exports logs correlated with spans from a real daemon", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
   withr::local_options(list(shinyOAuth.otel_logging_enabled = TRUE))
 
   app <- webfakes::new_app()
@@ -1834,16 +1762,7 @@ otel_async_daemon("refresh_token async exports logs correlated with spans from a
 })
 
 otel_async_daemon("revoke_token async exports correlated spans from a real daemon", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   app <- webfakes::new_app()
   app[["post"]]("/revoke", function(req, res) {
@@ -1927,16 +1846,7 @@ otel_async_daemon("revoke_token async exports correlated spans from a real daemo
 })
 
 otel_async_daemon("introspect_token async exports correlated spans from a real daemon", {
-  ok <- tryCatch(
-    {
-      mirai::daemons(1, rs = "--vanilla")
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  skip_if(!ok, "Could not start mirai daemons")
-  withr::defer(mirai::daemons(0))
-  assert_shinyoauth_available_in_daemon()
+  local_daemons(1, rs = "--vanilla")
 
   app <- webfakes::new_app()
   app[["post"]]("/introspect", function(req, res) {

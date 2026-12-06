@@ -43,7 +43,8 @@ def require(condition, reason):
 root = Path(sys.argv[1])
 jws_alg = sys.argv[2] if len(sys.argv) > 2 else 'RS256'
 authentication = sys.argv[3] if len(sys.argv) > 3 else 'legacy'
-require(authentication in ('legacy', 'tls_client_auth'), 'authentication_profile')
+require(authentication in ('legacy', 'tls_client_auth', 'public_mtls_refresh'), 'authentication_profile')
+public_mtls_refresh = authentication == 'public_mtls_refresh'
 # Pin the registration independently of the untrusted JOSE header. RFC 7518
 # section 3.3 requires PKCS#1 v1.5 with the corresponding SHA-2 digest.
 jws_hash = {'RS256': hashes.SHA256, 'RS384': hashes.SHA384}[jws_alg]
@@ -162,6 +163,10 @@ def assertion_profile(claims):
     return None
 
 
+def certificate_confirmation(peer):
+    return {'x5t#S256': b64(hashlib.sha256(peer).digest())}
+
+
 def token_response(claims, cnf=None, peer_certificate=None):
     cnf = cnf or {}
     access = secrets.token_urlsafe(32)
@@ -170,10 +175,9 @@ def token_response(claims, cnf=None, peer_certificate=None):
                 'expires_in': 60, 'scope': claims.get('scope', ''), 'cnf': cnf}
     if 'opaque-cnf' in claims.get('scope', '').split():
         response.pop('cnf')
-    # This fixture's refresh profile only covers unbound tokens.
-    if assertion_profile(claims) and peer_certificate is None:
+    if public_mtls_refresh or (assertion_profile(claims) and peer_certificate is None):
         refresh = secrets.token_urlsafe(32)
-        refreshes[refresh] = claims
+        refreshes[refresh] = {'claims': claims, 'certificate': peer_certificate}
         response['refresh_token'] = refresh
     return response
 
@@ -224,6 +228,10 @@ class ResourceDenied(ValueError):
 
 
 class ClientDenied(ValueError):
+    pass
+
+
+class GrantDenied(ValueError):
     pass
 
 
@@ -282,6 +290,17 @@ class Handler(BaseHTTPRequestHandler):
             require(all(len(v) == 1 for v in parsed.values()), 'duplicate_parameter')
             params = {k: v[0] for k, v in parsed.items()}
             authenticated_peer = None
+            if public_mtls_refresh and path in ('/par', '/token'):
+                return self.respond(404, {'error': 'unknown_endpoint'})
+            if public_mtls_refresh and path in ('/mtls/par', '/mtls/token'):
+                path = path.removeprefix('/mtls')
+                require(self.command == 'POST', 'token_transport')
+                require(not self.headers.get_all('Authorization') and
+                        not any(name in params for name in
+                                ('client_secret', 'client_assertion', 'client_assertion_type')),
+                        'public_client_authentication')
+                if params.get('client_id') != 'client':
+                    raise ClientDenied('client_id')
             if authentication == 'tls_client_auth' and path in ('/par', '/token'):
                 require(self.command == 'POST', 'authentication_transport')
                 authenticated_peer = self.authenticate_mtls(params)
@@ -320,6 +339,8 @@ class Handler(BaseHTTPRequestHandler):
                     profile = assertion_profile(claims)
                     if profile and authentication == 'legacy':
                         verify_client_assertion(params, path, profile, self.headers.get('Authorization'))
+                    if public_mtls_refresh:
+                        require(self.connection.getpeercert(binary_form=True) is not None, 'par_certificate')
                     handle = 'urn:strict:par:' + secrets.token_urlsafe(24)
                     pushed[handle] = claims
                     return self.respond(201, {'request_uri': handle, 'expires_in': 60})
@@ -334,11 +355,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(302, {}, claims['redirect_uri'] + '?' + urlencode(response))
             if path == '/token':
                 if params.get('grant_type') == 'refresh_token':
-                    require(params.get('refresh_token') in refreshes, 'refresh_token')
-                    claims = refreshes[params['refresh_token']]
-                    verify_client_assertion(params, path, assertion_profile(claims), self.headers.get('Authorization'))
-                    del refreshes[params['refresh_token']]
-                    return self.respond(200, token_response(claims))
+                    credential = params.get('refresh_token')
+                    record = refreshes.get(credential)
+                    peer = None
+                    if public_mtls_refresh:
+                        if record is None:
+                            raise GrantDenied('refresh_token')
+                        peer = self.connection.getpeercert(binary_form=True)
+                        if peer is None or peer != record['certificate']:
+                            raise GrantDenied('refresh_certificate')
+                    else:
+                        require(record is not None, 'refresh_token')
+                        verify_client_assertion(params, path, assertion_profile(record['claims']),
+                                                self.headers.get('Authorization'))
+                    del refreshes[credential]
+                    cnf = certificate_confirmation(peer) if peer else None
+                    return self.respond(200, token_response(record['claims'], cnf, peer))
+                if public_mtls_refresh:
+                    require(params.get('grant_type') == 'authorization_code', 'grant_type')
                 require(params.get('code') in codes, 'invalid_code')
                 claims = codes[params['code']]
                 require(params.get('client_id') == 'client', 'client_id')
@@ -349,15 +383,16 @@ class Handler(BaseHTTPRequestHandler):
                 if profile and authentication == 'legacy':
                     verify_client_assertion(params, path, profile, self.headers.get('Authorization'))
                 peer = authenticated_peer
-                cnf = {'x5t#S256': b64(hashlib.sha256(peer).digest())} if peer else {}
+                cnf = certificate_confirmation(peer) if peer else {}
                 if claims.get('dpop_jkt'):
                     verify_dpop(self.headers.get('DPoP'), claims['dpop_jkt'])
                     cnf = {'jkt': claims['dpop_jkt']}
-                if 'mtls' in claims.get('scope', '').split():
+                if public_mtls_refresh or 'mtls' in claims.get('scope', '').split():
                     peer = self.connection.getpeercert(binary_form=True)
+                    require(peer is not None, 'mtls_certificate')
                     if authentication == 'legacy':
                         require(peer in registered_certificates, 'mtls_certificate')
-                    cnf = {'x5t#S256': b64(hashlib.sha256(peer).digest())}
+                    cnf = certificate_confirmation(peer)
                 del codes[params['code']]
                 return self.respond(200, token_response(claims, cnf, peer))
             if path in (
@@ -373,6 +408,8 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(404, {'error': 'unknown_endpoint'})
         except ClientDenied as error:
             self.respond(400, {'error': 'invalid_client', 'reason': str(error)})
+        except GrantDenied as error:
+            self.respond(400, {'error': 'invalid_grant', 'reason': str(error)})
         except ResourceDenied as error:
             self.respond(401, {'error': 'invalid_token', 'reason': str(error)},
                          headers={'WWW-Authenticate': 'Bearer error="invalid_token"'})

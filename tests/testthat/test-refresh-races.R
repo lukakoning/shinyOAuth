@@ -8,18 +8,7 @@ test_that("proactive async refresh may trigger multiple attempts but settles to 
     shinyOAuth.skip_browser_token = TRUE
   ))
 
-  # Configure mirai daemons for async; fall back to sync mode if needed
-  ok <- tryCatch(
-    {
-      mirai::daemons(2)
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  if (!ok) {
-    mirai::daemons(sync = TRUE)
-  }
-  withr::defer(mirai::daemons(0))
+  local_daemons(2)
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
 
@@ -117,18 +106,7 @@ test_that("expiry watcher defers clearing token while refresh is in progress", {
     shinyOAuth.skip_browser_token = TRUE
   ))
 
-  # Configure mirai daemons for async; fall back to sync mode if needed
-  ok <- tryCatch(
-    {
-      mirai::daemons(2)
-      TRUE
-    },
-    error = function(...) FALSE
-  )
-  if (!ok) {
-    mirai::daemons(sync = TRUE)
-  }
-  withr::defer(mirai::daemons(0))
+  local_daemons(2)
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
 

@@ -7,14 +7,15 @@ collect_rendered_output <- function(x) {
 
 test_that("installed authorization objects redact state for ordinary callers", {
   skip_on_cran()
+  expected_path <- local_shinyoauth_install()
   prepared <- shinyOAuth:::prepare_authorization(
     make_test_client(),
     valid_browser_token()
   )
-  rendered <- callr::r(
+  worker <- callr::r(
     function(prepared) {
-      loadNamespace("shinyOAuth")
-      c(
+      list(
+        path = getNamespaceInfo(loadNamespace("shinyOAuth"), "path"),
         format = paste(format(prepared), collapse = "\n"),
         print = paste(capture.output(print(prepared)), collapse = "\n")
       )
@@ -22,7 +23,8 @@ test_that("installed authorization objects redact state for ordinary callers", {
     args = list(prepared = prepared),
     libpath = .libPaths()
   )
-  for (output in rendered) {
+  assert_shinyoauth_worker_path(worker[["path"]], expected_path)
+  for (output in worker[c("format", "print")]) {
     expect_false(grepl(prepared[["state"]], output, fixed = TRUE))
     expect_match(output, "transaction data redacted", fixed = TRUE)
   }

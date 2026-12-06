@@ -114,9 +114,28 @@ audit events must identify the HTTP error, expected process and private package
 installation. These sessions run in process; no browser is involved.
 
 This profile covers one fixed subject DN and trust anchor. SAN registrations,
-DN normalization edge cases, certificate revocation, self-signed client
-authentication and mTLS-bound refresh remain outside it. The OIDF selection's
-coverage limits remain unchanged; this is a separate package-owned fixture.
+DN normalization edge cases, certificate revocation and self-signed client
+authentication remain outside that selection.
+
+`test-mtls-refresh.R` implements the public-client refresh case from
+[RFC 8705 §4](https://www.rfc-editor.org/rfc/rfc8705.html#section-4). The fixture
+selects the public profile at startup and rejects authentication credentials
+at the token and PAR endpoints. It uses the TLS peer certificate to bind
+the refresh token and each access token. The RSA key signs the authorization
+Request Object. The code exchange and both refreshes use the configured mTLS
+token alias, and pushed requests use the mTLS PAR alias.
+
+The tests complete 32 code grants and 64 sequential refreshes across
+RS256/RS384 Request Objects, direct JAR/PAR, sync/mirai, two certificates with
+the same subject, and responses with or without `cnf`. The server rejects the
+other certificate, an absent certificate and a retired refresh token with
+HTTP 400 `invalid_grant`. The public refresh API surfaces the same error when
+configured with the other certificate. The correct certificate still
+refreshes after a binding denial. The client adopts each rotated credential,
+preserves its scope, and accesses the protected resource with the new token via
+`resource_req()`. The resource server denies the new token when the other
+certificate is presented, including when `cnf` is omitted from the response.
+These are headless tests using local TLS and a temporary CA.
 
 `test-client-assertion-expiry.R` checks correctly signed expired JWT client
 assertions at PAR and token endpoints for RS256/RS384, exact `invalid_client`
