@@ -163,8 +163,10 @@ smart_launch_query <- function(query, continuation = FALSE) {
   ) {
     err_input("Invalid SMART launch query")
   }
-  reject_duplicate_form_encoded_members(query, "SMART launch query")
-  fields <- httr2::url_query_parse(gsub("+", "%20", query, fixed = TRUE))
+  fields <- parse_unique_form_encoded_members(
+    sub("^\\?", "", query),
+    "SMART launch query"
+  )
   expected <- if (continuation) smart_launch_parameter else c("iss", "launch")
   if (
     !setequal(names(fields), expected) ||

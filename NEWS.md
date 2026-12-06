@@ -3,6 +3,9 @@
 * Updated request header validation for httr2 1.4.0's redacted headers.
   shinyOAuth now requires httr2 1.2.0 or later.
 
+* Form-encoded token responses and SMART launch queries preserve literal quotes
+  in parameter values across supported httr2 versions.
+
 # shinyOAuth 0.9.0
 
 * OAuth and OpenID Connect discovery now match advertised token endpoint
