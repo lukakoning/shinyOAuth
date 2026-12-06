@@ -17,7 +17,7 @@ make_public_ec_jwk <- function(curve = "P-256", kid = "k2") {
 }
 
 test_that("validate_jwks enforces structure and pins", {
-  testthat::skip_if_not_installed("jose")
+  skip_if_not_installed("jose")
 
   rsa_jwk <- make_public_rsa_jwk(kid = "k1")
   ec_jwk <- make_public_ec_jwk(kid = "k2")
@@ -104,7 +104,7 @@ test_that("validate_jwks enforces structure and pins", {
 })
 
 test_that("all-key pinning fails when a supported thumbprint is unavailable", {
-  testthat::skip_if_not_installed("jose")
+  skip_if_not_installed("jose")
 
   rsa_jwk <- make_public_rsa_jwk(kid = "computable")
   ec_jwk <- make_public_ec_jwk(kid = "unavailable")
@@ -112,7 +112,7 @@ test_that("all-key pinning fails when a supported thumbprint is unavailable", {
   rsa_pin <- shinyOAuth:::compute_jwk_thumbprint(rsa_jwk)
   original_thumbprint <- shinyOAuth:::compute_jwk_thumbprint
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     compute_jwk_thumbprint = function(jwk) {
       if (identical(jwk[["kid"]], "unavailable")) {
         stop("thumbprint unavailable")
@@ -135,7 +135,7 @@ test_that("all-key pinning fails when a supported thumbprint is unavailable", {
 })
 
 test_that("JWKS validation rejects vector-valued scalar metadata", {
-  testthat::skip_if_not_installed("jose")
+  skip_if_not_installed("jose")
 
   rsa_jwk <- make_public_rsa_jwk()
   for (field in c("kty", "kid", "use", "alg")) {

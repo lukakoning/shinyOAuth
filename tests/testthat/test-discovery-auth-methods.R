@@ -3,9 +3,9 @@ withr::local_options(
   .local_envir = environment()
 )
 
-testthat::test_that("discovery selects conservative client auth methods (basic/post) and avoids JWT by default", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+test_that("discovery selects conservative client auth methods (basic/post) and avoids JWT by default", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -33,13 +33,13 @@ testthat::test_that("discovery selects conservative client auth methods (basic/p
   issuer <- sub("/$", "", srv[["url"]]())
 
   prov <- oauth_provider_oidc_discover(issuer = issuer)
-  testthat::expect_identical(prov@token_auth_style, "header")
+  expect_identical(prov@token_auth_style, "header")
 })
 
 
-testthat::test_that("discovery returns body when only client_secret_post is advertised", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+test_that("discovery returns body when only client_secret_post is advertised", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -63,13 +63,13 @@ testthat::test_that("discovery returns body when only client_secret_post is adve
   issuer <- sub("/$", "", srv[["url"]]())
 
   prov <- oauth_provider_oidc_discover(issuer = issuer)
-  testthat::expect_identical(prov@token_auth_style, "body")
+  expect_identical(prov@token_auth_style, "body")
 })
 
 
-testthat::test_that("discovery with 'none' requires PKCE and uses public auth when enabled", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+test_that("discovery with 'none' requires PKCE and uses public auth when enabled", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -94,7 +94,7 @@ testthat::test_that("discovery with 'none' requires PKCE and uses public auth wh
 
   # With PKCE (default TRUE), we accept and use the dedicated public style
   prov <- oauth_provider_oidc_discover(issuer = issuer, use_pkce = TRUE)
-  testthat::expect_identical(prov@token_auth_style, "public")
+  expect_identical(prov@token_auth_style, "public")
 
   # Explicit metadata spelling is also accepted and canonicalized.
   prov_alias <- oauth_provider_oidc_discover(
@@ -102,18 +102,18 @@ testthat::test_that("discovery with 'none' requires PKCE and uses public auth wh
     use_pkce = TRUE,
     token_auth_style = "none"
   )
-  testthat::expect_identical(prov_alias@token_auth_style, "public")
+  expect_identical(prov_alias@token_auth_style, "public")
 
   # Without PKCE, configuration error
-  testthat::expect_error(
+  expect_error(
     oauth_provider_oidc_discover(issuer = issuer, use_pkce = FALSE),
     class = "shinyOAuth_config_error"
   )
 })
 
-testthat::test_that("public discovery auth does not read env client_secret", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+test_that("public discovery auth does not read env client_secret", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
   withr::local_envvar(c(OAUTH_CLIENT_SECRET = "env-secret-value"))
 
   app <- webfakes::new_app()
@@ -139,7 +139,7 @@ testthat::test_that("public discovery auth does not read env client_secret", {
   issuer <- sub("/$", "", srv[["url"]]())
 
   prov <- oauth_provider_oidc_discover(issuer = issuer, use_pkce = TRUE)
-  testthat::expect_identical(prov@token_auth_style, "public")
+  expect_identical(prov@token_auth_style, "public")
 
   cl <- oauth_client(
     provider = prov,
@@ -148,7 +148,7 @@ testthat::test_that("public discovery auth does not read env client_secret", {
     redirect_uri = "http://localhost:8100",
     scopes = character(0)
   )
-  testthat::expect_identical(cl@client_secret, "")
+  expect_identical(cl@client_secret, "")
 
   prepared <- shinyOAuth:::apply_direct_client_auth(
     req = httr2::request("https://127.0.0.1/token"),
@@ -156,18 +156,18 @@ testthat::test_that("public discovery auth does not read env client_secret", {
     client = cl,
     context = "token_exchange"
   )
-  testthat::expect_identical(
+  expect_identical(
     prepared[["params"]][["client_id"]],
     "abc"
   )
-  testthat::expect_null(
+  expect_null(
     prepared[["params"]][["client_secret"]]
   )
 })
 
-testthat::test_that("oidc discovery transport errors redact URLs and allow opt-in detail", {
+test_that("oidc discovery transport errors redact URLs and allow opt-in detail", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req) {
       stop("forced discovery transport fail")
     },
@@ -179,39 +179,39 @@ testthat::test_that("oidc discovery transport errors redact URLs and allow opt-i
     error = identity
   )
 
-  testthat::expect_s3_class(err, "shinyOAuth_http_error")
-  testthat::expect_identical(
+  expect_s3_class(err, "shinyOAuth_http_error")
+  expect_identical(
     err[["context"]][["discovery_url"]],
     "https://issuer.example.com/"
   )
 
   msg <- conditionMessage(err)
-  testthat::expect_match(
+  expect_match(
     msg,
     "Failed to fetch OIDC discovery document",
     fixed = TRUE
   )
-  testthat::expect_match(
+  expect_match(
     msg,
     "forced discovery transport fail",
     fixed = TRUE
   )
-  testthat::expect_match(
+  expect_match(
     msg,
     "URL: https://issuer.example.com/",
     fixed = TRUE
   )
-  testthat::expect_match(
+  expect_match(
     msg,
     "Issuer: https://issuer.example.com/",
     fixed = TRUE
   )
-  testthat::expect_false(grepl("/tenant", msg, fixed = TRUE))
+  expect_false(grepl("/tenant", msg, fixed = TRUE))
 })
 
 test_that("oidc discovery accepts advertised signing algorithm supersets", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -242,19 +242,19 @@ test_that("oidc discovery accepts advertised signing algorithm supersets", {
 
   prov <- oauth_provider_oidc_discover(issuer = sub("/$", "", srv[["url"]]()))
 
-  testthat::expect_identical(
+  expect_identical(
     prov@request_object_signing_alg_values_supported,
     c("RS256", "ES256K")
   )
-  testthat::expect_identical(
+  expect_identical(
     prov@token_endpoint_auth_signing_alg_values_supported,
     c("RS256", "ES256K")
   )
 })
 
 test_that("oidc discovery preserves request-object encryption metadata", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -285,19 +285,19 @@ test_that("oidc discovery preserves request-object encryption metadata", {
 
   prov <- oauth_provider_oidc_discover(issuer = sub("/$", "", srv[["url"]]()))
 
-  testthat::expect_identical(
+  expect_identical(
     prov@request_object_encryption_alg_values_supported,
     c("RSA-OAEP", "ECDH-ES")
   )
-  testthat::expect_identical(
+  expect_identical(
     prov@request_object_encryption_enc_values_supported,
     c("A256CBC-HS512", "A256GCM")
   )
 })
 
 test_that("oidc discovery preserves RFC 9207 callback issuer metadata", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -321,14 +321,14 @@ test_that("oidc discovery preserves RFC 9207 callback issuer metadata", {
 
   prov <- oauth_provider_oidc_discover(issuer = sub("/$", "", srv[["url"]]()))
 
-  testthat::expect_true(
+  expect_true(
     isTRUE(prov@authorization_response_iss_parameter_supported)
   )
 })
 
 test_that("oidc discovery preserves authorization request transport metadata", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -354,14 +354,14 @@ test_that("oidc discovery preserves authorization request transport metadata", {
 
   prov <- oauth_provider_oidc_discover(issuer = sub("/$", "", srv[["url"]]()))
 
-  testthat::expect_identical(prov@request_parameter_supported, FALSE)
-  testthat::expect_identical(prov@request_uri_parameter_supported, TRUE)
-  testthat::expect_identical(prov@request_uri_registration_required, TRUE)
+  expect_identical(prov@request_parameter_supported, FALSE)
+  expect_identical(prov@request_uri_parameter_supported, TRUE)
+  expect_identical(prov@request_uri_registration_required, TRUE)
 })
 
 test_that("discovery applies default request transport metadata when omitted", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -384,14 +384,14 @@ test_that("discovery applies default request transport metadata when omitted", {
 
   prov <- oauth_provider_oidc_discover(issuer = sub("/$", "", srv[["url"]]()))
 
-  testthat::expect_identical(prov@request_parameter_supported, FALSE)
-  testthat::expect_identical(prov@request_uri_parameter_supported, TRUE)
-  testthat::expect_identical(prov@request_uri_registration_required, FALSE)
+  expect_identical(prov@request_parameter_supported, FALSE)
+  expect_identical(prov@request_uri_parameter_supported, TRUE)
+  expect_identical(prov@request_uri_registration_required, FALSE)
 })
 
 test_that("oidc discovery allows PAR when caller-managed request_uri is disabled", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -416,11 +416,11 @@ test_that("oidc discovery allows PAR when caller-managed request_uri is disabled
 
   prov <- oauth_provider_oidc_discover(issuer = sub("/$", "", srv[["url"]]()))
 
-  testthat::expect_identical(
+  expect_identical(
     prov@par_url,
     paste0(sub("/+$", "", srv[["url"]]()), "/par")
   )
-  testthat::expect_identical(prov@request_uri_parameter_supported, FALSE)
+  expect_identical(prov@request_uri_parameter_supported, FALSE)
 })
 
 test_that("request mode remains available when PAR carries the request object", {
@@ -438,7 +438,7 @@ test_that("request mode remains available when PAR carries the request object", 
     allowed_token_types = character()
   )
 
-  cli <- testthat::expect_no_error(
+  cli <- expect_no_error(
     shinyOAuth::oauth_client(
       provider = prov,
       client_id = "abc",
@@ -454,12 +454,12 @@ test_that("request mode remains available when PAR carries the request object", 
     )
   )
 
-  testthat::expect_true(S7::S7_inherits(cli, shinyOAuth::OAuthClient))
+  expect_true(S7::S7_inherits(cli, shinyOAuth::OAuthClient))
 })
 
 test_that("discovery blocks request mode when request transport is unsupported and PAR is absent", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -483,8 +483,8 @@ test_that("discovery blocks request mode when request transport is unsupported a
 
   prov <- oauth_provider_oidc_discover(issuer = sub("/$", "", srv[["url"]]()))
 
-  testthat::expect_identical(prov@request_parameter_supported, FALSE)
-  testthat::expect_error(
+  expect_identical(prov@request_parameter_supported, FALSE)
+  expect_error(
     shinyOAuth::oauth_client(
       provider = prov,
       client_id = "abc",
@@ -506,8 +506,8 @@ test_that("discovery blocks request mode when request transport is unsupported a
 })
 
 test_that("oidc discovery lets caller override request object signing algs", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -537,15 +537,15 @@ test_that("oidc discovery lets caller override request object signing algs", {
     request_object_signing_alg_values_supported = "HS256"
   )
 
-  testthat::expect_identical(
+  expect_identical(
     prov@request_object_signing_alg_values_supported,
     "HS256"
   )
 })
 
-testthat::test_that("JWT-only advertisement requires explicit token_auth_style", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+test_that("JWT-only advertisement requires explicit token_auth_style", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -569,7 +569,7 @@ testthat::test_that("JWT-only advertisement requires explicit token_auth_style",
   issuer <- sub("/$", "", srv[["url"]]())
 
   # Should error because we no longer auto-select JWT
-  testthat::expect_error(
+  expect_error(
     oauth_provider_oidc_discover(issuer = issuer),
     class = "shinyOAuth_config_error"
   )
@@ -579,13 +579,13 @@ testthat::test_that("JWT-only advertisement requires explicit token_auth_style",
     issuer = issuer,
     token_auth_style = "private_key_jwt"
   )
-  testthat::expect_identical(prov@token_auth_style, "private_key_jwt")
+  expect_identical(prov@token_auth_style, "private_key_jwt")
 })
 
 
-testthat::test_that("mTLS-only advertisement requires explicit token_auth_style", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+test_that("mTLS-only advertisement requires explicit token_auth_style", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -608,7 +608,7 @@ testthat::test_that("mTLS-only advertisement requires explicit token_auth_style"
   srv <- webfakes::local_app_process(app)
   issuer <- sub("/$", "", srv[["url"]]())
 
-  testthat::expect_error(
+  expect_error(
     oauth_provider_oidc_discover(issuer = issuer),
     class = "shinyOAuth_config_error"
   )
@@ -617,13 +617,13 @@ testthat::test_that("mTLS-only advertisement requires explicit token_auth_style"
     issuer = issuer,
     token_auth_style = "tls_client_auth"
   )
-  testthat::expect_identical(prov@token_auth_style, "tls_client_auth")
+  expect_identical(prov@token_auth_style, "tls_client_auth")
 })
 
 
-testthat::test_that("mixed none + client_secret_basic prefers confidential auth", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+test_that("mixed none + client_secret_basic prefers confidential auth", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -652,17 +652,17 @@ testthat::test_that("mixed none + client_secret_basic prefers confidential auth"
   # Even with PKCE enabled, confidential auth (header) should be preferred
   # over public-client 'none' when both are advertised.
   prov <- oauth_provider_oidc_discover(issuer = issuer, use_pkce = TRUE)
-  testthat::expect_identical(prov@token_auth_style, "header")
+  expect_identical(prov@token_auth_style, "header")
 
   # Without PKCE, confidential auth should still be selected.
   prov2 <- oauth_provider_oidc_discover(issuer = issuer, use_pkce = FALSE)
-  testthat::expect_identical(prov2@token_auth_style, "header")
+  expect_identical(prov2@token_auth_style, "header")
 })
 
 
-testthat::test_that("mixed none + client_secret_post prefers confidential auth", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+test_that("mixed none + client_secret_post prefers confidential auth", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -690,13 +690,13 @@ testthat::test_that("mixed none + client_secret_post prefers confidential auth",
 
   # Confidential 'body' style should win over public 'none' + PKCE
   prov <- oauth_provider_oidc_discover(issuer = issuer, use_pkce = TRUE)
-  testthat::expect_identical(prov@token_auth_style, "body")
+  expect_identical(prov@token_auth_style, "body")
 })
 
 
-testthat::test_that("omitted auth methods use the OIDC client_secret_basic default", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+test_that("omitted auth methods use the OIDC client_secret_basic default", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -720,12 +720,12 @@ testthat::test_that("omitted auth methods use the OIDC client_secret_basic defau
   issuer <- sub("/$", "", srv[["url"]]())
 
   prov <- oauth_provider_oidc_discover(issuer = issuer)
-  testthat::expect_identical(prov@token_auth_style, "header")
+  expect_identical(prov@token_auth_style, "header")
 })
 
-testthat::test_that("discovery stores JAR, PAR, and JWT auth metadata", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+test_that("discovery stores JAR, PAR, and JWT auth metadata", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -761,22 +761,22 @@ testthat::test_that("discovery stores JAR, PAR, and JWT auth metadata", {
   prov <- oauth_provider_oidc_discover(issuer = issuer)
 
   expected_issuer <- sub("/$", "", issuer)
-  testthat::expect_identical(prov@par_url, paste0(expected_issuer, "/par"))
-  testthat::expect_true(isTRUE(prov@par_required))
-  testthat::expect_identical(
+  expect_identical(prov@par_url, paste0(expected_issuer, "/par"))
+  expect_true(isTRUE(prov@par_required))
+  expect_identical(
     prov@request_object_signing_alg_values_supported,
     c("PS256", "RS256")
   )
-  testthat::expect_true(isTRUE(prov@signed_request_object_required))
-  testthat::expect_identical(
+  expect_true(isTRUE(prov@signed_request_object_required))
+  expect_identical(
     prov@token_endpoint_auth_signing_alg_values_supported,
     c("PS256", "RS256")
   )
 })
 
-testthat::test_that("discovery stores RFC 9449 DPoP metadata", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+test_that("discovery stores RFC 9449 DPoP metadata", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -800,15 +800,15 @@ testthat::test_that("discovery stores RFC 9449 DPoP metadata", {
 
   prov <- oauth_provider_oidc_discover(issuer = sub("/$", "", srv[["url"]]()))
 
-  testthat::expect_identical(
+  expect_identical(
     prov@dpop_signing_alg_values_supported,
     c("ES256", "RS256")
   )
 })
 
-testthat::test_that("discovery stores RFC 8705 mTLS metadata", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+test_that("discovery stores RFC 8705 mTLS metadata", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
     issuer_url <- paste0("http://", req[["get_header"]]("host"))
@@ -842,27 +842,27 @@ testthat::test_that("discovery stores RFC 8705 mTLS metadata", {
     token_auth_style = "tls_client_auth"
   )
 
-  testthat::expect_true(isTRUE(
+  expect_true(isTRUE(
     prov@mtls_client_certificate_bound_access_tokens
   ))
-  testthat::expect_identical(
+  expect_identical(
     prov@mtls_endpoint_aliases[["token_endpoint"]],
     "https://127.0.0.1/mtls/token"
   )
-  testthat::expect_identical(
+  expect_identical(
     prov@mtls_endpoint_aliases[["userinfo_endpoint"]],
     "https://127.0.0.1/mtls/userinfo"
   )
-  testthat::expect_identical(
+  expect_identical(
     prov@mtls_endpoint_aliases[["par_endpoint"]],
     "https://127.0.0.1/mtls/par"
   )
 })
 
 
-testthat::test_that("discovery rejects malformed tls_client_certificate_bound_access_tokens", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+test_that("discovery rejects malformed tls_client_certificate_bound_access_tokens", {
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   expect_malformed_boolean <- function(bad_value) {
     app <- webfakes::new_app()
@@ -887,7 +887,7 @@ testthat::test_that("discovery rejects malformed tls_client_certificate_bound_ac
     })
     srv <- webfakes::local_app_process(app)
 
-    testthat::expect_error(
+    expect_error(
       oauth_provider_oidc_discover(
         issuer = sub("/$", "", srv[["url"]]()),
         token_auth_style = "tls_client_auth"

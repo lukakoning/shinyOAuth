@@ -1,6 +1,6 @@
 test_that("fetch_jwks does not cache on invalid JSON", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
 
   app <- webfakes::new_app()
   base <- NULL
@@ -36,8 +36,8 @@ test_that("fetch_jwks does not cache on invalid JSON", {
 })
 
 test_that("fetched key_ops arrays restrict signature and encryption selection", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   rsa <- openssl::rsa_keygen(bits = 2048)
   public_jwk <- jsonlite::fromJSON(
@@ -101,8 +101,8 @@ test_that("fetched key_ops arrays restrict signature and encryption selection", 
 })
 
 test_that("fetch_jwks rejects duplicate discovery jwks_uri members", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
@@ -137,8 +137,8 @@ test_that("fetch_jwks rejects duplicate discovery jwks_uri members", {
 })
 
 test_that("fetch_jwks does not fall through after malformed metadata", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration/issuer1", function(req, res) {
@@ -190,8 +190,8 @@ test_that("fetch_jwks does not fall through after malformed metadata", {
 })
 
 test_that("generic JWKS discovery continues when OAuth metadata omits jwks_uri", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   app <- webfakes::new_app()
   app[["get"]](
@@ -226,8 +226,8 @@ test_that("generic JWKS discovery continues when OAuth metadata omits jwks_uri",
 })
 
 test_that("fetch_jwks rejects duplicate JWKS top-level members", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   app <- webfakes::new_app()
   app[["get"]]("/.well-known/openid-configuration", function(req, res) {
@@ -321,8 +321,8 @@ test_that("validate_jwks_host_matches_issuer enforces policy only when configure
 
 
 test_that("fetch_jwks evicts poisoned cache on pin mismatch even if refetch fails", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
+  skip_if_not_installed("webfakes")
+  skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
 
   # Good JWKS the server will return
   good_rsa <- jsonlite::fromJSON(

@@ -1,8 +1,8 @@
-testthat::test_that("audit events from async worker include shiny session token", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("mirai")
-  testthat::skip_if_not_installed("later")
+test_that("audit events from async worker include shiny session token", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("later")
 
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -30,20 +30,20 @@ testthat::test_that("audit events from async worker include shiny session token"
       indefinite_session = TRUE
     ),
     expr = {
-      testthat::expect_true(values[["has_browser_token"]]())
+      expect_true(values[["has_browser_token"]]())
 
       expected_session_token <- .scalar_chr(session[["token"]])
-      testthat::expect_true(
+      expect_true(
         is.character(expected_session_token) && nzchar(expected_session_token)
       )
 
       # Build the authorization URL and capture encoded state
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
-      testthat::expect_true(is.character(enc) && nzchar(enc))
+      expect_true(is.character(enc) && nzchar(enc))
 
       # Mock token exchange to avoid HTTP
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         swap_code_for_token_set = function(
           client,
           code,
@@ -74,7 +74,7 @@ testthat::test_that("audit events from async worker include shiny session token"
         Sys.sleep(0.01)
       }
 
-      testthat::expect_true(length(audit_events) > 0)
+      expect_true(length(audit_events) > 0)
 
       # At least one audit event should include the originating shiny session token.
       seen_tokens <- vapply(
@@ -89,7 +89,7 @@ testthat::test_that("audit events from async worker include shiny session token"
         character(1)
       )
 
-      testthat::expect_true(any(
+      expect_true(any(
         !is.na(seen_tokens) &
           seen_tokens == shinyOAuth:::string_digest(expected_session_token)
       ))
@@ -106,7 +106,7 @@ testthat::test_that("audit events from async worker include shiny session token"
         character(1)
       )
 
-      testthat::expect_false(any(
+      expect_false(any(
         !is.na(raw_tokens) & raw_tokens == expected_session_token
       ))
     }

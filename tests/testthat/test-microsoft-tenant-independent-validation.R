@@ -92,7 +92,7 @@ test_that("validate_id_token rejects Microsoft common tokens with invalid tid", 
 })
 
 test_that("validate_id_token accepts templated Microsoft key issuers", {
-  testthat::skip_if_not_installed("jose")
+  skip_if_not_installed("jose")
 
   client <- ms_alias_client()
   tid <- "12345678-1234-1234-1234-123456789abc"
@@ -124,7 +124,7 @@ test_that("validate_id_token accepts templated Microsoft key issuers", {
   )
   jwks <- list(keys = list(pub_jwk))
 
-  expect_silent(testthat::with_mocked_bindings(
+  expect_silent(with_mocked_bindings(
     fetch_jwks = function(
       issuer,
       jwks_cache,
@@ -144,7 +144,7 @@ test_that("validate_id_token accepts templated Microsoft key issuers", {
 })
 
 test_that("validate_id_token rejects Microsoft keys outside issuer scope", {
-  testthat::skip_if_not_installed("jose")
+  skip_if_not_installed("jose")
 
   client <- ms_alias_client()
   tid <- "12345678-1234-1234-1234-123456789abc"
@@ -178,7 +178,7 @@ test_that("validate_id_token rejects Microsoft keys outside issuer scope", {
   jwks <- list(keys = list(pub_jwk))
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       fetch_jwks = function(
         issuer,
         jwks_cache,

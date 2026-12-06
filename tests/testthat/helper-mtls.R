@@ -18,7 +18,7 @@ make_mtls_test_files <- function() {
 
 mtls_pem_fixture <- function(filename) {
   normalizePath(
-    testthat::test_path("fixtures", "mtls", filename),
+    test_path("fixtures", "mtls", filename),
     winslash = "/",
     mustWork = TRUE
   )
@@ -30,7 +30,7 @@ mtls_fixture_python <- function() {
   if (!nzchar(python)) {
     python <- Sys.which("python3")
   }
-  testthat::skip_if(
+  skip_if(
     !nzchar(python),
     "Python is required for the loopback TLS fixture"
   )
@@ -48,7 +48,7 @@ req_perform_tls_fixture <- function(req, minimum) {
         identical(minimum, "1.3") &&
           inherits(err[["parent"]], "curl_error_not_built_in")
       ) {
-        testthat::skip(paste0(
+        skip(paste0(
           "TLS 1.3 is not built into the linked libcurl (",
           curl::curl_version()[["ssl_version"]],
           ")"

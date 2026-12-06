@@ -8,7 +8,7 @@ test_that("DPoP resource helpers reject redirects before signing or transport", 
   )
   signed <- 0L
   sent <- 0L
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     build_dpop_proof = function(...) {
       signed <<- signed + 1L
       stop("Unexpected proof signing")
@@ -83,7 +83,7 @@ test_that("DPoP provider and retry proofs reject inherited or explicit redirects
     redirect_uri = "http://localhost:8100",
     dpop_private_key = openssl::ec_keygen()
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     build_dpop_proof = function(...) stop("Unexpected proof signing"),
     req_with_retry = function(...) stop("Unexpected request transport"),
     .package = "shinyOAuth"
@@ -106,7 +106,7 @@ test_that("DPoP provider and retry proofs reject inherited or explicit redirects
 })
 
 test_that("DPoP resource calls return redirect responses without following them", {
-  testthat::skip_if_not_installed("webfakes")
+  skip_if_not_installed("webfakes")
   client <- oauth_client(
     provider = make_test_provider(),
     client_id = "dpop-redirect-test",

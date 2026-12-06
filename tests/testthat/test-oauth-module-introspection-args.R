@@ -2,7 +2,7 @@ test_that("OAuthClient validates introspection args", {
   base_provider <- make_test_provider(use_pkce = TRUE, use_nonce = FALSE)
 
   # introspect = TRUE requires introspection_url
-  testthat::expect_error(
+  expect_error(
     shinyOAuth::oauth_client(
       provider = base_provider,
       client_id = "abc",
@@ -15,7 +15,7 @@ test_that("OAuthClient validates introspection args", {
   )
 
   # introspect_elements with introspect = FALSE is an error
-  testthat::expect_error(
+  expect_error(
     shinyOAuth::oauth_client(
       provider = base_provider,
       client_id = "abc",
@@ -32,7 +32,7 @@ test_that("OAuthClient validates introspection args", {
   prov_with_introspect@introspection_url <- "https://example.com/introspect"
 
   # Invalid introspect_elements values
-  testthat::expect_error(
+  expect_error(
     shinyOAuth::oauth_client(
       provider = prov_with_introspect,
       client_id = "abc",
@@ -53,6 +53,6 @@ test_that("OAuthClient validates introspection args", {
     introspect = TRUE,
     introspection_checks = c("sub", "client_id")
   )
-  testthat::expect_true(cli@introspect)
-  testthat::expect_equal(cli@introspect_elements, c("sub", "client_id"))
+  expect_true(cli@introspect)
+  expect_equal(cli@introspect_elements, c("sub", "client_id"))
 })

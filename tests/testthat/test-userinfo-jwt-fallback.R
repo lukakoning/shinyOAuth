@@ -32,7 +32,7 @@ test_that("decode_userinfo_jwt rejects malformed header (fail-closed)", {
   )))
   jwt_body <- paste0(bad_header, ".", good_payload, ".")
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -68,7 +68,7 @@ test_that("decode_userinfo_jwt errors for malformed header when require_signed =
   )))
   jwt_body <- paste0(bad_header, ".", good_payload, ".")
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -98,7 +98,7 @@ test_that("unsupported alg (HS256) is rejected even when require_signed = FALSE"
   claims <- list(sub = "user-hs256", name = "HS256 User")
   jwt_body <- make_unsigned_jwt(claims, alg = "HS256")
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -128,7 +128,7 @@ test_that("unsupported alg (PS384 not in allowed_algs) is rejected", {
   claims <- list(sub = "user-ps384", name = "PS384 User")
   jwt_body <- make_unsigned_jwt(claims, alg = "PS384")
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -159,7 +159,7 @@ test_that("alg=none is always rejected even when issuer is set and require_signe
   claims <- list(sub = "attacker", name = "Attacker Alg None")
   jwt_body <- make_unsigned_jwt(claims, alg = "none")
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -197,7 +197,7 @@ test_that("JWT with missing alg field is rejected even when require_signed = FAL
     "."
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -234,7 +234,7 @@ test_that("JWT with missing alg field is rejected when require_signed = TRUE", {
     "."
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -278,7 +278,7 @@ test_that("RS256 JWT is rejected when provider has no issuer (fail-closed)", {
     "fake-sig"
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),

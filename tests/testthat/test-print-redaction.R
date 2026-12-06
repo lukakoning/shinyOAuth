@@ -94,7 +94,7 @@ test_that("multi-redirect clients redact every displayed redirect URI", {
 
 expect_no_secret_material <- function(output, secrets) {
   for (secret in secrets) {
-    testthat::expect_false(
+    expect_false(
       grepl(secret, output, fixed = TRUE),
       info = paste("unexpected secret material in output:", secret)
     )

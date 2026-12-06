@@ -1,5 +1,5 @@
 test_that("client_secret_basic form-encodes credentials on the wire", {
-  testthat::skip_if_not_installed("webfakes")
+  skip_if_not_installed("webfakes")
 
   app <- webfakes::new_app()
   app[["post"]]("/token", function(req, res) {

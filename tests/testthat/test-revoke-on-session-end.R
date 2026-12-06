@@ -1,4 +1,4 @@
-testthat::test_that("revoke_on_session_end calls revoke_token when session ends", {
+test_that("revoke_on_session_end calls revoke_token when session ends", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -20,7 +20,7 @@ testthat::test_that("revoke_on_session_end calls revoke_token when session ends"
     list(supported = TRUE, revoked = TRUE, status = "ok")
   }
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     revoke_token = mock_revoke,
     .package = "shinyOAuth",
     {
@@ -44,7 +44,7 @@ testthat::test_that("revoke_on_session_end calls revoke_token when session ends"
           values[["token"]] <- t
           session[["flushReact"]]()
 
-          testthat::expect_true(values[["authenticated"]])
+          expect_true(values[["authenticated"]])
         }
       )
     }
@@ -52,27 +52,27 @@ testthat::test_that("revoke_on_session_end calls revoke_token when session ends"
 
   # After testServer exits, onSessionEnded callbacks are fired
   # Verify both refresh and access tokens were revoked
-  testthat::expect_length(revoke_calls, 2)
+  expect_length(revoke_calls, 2)
 
   which_values <- vapply(revoke_calls, function(x) x[["which"]], character(1))
-  testthat::expect_true("refresh" %in% which_values)
-  testthat::expect_true("access" %in% which_values)
+  expect_true("refresh" %in% which_values)
+  expect_true("access" %in% which_values)
 
   async_values <- vapply(
     revoke_calls,
     function(x) isTRUE(x[["async"]]),
     logical(1)
   )
-  testthat::expect_true(!any(async_values))
+  expect_true(!any(async_values))
 })
 
-testthat::test_that("revoke_on_session_end requires a configured revocation_url", {
+test_that("revoke_on_session_end requires a configured revocation_url", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@revocation_url <- NA_character_
 
-  testthat::expect_error(
+  expect_error(
     shiny::testServer(
       app = oauth_module_server,
       args = list(
@@ -88,11 +88,11 @@ testthat::test_that("revoke_on_session_end requires a configured revocation_url"
   )
 })
 
-testthat::test_that("revoke_on_session_end uses async only when module async = TRUE", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("mirai")
-  testthat::skip_if_not_installed("later")
+test_that("revoke_on_session_end uses async only when module async = TRUE", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("later")
 
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -118,7 +118,7 @@ testthat::test_that("revoke_on_session_end uses async only when module async = T
     list(supported = TRUE, revoked = TRUE, status = "ok")
   }
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     revoke_token = mock_revoke,
     .package = "shinyOAuth",
     {
@@ -142,22 +142,22 @@ testthat::test_that("revoke_on_session_end uses async only when module async = T
           values[["token"]] <- t
           session[["flushReact"]]()
 
-          testthat::expect_true(values[["authenticated"]])
+          expect_true(values[["authenticated"]])
         }
       )
     }
   )
 
-  testthat::expect_length(revoke_calls, 2)
+  expect_length(revoke_calls, 2)
   async_values <- vapply(
     revoke_calls,
     function(x) isTRUE(x[["async"]]),
     logical(1)
   )
-  testthat::expect_true(all(async_values))
+  expect_true(all(async_values))
 })
 
-testthat::test_that("logout propagates shiny session context to revoke_token", {
+test_that("logout propagates shiny session context to revoke_token", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -189,7 +189,7 @@ testthat::test_that("logout propagates shiny session context to revoke_token", {
     }
   ))
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     revoke_token = mock_revoke,
     .package = "shinyOAuth",
     {
@@ -219,26 +219,26 @@ testthat::test_that("logout propagates shiny session context to revoke_token", {
     }
   )
 
-  testthat::expect_length(revoke_calls, 2)
+  expect_length(revoke_calls, 2)
   for (call in revoke_calls) {
-    testthat::expect_true(isTRUE(call[["async"]]))
-    testthat::expect_false(is.null(call[["shiny_session"]]))
-    testthat::expect_identical(
+    expect_true(isTRUE(call[["async"]]))
+    expect_false(is.null(call[["shiny_session"]]))
+    expect_identical(
       call[["shiny_session"]][["token"]] %||% NA_character_,
       session_token
     )
-    testthat::expect_true(isTRUE(call[["shiny_session"]][["is_async"]]))
+    expect_true(isTRUE(call[["shiny_session"]][["is_async"]]))
   }
 
   types <- vapply(audit_events, function(e) e[["type"]] %||% "", character(1))
   logout_idx <- match("audit_logout", types)
-  testthat::expect_false(is.na(logout_idx))
-  testthat::expect_false(isTRUE(
+  expect_false(is.na(logout_idx))
+  expect_false(isTRUE(
     audit_events[[logout_idx]][["shiny_session"]][["is_async"]]
   ))
 })
 
-testthat::test_that("revoke_on_session_end does NOT call revoke_token when FALSE", {
+test_that("revoke_on_session_end does NOT call revoke_token when FALSE", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -257,7 +257,7 @@ testthat::test_that("revoke_on_session_end does NOT call revoke_token when FALSE
     list(supported = TRUE, revoked = TRUE, status = "ok")
   }
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     revoke_token = mock_revoke,
     .package = "shinyOAuth",
     {
@@ -281,7 +281,7 @@ testthat::test_that("revoke_on_session_end does NOT call revoke_token when FALSE
           values[["token"]] <- t
           session[["flushReact"]]()
 
-          testthat::expect_true(values[["authenticated"]])
+          expect_true(values[["authenticated"]])
         }
       )
     }
@@ -289,10 +289,10 @@ testthat::test_that("revoke_on_session_end does NOT call revoke_token when FALSE
 
   # No revoke calls should have been made on session end
 
-  testthat::expect_length(revoke_calls, 0)
+  expect_length(revoke_calls, 0)
 })
 
-testthat::test_that("revoke_on_session_end skips revoke if no token present", {
+test_that("revoke_on_session_end skips revoke if no token present", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -311,7 +311,7 @@ testthat::test_that("revoke_on_session_end skips revoke if no token present", {
     list(supported = TRUE, revoked = TRUE, status = "ok")
   }
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     revoke_token = mock_revoke,
     .package = "shinyOAuth",
     {
@@ -326,18 +326,18 @@ testthat::test_that("revoke_on_session_end skips revoke if no token present", {
         ),
         expr = {
           # No token set - user never authenticated
-          testthat::expect_null(values[["token"]])
-          testthat::expect_false(values[["authenticated"]])
+          expect_null(values[["token"]])
+          expect_false(values[["authenticated"]])
         }
       )
     }
   )
 
   # No revoke calls since there was no token
-  testthat::expect_length(revoke_calls, 0)
+  expect_length(revoke_calls, 0)
 })
 
-testthat::test_that("revoke_on_session_end emits audit event", {
+test_that("revoke_on_session_end emits audit event", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -363,7 +363,7 @@ testthat::test_that("revoke_on_session_end emits audit event", {
 
   session_token <- NULL
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     revoke_token = mock_revoke,
     .package = "shinyOAuth",
     {
@@ -395,24 +395,24 @@ testthat::test_that("revoke_on_session_end emits audit event", {
 
   # Find the session_ended_revoke audit event
   types <- vapply(audit_events, function(e) e[["type"]] %||% "", character(1))
-  testthat::expect_true("audit_session_ended_revoke" %in% types)
+  expect_true("audit_session_ended_revoke" %in% types)
 
-  testthat::expect_true(is.character(session_token) && nzchar(session_token))
+  expect_true(is.character(session_token) && nzchar(session_token))
   idx <- match("audit_session_ended_revoke", types)
   ev <- audit_events[[idx]]
   seen <- (ev[["shiny_session"]] %||% list())[["session_token_digest"]] %||%
     NA_character_
-  testthat::expect_identical(
+  expect_identical(
     seen,
     shinyOAuth:::string_digest(session_token)
   )
-  testthat::expect_null((ev[["shiny_session"]] %||% list())[["token"]])
-  testthat::expect_false(isTRUE((ev[["shiny_session"]] %||% list())[[
+  expect_null((ev[["shiny_session"]] %||% list())[["token"]])
+  expect_false(isTRUE((ev[["shiny_session"]] %||% list())[[
     "is_async"
   ]]))
 })
 
-testthat::test_that("session_ended event is emitted even without revoke_on_session_end", {
+test_that("session_ended event is emitted even without revoke_on_session_end", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -445,24 +445,24 @@ testthat::test_that("session_ended event is emitted even without revoke_on_sessi
       values[["token"]] <- t
       session[["flushReact"]]()
 
-      testthat::expect_true(values[["authenticated"]])
+      expect_true(values[["authenticated"]])
     }
   )
 
   # Find the session_ended audit event (should always be emitted)
   types <- vapply(audit_events, function(e) e[["type"]] %||% "", character(1))
-  testthat::expect_true("audit_session_ended" %in% types)
+  expect_true("audit_session_ended" %in% types)
 
   # Verify session_ended contains was_authenticated = TRUE
   idx <- match("audit_session_ended", types)
   ev <- audit_events[[idx]]
-  testthat::expect_true(isTRUE(ev[["was_authenticated"]]))
-  testthat::expect_false(isTRUE((ev[["shiny_session"]] %||% list())[[
+  expect_true(isTRUE(ev[["was_authenticated"]]))
+  expect_false(isTRUE((ev[["shiny_session"]] %||% list())[[
     "is_async"
   ]]))
 })
 
-testthat::test_that("authenticated_changed event is emitted on token set", {
+test_that("authenticated_changed event is emitted on token set", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -485,7 +485,7 @@ testthat::test_that("authenticated_changed event is emitted on token set", {
     ),
     expr = {
       # Initially not authenticated
-      testthat::expect_false(values[["authenticated"]])
+      expect_false(values[["authenticated"]])
 
       # Seed a valid token -> should trigger authenticated_changed
       t <- OAuthToken(
@@ -497,13 +497,13 @@ testthat::test_that("authenticated_changed event is emitted on token set", {
       values[["token"]] <- t
       session[["flushReact"]]()
 
-      testthat::expect_true(values[["authenticated"]])
+      expect_true(values[["authenticated"]])
     }
   )
 
   # Find the authenticated_changed audit event
   types <- vapply(audit_events, function(e) e[["type"]] %||% "", character(1))
-  testthat::expect_true("audit_authenticated_changed" %in% types)
+  expect_true("audit_authenticated_changed" %in% types)
 
   # Verify at least one change to TRUE was emitted
   auth_changed_events <- audit_events[types == "audit_authenticated_changed"]
@@ -514,5 +514,5 @@ testthat::test_that("authenticated_changed event is emitted on token set", {
     },
     logical(1)
   )
-  testthat::expect_true(any(to_true))
+  expect_true(any(to_true))
 })

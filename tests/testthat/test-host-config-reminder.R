@@ -4,7 +4,7 @@ test_that("no host reminder when allowlist configured", {
     shinyOAuth.allowed_hosts = c(".example.com", "api.example.com")
   ))
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     .package = "shinyOAuth",
     .is_test = function() FALSE,
     .is_interactive = function() FALSE,

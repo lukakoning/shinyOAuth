@@ -1,12 +1,12 @@
-testthat::test_that("Keycloak runner bounds pull retries and preserves later failures", {
-  script_path <- testthat::test_path(
+test_that("Keycloak runner bounds pull retries and preserves later failures", {
+  script_path <- test_path(
     "..",
     "..",
     "integration",
     "keycloak",
     "run-integration.sh"
   )
-  testthat::skip_if_not(
+  skip_if_not(
     file.exists(script_path),
     "Integration runner unavailable"
   )
@@ -15,9 +15,9 @@ testthat::test_that("Keycloak runner bounds pull retries and preserves later fai
     # Use Git Bash rather than the Windows launcher for WSL.
     bash <- file.path(Sys.getenv("ProgramFiles"), "Git", "bin", "bash.exe")
   }
-  testthat::skip_if(!nzchar(bash) || !file.exists(bash), "Bash is required")
+  skip_if(!nzchar(bash) || !file.exists(bash), "Bash is required")
   fixture <- normalizePath(
-    testthat::test_path("..", "keycloak-runner-fixture.sh"),
+    test_path("..", "keycloak-runner-fixture.sh"),
     winslash = "/"
   )
   for (scenario in list(
@@ -53,7 +53,7 @@ testthat::test_that("Keycloak runner bounds pull retries and preserves later fai
     } else {
       scenario[["test"]]
     }
-    testthat::expect_identical(
+    expect_identical(
       result[["status"]],
       expected_status,
       info = result[["stderr"]]
@@ -77,27 +77,27 @@ testthat::test_that("Keycloak runner bounds pull retries and preserves later fai
     }
     if (expected_status != 0L) {
       expected <- c(expected, "docker compose logs --no-color")
-      testthat::expect_identical(
+      expect_identical(
         readLines(file.path(script_dir, ".generated", "keycloak-compose.log")),
         "synthetic Docker logs"
       )
     }
-    testthat::expect_identical(
+    expect_identical(
       readLines(log),
       c(expected, "docker compose down -v")
     )
   }
 })
 
-testthat::test_that("Keycloak clients use exact local redirect registrations", {
-  fixture_path <- testthat::test_path(
+test_that("Keycloak clients use exact local redirect registrations", {
+  fixture_path <- test_path(
     "..",
     "..",
     "integration",
     "keycloak",
     "realm-shinyoauth.json"
   )
-  testthat::skip_if_not(
+  skip_if_not(
     file.exists(fixture_path),
     "Integration fixture unavailable"
   )
@@ -122,10 +122,10 @@ testthat::test_that("Keycloak clients use exact local redirect registrations", {
     "http://127.0.0.1:8100"
   )
 
-  testthat::expect_true(length(redirects) > 0L)
-  testthat::expect_true(all(redirects %in% allowed_redirects))
-  testthat::expect_false(any(grepl("*", redirects, fixed = TRUE)))
-  testthat::expect_true(length(origins) > 0L)
-  testthat::expect_true(all(origins %in% allowed_origins))
-  testthat::expect_false(any(origins == "+"))
+  expect_true(length(redirects) > 0L)
+  expect_true(all(redirects %in% allowed_redirects))
+  expect_false(any(grepl("*", redirects, fixed = TRUE)))
+  expect_true(length(origins) > 0L)
+  expect_true(all(origins %in% allowed_origins))
+  expect_false(any(origins == "+"))
 })

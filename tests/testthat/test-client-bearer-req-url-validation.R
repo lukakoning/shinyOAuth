@@ -176,7 +176,7 @@ test_that("resource_req rejects NULL and non-string URLs", {
   )
 })
 test_that("resource helpers reject invalid check_url before attaching credentials", {
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     build_client_bearer_authorized_request = function(...) {
       stop("credentials must not be attached")
     },

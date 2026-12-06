@@ -14,7 +14,7 @@ test_that("get_userinfo rejects JSON response missing sub for OIDC provider", {
   })
   on.exit(options(shinyOAuth.audit_hook = old_hook), add = TRUE)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -51,7 +51,7 @@ test_that("get_userinfo rejects JSON response with empty sub for OIDC provider",
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -78,7 +78,7 @@ test_that("get_userinfo accepts JSON response with sub for OIDC provider", {
   cli@provider@userinfo_url <- "https://example.com/userinfo"
   cli@provider@issuer <- "https://issuer.example.com"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -118,7 +118,7 @@ test_that("get_userinfo rejects direct OAuthToken calls with mismatched sub", {
     userinfo = list()
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -157,7 +157,7 @@ test_that("get_userinfo fails closed for direct raw-token calls when required", 
   cli@provider@userinfo_required <- TRUE
   cli@provider@userinfo_id_token_match <- TRUE
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -185,7 +185,7 @@ test_that("get_userinfo allows missing sub when issuer-driven OIDC is off", {
   cli@provider@issuer <- "https://example.com"
   cli@provider@infer_oidc_from_issuer <- FALSE
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -279,7 +279,7 @@ test_that("get_userinfo rejects signed JWT missing sub for OIDC provider", {
   })
   on.exit(options(shinyOAuth.audit_hook = old_hook), add = TRUE)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),

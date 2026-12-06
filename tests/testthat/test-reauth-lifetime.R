@@ -1,4 +1,4 @@
-testthat::test_that("SMART OIDC rejects unsupported reauthentication ages at startup", {
+test_that("SMART OIDC rejects unsupported reauthentication ages at startup", {
   for (identity in c("openid", "fhirUser")) {
     client <- smart_client(
       smart_client_fixture(oidc = TRUE),
@@ -8,7 +8,7 @@ testthat::test_that("SMART OIDC rejects unsupported reauthentication ages at sta
       identity = identity
     )
 
-    testthat::expect_error(
+    expect_error(
       oauth_module_server(
         "auth", client, auto_redirect = FALSE, reauth_after_seconds = 60
       ),
@@ -27,14 +27,14 @@ testthat::test_that("SMART OIDC rejects unsupported reauthentication ages at sta
           reauth_after_seconds = if (indefinite) 60 else NULL
         ),
         expr = {
-          testthat::expect_null(values[["token"]])
+          expect_null(values[["token"]])
         }
       )
     }
   }
 })
 
-testthat::test_that("SMART without identity can reauthorize after its local lifetime", {
+test_that("SMART without identity can reauthorize after its local lifetime", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
   client <- smart_client(
     smart_client_fixture(), "example", "https://app.example/callback",
@@ -57,18 +57,18 @@ testthat::test_that("SMART without identity can reauthorize after its local life
       )
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "reauth_required")
+      expect_identical(values[["error"]], "reauth_required")
       url <- values[["build_auth_url"]]()
-      testthat::expect_true(is_valid_string(url))
-      testthat::expect_true(is.na(parse_query_param(url, "max_age")))
-      testthat::expect_identical(values[["error"]], "reauth_required")
+      expect_true(is_valid_string(url))
+      expect_true(is.na(parse_query_param(url, "max_age")))
+      expect_identical(values[["error"]], "reauth_required")
     }
   )
 })
 
-testthat::test_that("token refresh does not extend reauthentication lifetime", {
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("later")
+test_that("token refresh does not extend reauthentication lifetime", {
+  skip_if_not_installed("promises")
+  skip_if_not_installed("later")
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   for (async_mode in c(FALSE, TRUE)) {
@@ -94,7 +94,7 @@ testthat::test_that("token refresh does not extend reauthentication lifetime", {
           expires_at = as.numeric(Sys.time()) + 10000
         )
 
-        testthat::with_mocked_bindings(
+        with_mocked_bindings(
           refresh_token_dispatch = function(...) {
             if (isTRUE(async_mode)) {
               promises::promise_resolve(refreshed)
@@ -117,18 +117,18 @@ testthat::test_that("token refresh does not extend reauthentication lifetime", {
           }
         )
 
-        testthat::expect_identical(
+        expect_identical(
           values[["auth_started_at"]],
           auth_started_at,
           info = paste("async =", async_mode)
         )
-        testthat::expect_identical(values[["token"]]@access_token, "refreshed")
+        expect_identical(values[["token"]]@access_token, "refreshed")
       }
     )
   }
 })
 
-testthat::test_that("OIDC reauthentication sends and binds max_age zero", {
+test_that("OIDC reauthentication sends and binds max_age zero", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = TRUE)
@@ -149,21 +149,21 @@ testthat::test_that("OIDC reauthentication sends and binds max_age zero", {
       )
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "reauth_required")
+      expect_identical(values[["error"]], "reauth_required")
       url <- values[["build_auth_url"]]()
       state <- parse_query_param(url, "state")
       payload <- shinyOAuth:::state_payload_decrypt_validate(cli, state)
 
-      testthat::expect_identical(
+      expect_identical(
         parse_query_param(url, "max_age", decode = TRUE),
         "0"
       )
-      testthat::expect_equal(payload[["max_age"]], 0)
+      expect_equal(payload[["max_age"]], 0)
     }
   )
 })
 
-testthat::test_that("OAuth-only reauthentication remains a local lifetime", {
+test_that("OAuth-only reauthentication remains a local lifetime", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -184,9 +184,9 @@ testthat::test_that("OAuth-only reauthentication remains a local lifetime", {
       )
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "reauth_required")
+      expect_identical(values[["error"]], "reauth_required")
       url <- values[["build_auth_url"]]()
-      testthat::expect_true(is.na(parse_query_param(
+      expect_true(is.na(parse_query_param(
         url,
         "max_age",
         decode = TRUE
@@ -195,7 +195,7 @@ testthat::test_that("OAuth-only reauthentication remains a local lifetime", {
   )
 })
 
-testthat::test_that("large reauthentication lifetimes format safely", {
+test_that("large reauthentication lifetimes format safely", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   lifetime <- as.double(.Machine[["integer.max"]]) + 1
@@ -215,9 +215,9 @@ testthat::test_that("large reauthentication lifetimes format safely", {
         expires_at = as.numeric(Sys.time()) + 3600
       )
 
-      testthat::expect_no_warning(session[["flushReact"]]())
-      testthat::expect_identical(values[["error"]], "reauth_required")
-      testthat::expect_identical(
+      expect_no_warning(session[["flushReact"]]())
+      expect_identical(values[["error"]], "reauth_required")
+      expect_identical(
         values[["error_description"]],
         "Reauthentication required after 2147483648 seconds"
       )
@@ -225,7 +225,7 @@ testthat::test_that("large reauthentication lifetimes format safely", {
   )
 })
 
-testthat::test_that("validated auth_time starts the reauthentication lifetime", {
+test_that("validated auth_time starts the reauthentication lifetime", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -248,7 +248,7 @@ testthat::test_that("validated auth_time starts the reauthentication lifetime", 
       url <- values[["build_auth_url"]]()
       state <- parse_query_param(url, "state")
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         handle_callback = function(...) token,
         .package = "shinyOAuth",
         {
@@ -256,8 +256,8 @@ testthat::test_that("validated auth_time starts the reauthentication lifetime", 
         }
       )
 
-      testthat::expect_identical(values[["auth_started_at"]], auth_time)
-      testthat::expect_identical(
+      expect_identical(values[["auth_started_at"]], auth_time)
+      expect_identical(
         values[["token"]]@access_token,
         "with-auth-time"
       )
@@ -265,10 +265,10 @@ testthat::test_that("validated auth_time starts the reauthentication lifetime", 
   )
 })
 
-testthat::test_that("transaction max_age requires a validated ID token", {
+test_that("transaction max_age requires a validated ID token", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
 
-  testthat::expect_error(
+  expect_error(
     shinyOAuth:::verify_token_set(
       cli,
       token_set = list(

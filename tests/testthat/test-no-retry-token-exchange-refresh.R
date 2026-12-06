@@ -23,7 +23,7 @@ test_that("bounded transport gives httr2 exactly one attempt", {
 test_that("req_with_retry(idempotent = FALSE) does not retry on transport error", {
   req <- httr2::request("https://example.com/token")
   attempts <- 0
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_perform = function(request, ...) {
       attempts <<- attempts + 1
       stop("connection reset")
@@ -42,7 +42,7 @@ test_that("req_with_retry(idempotent = FALSE) does not retry on transport error"
 test_that("req_with_retry(idempotent = FALSE) returns 500 without retrying", {
   req <- httr2::request("https://example.com/token")
   attempts <- 0
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_perform = function(request, ...) {
       attempts <<- attempts + 1
       httr2::response(
@@ -64,7 +64,7 @@ test_that("req_with_retry(idempotent = FALSE) returns 500 without retrying", {
 test_that("req_with_retry(idempotent = FALSE) returns success on first attempt", {
   req <- httr2::request("https://example.com/token")
   attempts <- 0
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_perform = function(request, ...) {
       attempts <<- attempts + 1
       httr2::response(
@@ -86,7 +86,7 @@ test_that("req_with_retry(idempotent = TRUE) still retries (default behavior)", 
   req <- httr2::request("https://example.com/userinfo")
   attempts <- 0
   sleeps <- numeric()
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_perform = function(request, ...) {
       attempts <<- attempts + 1
       if (attempts < 2) {
@@ -101,7 +101,7 @@ test_that("req_with_retry(idempotent = TRUE) still retries (default behavior)", 
     },
     .package = "httr2"
   )
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     Sys.sleep = function(time) {
       sleeps <<- c(sleeps, time)
       invisible(NULL)
@@ -120,7 +120,7 @@ test_that("swap_code_for_token_set does not retry: server committed, response lo
   client <- make_test_client(use_pkce = TRUE)
   attempts <- 0
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     req_with_retry = function(req, idempotent = TRUE) {
       attempts <<- attempts + 1
       # Verify the call site passes idempotent = FALSE
@@ -163,7 +163,7 @@ test_that("refresh_token does not retry: server rotated token, response lost", {
   )
   attempts <- 0
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     req_with_retry = function(req, idempotent = TRUE) {
       attempts <<- attempts + 1
       # Verify the call site passes idempotent = FALSE
@@ -199,8 +199,8 @@ test_that("refresh_token does not retry: server rotated token, response lost", {
 # ---- Webfakes integration: token exchange single-attempt ----
 
 test_that("token exchange hits server exactly once (webfakes)", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   app <- webfakes::new_app()
   app[["locals"]][["attempts"]] <- 0
@@ -251,8 +251,8 @@ test_that("token exchange hits server exactly once (webfakes)", {
 })
 
 test_that("idempotent request retries 500 as before (webfakes control)", {
-  testthat::skip_if_not_installed("webfakes")
-  testthat::skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_on_cran()
 
   app <- webfakes::new_app()
   app[["locals"]][["attempts"]] <- 0

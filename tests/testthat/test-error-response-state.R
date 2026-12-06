@@ -2,7 +2,7 @@
 # When OAuth provider returns ?error=... with a state parameter, the module
 # should consume the state from the state store to reduce stale entries.
 
-testthat::test_that("error response with state consumes state from store", {
+test_that("error response with state consumes state from store", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
@@ -25,37 +25,37 @@ testthat::test_that("error response with state consumes state from store", {
       # Build auth URL to populate state store
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
-      testthat::expect_true(is.character(enc) && nzchar(enc))
+      expect_true(is.character(enc) && nzchar(enc))
 
       # Verify state is in store before error response
       payload <- shinyOAuth:::state_payload_decrypt_validate(cli, enc)
       key <- shinyOAuth:::state_cache_key(payload[["state"]])
       before <- cli@state_store[["get"]](key, missing = NULL)
-      testthat::expect_false(is.null(before))
+      expect_false(is.null(before))
 
       # Simulate provider error response with state
       values[[".process_query"]](paste0("?error=access_denied&state=", enc))
       session[["flushReact"]]()
 
       # Error should be surfaced
-      testthat::expect_identical(values[["error"]], "access_denied")
-      testthat::expect_false(values[["authenticated"]])
+      expect_identical(values[["error"]], "access_denied")
+      expect_false(values[["authenticated"]])
 
       # State should be consumed from store
       after <- cli@state_store[["get"]](key, missing = NULL)
-      testthat::expect_null(after)
+      expect_null(after)
     }
   )
 
   # Check audit event was emitted (type field has "audit_" prefix)
   event_types <- vapply(events, function(e) e[["type"]] %||% "", character(1))
-  testthat::expect_true(
+  expect_true(
     "audit_error_state_consumed" %in% event_types,
     info = "Expected audit_error_state_consumed audit event"
   )
 })
 
-testthat::test_that("unsolicited error response without state is rejected as invalid_state", {
+test_that("unsolicited error response without state is rejected as invalid_state", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -75,14 +75,14 @@ testthat::test_that("unsolicited error response without state is rejected as inv
       )
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "invalid_state")
-      testthat::expect_match(values[["error_description"]] %||% "", "state")
-      testthat::expect_false(values[["authenticated"]])
+      expect_identical(values[["error"]], "invalid_state")
+      expect_match(values[["error_description"]] %||% "", "state")
+      expect_false(values[["authenticated"]])
     }
   )
 })
 
-testthat::test_that("error response with state waits for browser_token before validation", {
+test_that("error response with state waits for browser_token before validation", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   # Do NOT skip browser token for this test
   withr::local_options(list(shinyOAuth.skip_browser_token = FALSE))
@@ -98,7 +98,7 @@ testthat::test_that("error response with state waits for browser_token before va
     ),
     expr = {
       # Initially no browser token
-      testthat::expect_null(values[["browser_token"]])
+      expect_null(values[["browser_token"]])
 
       state_browser_token <- valid_browser_token()
 
@@ -138,47 +138,47 @@ testthat::test_that("error response with state waits for browser_token before va
       session[["flushReact"]]()
 
       # Error should be deferred until the browser token arrives.
-      testthat::expect_null(values[["error"]])
-      testthat::expect_null(values[["error_description"]])
-      testthat::expect_type(values[["pending_callback"]], "list")
-      testthat::expect_identical(
+      expect_null(values[["error"]])
+      expect_null(values[["error_description"]])
+      expect_type(values[["pending_callback"]], "list")
+      expect_identical(
         values[["pending_callback"]][["type"]],
         "error"
       )
-      testthat::expect_identical(
+      expect_identical(
         values[["pending_callback"]][["error_uri"]],
         "https://example.com/help/access_denied"
       )
-      testthat::expect_false(values[["authenticated"]])
+      expect_false(values[["authenticated"]])
 
       # State should remain present until the deferred callback resumes.
       still_present <- cli@state_store[["get"]](key, missing = NULL)
-      testthat::expect_false(is.null(still_present))
+      expect_false(is.null(still_present))
 
       # Once the browser token arrives, the deferred error should resume.
       session[["setInputs"]](shinyOAuth_sid = state_browser_token)
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "access_denied")
-      testthat::expect_match(values[["error_description"]] %||% "", "Nope")
-      testthat::expect_identical(
+      expect_identical(values[["error"]], "access_denied")
+      expect_match(values[["error_description"]] %||% "", "Nope")
+      expect_identical(
         values[["error_uri"]],
         "https://example.com/help/access_denied"
       )
-      testthat::expect_null(values[["pending_callback"]])
+      expect_null(values[["pending_callback"]])
 
       # A completed error retires its binding; rejected callbacks below must
       # leave the pending transaction available instead.
-      testthat::expect_null(values[["browser_token"]])
+      expect_null(values[["browser_token"]])
 
       # State should be consumed after successful browser-token validation.
       after <- cli@state_store[["get"]](key, missing = NULL)
-      testthat::expect_null(after)
+      expect_null(after)
     }
   )
 })
 
-testthat::test_that("error response with mismatched browser_token is rejected as invalid_state", {
+test_that("error response with mismatched browser_token is rejected as invalid_state", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = FALSE))
 
@@ -198,7 +198,7 @@ testthat::test_that("error response with mismatched browser_token is rejected as
       auto_redirect = FALSE
     ),
     expr = {
-      testthat::expect_null(values[["browser_token"]])
+      expect_null(values[["browser_token"]])
 
       state_browser_token <- valid_browser_token()
       wrong_browser_token <- paste(rep("cd", 64), collapse = "")
@@ -228,42 +228,42 @@ testthat::test_that("error response with mismatched browser_token is rejected as
       values[[".process_query"]](paste0("?error=access_denied&state=", enc))
       session[["flushReact"]]()
 
-      testthat::expect_type(values[["pending_callback"]], "list")
-      testthat::expect_identical(
+      expect_type(values[["pending_callback"]], "list")
+      expect_identical(
         values[["pending_callback"]][["type"]],
         "error"
       )
 
       still_present <- cli@state_store[["get"]](key, missing = NULL)
-      testthat::expect_false(is.null(still_present))
+      expect_false(is.null(still_present))
 
       session[["setInputs"]](shinyOAuth_sid = wrong_browser_token)
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "invalid_state")
-      testthat::expect_match(
+      expect_identical(values[["error"]], "invalid_state")
+      expect_match(
         values[["error_description"]] %||% "",
         "Browser token mismatch|browser token"
       )
-      testthat::expect_null(values[["error_uri"]])
-      testthat::expect_null(values[["pending_callback"]])
-      testthat::expect_false(values[["authenticated"]])
+      expect_null(values[["error_uri"]])
+      expect_null(values[["pending_callback"]])
+      expect_false(values[["authenticated"]])
 
       # Browser-token rejection must not burn the pending login state.
-      testthat::expect_identical(values[["browser_token"]], wrong_browser_token)
+      expect_identical(values[["browser_token"]], wrong_browser_token)
       after <- cli@state_store[["get"]](key, missing = NULL)
-      testthat::expect_false(is.null(after))
+      expect_false(is.null(after))
     }
   )
 
   event_types <- vapply(events, function(e) e[["type"]] %||% "", character(1))
-  testthat::expect_true(
+  expect_true(
     "audit_callback_validation_failed" %in% event_types,
     info = "Expected audit_callback_validation_failed on browser-token mismatch"
   )
 })
 
-testthat::test_that("error response without state is rejected after login initiation", {
+test_that("error response without state is rejected after login initiation", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -288,18 +288,18 @@ testthat::test_that("error response without state is rejected after login initia
       values[[".process_query"]]("?error=access_denied")
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "invalid_state")
-      testthat::expect_match(values[["error_description"]] %||% "", "state")
-      testthat::expect_false(values[["authenticated"]])
+      expect_identical(values[["error"]], "invalid_state")
+      expect_match(values[["error_description"]] %||% "", "state")
+      expect_false(values[["authenticated"]])
 
       # Existing valid state must remain untouched because callback was invalid.
       still_present <- cli@state_store[["get"]](key, missing = NULL)
-      testthat::expect_false(is.null(still_present))
+      expect_false(is.null(still_present))
     }
   )
 })
 
-testthat::test_that("state consumption failure rejects callback as invalid_state", {
+test_that("state consumption failure rejects callback as invalid_state", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -333,21 +333,21 @@ testthat::test_that("state consumption failure rejects callback as invalid_state
       values[[".process_query"]](paste0("?error=consent_required&state=", enc))
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "invalid_state")
-      testthat::expect_match(values[["error_description"]] %||% "", "state")
-      testthat::expect_false(values[["authenticated"]])
+      expect_identical(values[["error"]], "invalid_state")
+      expect_match(values[["error_description"]] %||% "", "state")
+      expect_false(values[["authenticated"]])
     }
   )
 
   # Check that consumption failure was audited (type field has "audit_" prefix)
   event_types <- vapply(events, function(e) e[["type"]] %||% "", character(1))
-  testthat::expect_true(
+  expect_true(
     "audit_error_state_consumption_failed" %in% event_types,
     info = "Expected audit_error_state_consumption_failed audit event"
   )
 })
 
-testthat::test_that("error response with invalid state is rejected as invalid_state", {
+test_that("error response with invalid state is rejected as invalid_state", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -374,21 +374,21 @@ testthat::test_that("error response with invalid state is rejected as invalid_st
       )
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "invalid_state")
-      testthat::expect_match(values[["error_description"]] %||% "", "state")
-      testthat::expect_false(values[["authenticated"]])
+      expect_identical(values[["error"]], "invalid_state")
+      expect_match(values[["error_description"]] %||% "", "state")
+      expect_false(values[["authenticated"]])
     }
   )
 
   # Check that consumption failure was audited (type field has "audit_" prefix)
   event_types <- vapply(events, function(e) e[["type"]] %||% "", character(1))
-  testthat::expect_true(
+  expect_true(
     "audit_error_state_consumption_failed" %in% event_types,
     info = "Expected audit_error_state_consumption_failed audit event for invalid state"
   )
 })
 
-testthat::test_that("error response with error_description preserves it", {
+test_that("error response with error_description preserves it", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -416,13 +416,13 @@ testthat::test_that("error response with error_description preserves it", {
       values[[".process_query"]](query)
       session[["flushReact"]]()
 
-      testthat::expect_identical(values[["error"]], "temporarily_unavailable")
-      testthat::expect_match(values[["error_description"]], "Try again later")
+      expect_identical(values[["error"]], "temporarily_unavailable")
+      expect_match(values[["error_description"]], "Try again later")
     }
   )
 })
 
-testthat::test_that("error response with valid state never triggers login", {
+test_that("error response with valid state never triggers login", {
   # This test ensures that even with a completely valid state (that could
 
   # otherwise be used for login), an error response does NOT result in
@@ -443,35 +443,35 @@ testthat::test_that("error response with valid state never triggers login", {
       # Build auth URL to populate state store with valid state
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
-      testthat::expect_true(is.character(enc) && nzchar(enc))
+      expect_true(is.character(enc) && nzchar(enc))
 
       # Verify state is valid and in store
       payload <- shinyOAuth:::state_payload_decrypt_validate(cli, enc)
       key <- shinyOAuth:::state_cache_key(payload[["state"]])
       state_entry <- cli@state_store[["get"]](key, missing = NULL)
-      testthat::expect_false(is.null(state_entry))
+      expect_false(is.null(state_entry))
 
       # Process error response (even though state is perfectly valid)
       values[[".process_query"]](paste0("?error=access_denied&state=", enc))
       session[["flushReact"]]()
 
       # CRITICAL: No token should be set
-      testthat::expect_null(values[["token"]])
+      expect_null(values[["token"]])
 
       # CRITICAL: authenticated must be FALSE
-      testthat::expect_false(values[["authenticated"]])
+      expect_false(values[["authenticated"]])
 
       # Error should be surfaced
-      testthat::expect_identical(values[["error"]], "access_denied")
+      expect_identical(values[["error"]], "access_denied")
 
       # State should be consumed (cleanup) but not used for login
       after <- cli@state_store[["get"]](key, missing = NULL)
-      testthat::expect_null(after)
+      expect_null(after)
     }
   )
 })
 
-testthat::test_that("error response does not trigger token exchange", {
+test_that("error response does not trigger token exchange", {
   # Ensure that swap_code_for_token_set is NEVER called for error responses
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
 
@@ -491,7 +491,7 @@ testthat::test_that("error response does not trigger token exchange", {
       url <- values[["build_auth_url"]]()
       enc <- parse_query_param(url, "state")
 
-      testthat::with_mocked_bindings(
+      with_mocked_bindings(
         swap_code_for_token_set = function(client, code, code_verifier) {
           token_exchange_called <<- TRUE
           list(access_token = "should_not_be_called", expires_in = 3600)
@@ -505,12 +505,12 @@ testthat::test_that("error response does not trigger token exchange", {
       )
 
       # Token exchange should NOT have been called
-      testthat::expect_false(token_exchange_called)
+      expect_false(token_exchange_called)
 
       # Confirm error state, not authenticated
-      testthat::expect_identical(values[["error"]], "server_error")
-      testthat::expect_null(values[["token"]])
-      testthat::expect_false(values[["authenticated"]])
+      expect_identical(values[["error"]], "server_error")
+      expect_null(values[["token"]])
+      expect_false(values[["authenticated"]])
     }
   )
 })

@@ -54,7 +54,7 @@ test_that("UserInfo JWT with unsupported crit header is rejected", {
     claims
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = mock_jwt_response(jwt_body),
     .package = "shinyOAuth"
   )
@@ -75,7 +75,7 @@ test_that("UserInfo JWT with multiple unsupported crit entries is rejected", {
     claims
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = mock_jwt_response(jwt_body),
     .package = "shinyOAuth"
   )
@@ -96,7 +96,7 @@ test_that("UserInfo JWT with malformed crit (number) is rejected", {
     claims
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = mock_jwt_response(jwt_body),
     .package = "shinyOAuth"
   )
@@ -117,7 +117,7 @@ test_that("UserInfo JWT with malformed crit (empty array) is rejected", {
     claims
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = mock_jwt_response(jwt_body),
     .package = "shinyOAuth"
   )
@@ -147,7 +147,7 @@ test_that("UserInfo signed JWT without crit header still passes", {
 
   cli <- make_userinfo_client()
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = mock_jwt_response(jwt_body),
     fetch_jwks = function(...) jwks,
     .package = "shinyOAuth"
@@ -183,7 +183,7 @@ test_that("UserInfo JWT triggers JWKS refresh when kid misses initially", {
   cli <- make_userinfo_client()
 
   fetch_call_count <- 0L
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = mock_jwt_response(jwt_body),
     fetch_jwks = function(...) {
       fetch_call_count <<- fetch_call_count + 1L
@@ -227,7 +227,7 @@ test_that("UserInfo JWT refreshes rotated material with the same kid", {
   cli <- make_userinfo_client()
   fetches <- 0L
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = mock_jwt_response(jwt_body),
     fetch_jwks = function(..., force_refresh = FALSE) {
       fetches <<- fetches + 1L
@@ -252,7 +252,7 @@ test_that("UserInfo JWT fails closed when JWKS refresh is rate-limited", {
 
   # JWKS never contains the right kid, and refresh is rate-limited
   stale_jwks <- list(keys = list())
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = mock_jwt_response(jwt_body),
     fetch_jwks = function(...) stale_jwks,
     jwks_force_refresh_allowed = function(...) FALSE,
@@ -278,7 +278,7 @@ test_that("UserInfo JWT attempts throttled JWKS recovery when kid is NULL", {
   # JWKS remains empty after refresh, so verification must still fail.
   stale_jwks <- list(keys = list())
   refresh_called <- FALSE
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = mock_jwt_response(jwt_body),
     fetch_jwks = function(...) stale_jwks,
     jwks_force_refresh_allowed = function(...) {

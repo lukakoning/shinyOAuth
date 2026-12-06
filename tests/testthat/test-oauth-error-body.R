@@ -217,7 +217,7 @@ test_that("swap_code_for_token_set surfaces structured error on 400", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -248,7 +248,7 @@ test_that("swap_code_for_token_set rejects oversized error bodies", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   withr::local_options(list(shinyOAuth.max_body_bytes = 1024))
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_dpop_retry = function(req, client, idempotent = FALSE) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -278,7 +278,7 @@ test_that("refresh_token surfaces structured error on 400", {
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),

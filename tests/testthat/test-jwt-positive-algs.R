@@ -30,10 +30,10 @@ test_that("signature verification rejects cryptographic backend errors", {
 
 for (test_alg in c("Ed25519", "EdDSA", "RS256")) {
   test_that(paste("validate_id_token accepts a valid", test_alg, "JWT"), {
-    testthat::skip_if_not_installed("jose")
+    skip_if_not_installed("jose")
     use_eddsa <- test_alg %in% c("Ed25519", "EdDSA")
     if (use_eddsa) {
-      testthat::skip_if_not_installed("sodium")
+      skip_if_not_installed("sodium")
     }
     kp <- if (use_eddsa) {
       secret <- sodium::sig_keygen()
@@ -121,7 +121,7 @@ for (test_alg in c("Ed25519", "EdDSA", "RS256")) {
       )
     }
 
-    expect_silent(testthat::with_mocked_bindings(
+    expect_silent(with_mocked_bindings(
       fetch_jwks = function(
         issuer,
         jwks_cache,
@@ -204,7 +204,7 @@ test_that("validate_id_token rejects a signed lowercase alg", {
   )
 
   expect_error(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       fetch_jwks = function(...) list(keys = list(jwk)),
       .package = "shinyOAuth",
       shinyOAuth:::validate_id_token(client, token)
@@ -215,7 +215,7 @@ test_that("validate_id_token rejects a signed lowercase alg", {
 })
 
 test_that("unlabelled RSA keys use a trusted algorithm binding", {
-  testthat::skip_if_not_installed("jose")
+  skip_if_not_installed("jose")
 
   rsa <- openssl::rsa_keygen(bits = 2048)
   priv_jwk_json <- write_test_jwk(rsa)
@@ -258,7 +258,7 @@ test_that("unlabelled RSA keys use a trusted algorithm binding", {
       kid = pub_jwk[["kid"]]
     )
 
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       fetch_jwks = function(
         issuer,
         jwks_cache,
@@ -274,7 +274,7 @@ test_that("unlabelled RSA keys use a trusted algorithm binding", {
         pub <- jose::read_jwk(jsonlite::toJSON(pub_jwk, auto_unbox = TRUE))
         dec <- try(jose::jwt_decode_sig(id_token, pub), silent = TRUE)
         if (inherits(dec, "try-error")) {
-          testthat::fail(
+          fail(
             paste("Local jose::jwt_decode_sig failed for", alg)
           )
         }

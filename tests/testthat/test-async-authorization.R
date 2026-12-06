@@ -14,7 +14,7 @@ test_that("async authorization retains main-process state and discards stale res
     cli <- make_test_client(use_nonce = FALSE)
     cli@provider@par_url <- "https://example.com/par"
     work <- authorization_deferred_work()
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       async_dispatch = function(expr, args, ...) {
         work[["args"]] <- args
         work[["promise"]]
@@ -91,7 +91,7 @@ test_that("async Request Objects publish only after returning to the owning sess
     )
     work <- authorization_deferred_work()
     published <- 0L
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       async_dispatch = function(expr, args, ...) {
         work[["expr"]] <- expr
         work[["args"]] <- args
@@ -158,7 +158,7 @@ test_that("async JARM defers signatures and preserves state until valid completi
     )
     work <- authorization_deferred_work()
     signatures <- 0L
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       async_dispatch = function(expr, args, ...) {
         work[["expr"]] <- expr
         work[["args"]] <- args
@@ -270,7 +270,7 @@ for (backend in c("mirai", "future")) {
     cli <- make_test_client(use_nonce = FALSE)
     cli@provider@par_url <- paste0(server[["url"]](), "par")
     dispatch <- shinyOAuth:::async_dispatch
-    testthat::local_mocked_bindings(
+    local_mocked_bindings(
       async_dispatch = function(expr, args, ...) {
         wrapped <- bquote({
           answer <- .(expr)

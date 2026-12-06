@@ -113,7 +113,7 @@ test_that("swap_code_for_token_set sends resource indicators in token body", {
   )
   body_text <- NULL
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     req_with_retry = function(req, ...) {
       body_text <<- request_body_text(req)
       httr2::response(
@@ -150,7 +150,7 @@ test_that("refresh_token sends resource indicators in refresh body", {
   )
   body_text <- NULL
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body_text <<- request_body_text(req)
       httr2::response(

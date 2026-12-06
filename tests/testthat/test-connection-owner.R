@@ -429,7 +429,7 @@ test_that("account capacity preserves retirement until authentication becomes st
 test_that("failed cookie rotation leaves the existing browser session usable", {
   f <- owner_test_sessions()
   owner <- f[["registry"]][["create"]]()
-  testthat::local_mocked_bindings(random_urlsafe = function(n) {
+  local_mocked_bindings(random_urlsafe = function(n) {
     if (n == 43L) {
       stop("randomness unavailable")
     }

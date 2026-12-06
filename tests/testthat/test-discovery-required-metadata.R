@@ -275,7 +275,7 @@ test_that("OIDC discovery always requires jwks_uri", {
   metadata <- strict_oidc_metadata()
   metadata["jwks_uri"] <- list(NULL)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     .discover_fetch_response = function(req, issuer) {
       structure(list(), class = "mock_discovery_response")
     },
@@ -299,7 +299,7 @@ test_that("OIDC discovery negotiates from validated algorithm metadata", {
   metadata <- strict_oidc_metadata()
   metadata[["id_token_signing_alg_values_supported"]] <- list("RS256", "ES256")
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     .discover_fetch_response = function(req, issuer) {
       structure(list(), class = "mock_discovery_response")
     },

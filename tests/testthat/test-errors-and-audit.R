@@ -862,7 +862,7 @@ test_that("get_userinfo preserves explicit async shiny_session in audit events",
   )
 
   shinyOAuth:::with_async_session_context(captured_ctx, {
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       req_with_retry = function(req, ...) {
         httr2::response(
           url = "https://example.com/userinfo",

@@ -6,8 +6,8 @@ reset_test_otel_cache()
 withr::defer(reset_test_otel_cache())
 
 otel_e2e <- function(desc, code) {
-  testthat::test_that(desc, {
-    testthat::skip_if_not_installed("otelsdk")
+  test_that(desc, {
+    skip_if_not_installed("otelsdk")
     reset_test_otel_cache()
     withr::defer(reset_test_otel_cache())
     withr::local_options(list(
@@ -246,7 +246,7 @@ otel_attr_values <- function(attributes, key) {
 
 expect_unique_exported_span_attributes <- function(span, keys) {
   for (key in keys) {
-    testthat::expect_length(otel_attr_values(span[["attributes"]], key), 1L)
+    expect_length(otel_attr_values(span[["attributes"]], key), 1L)
   }
 }
 
@@ -287,9 +287,9 @@ otel_e2e("with_otel_span creates span with ok status on success", {
   r <- otelsdk::with_otel_record({
     shinyOAuth:::with_otel_span("shinyOAuth.test.ok", 42)
   })
-  testthat::expect_identical(r[["value"]], 42)
-  testthat::expect_true("shinyOAuth.test.ok" %in% names(r[["traces"]]))
-  testthat::expect_identical(
+  expect_identical(r[["value"]], 42)
+  expect_true("shinyOAuth.test.ok" %in% names(r[["traces"]]))
+  expect_identical(
     r[["traces"]][["shinyOAuth.test.ok"]][["status"]],
     "ok"
   )
@@ -303,8 +303,8 @@ otel_e2e("with_otel_span marks span as error on failure", {
     )
   })
   s <- r[["traces"]][["shinyOAuth.test.err"]]
-  testthat::expect_identical(s[["status"]], "error")
-  testthat::expect_true(length(s[["events"]]) > 0)
+  expect_identical(s[["status"]], "error")
+  expect_true(length(s[["events"]]) > 0)
 })
 
 otel_e2e("with_otel_span records user-supplied attributes", {
@@ -319,11 +319,11 @@ otel_e2e("with_otel_span records user-supplied attributes", {
     )
   })
   s <- r[["traces"]][["shinyOAuth.test.attrs"]]
-  testthat::expect_identical(
+  expect_identical(
     s[["attributes"]][["oauth.provider.name"]],
     "github"
   )
-  testthat::expect_identical(s[["attributes"]][["oauth.phase"]], "test")
+  expect_identical(s[["attributes"]][["oauth.phase"]], "test")
 })
 
 otel_e2e("nested spans have correct parent-child relationship", {
@@ -334,10 +334,10 @@ otel_e2e("nested spans have correct parent-child relationship", {
   })
   parent <- r[["traces"]][["shinyOAuth.test.parent"]]
   child <- r[["traces"]][["shinyOAuth.test.child"]]
-  testthat::expect_false(is.null(parent))
-  testthat::expect_false(is.null(child))
-  testthat::expect_identical(child[["parent"]], parent[["span_id"]])
-  testthat::expect_identical(child[["trace_id"]], parent[["trace_id"]])
+  expect_false(is.null(parent))
+  expect_false(is.null(child))
+  expect_identical(child[["parent"]], parent[["span_id"]])
+  expect_identical(child[["trace_id"]], parent[["trace_id"]])
 })
 
 # ---------------------------------------------------------------------------
@@ -350,8 +350,8 @@ otel_e2e("async parent span propagates context via headers", {
       "shinyOAuth.test.async.parent",
       attributes = list(oauth.phase = "test")
     )
-    testthat::expect_false(is.null(parent[["span"]]))
-    testthat::expect_true("traceparent" %in% names(parent[["headers"]]))
+    expect_false(is.null(parent[["span"]]))
+    expect_true("traceparent" %in% names(parent[["headers"]]))
 
     worker <- shinyOAuth:::otel_restore_parent_in_worker(
       parent[["headers"]],
@@ -363,8 +363,8 @@ otel_e2e("async parent span propagates context via headers", {
   })
   parent <- r[["traces"]][["shinyOAuth.test.async.parent"]]
   worker <- r[["traces"]][["shinyOAuth.test.async.worker"]]
-  testthat::expect_identical(worker[["trace_id"]], parent[["trace_id"]])
-  testthat::expect_identical(worker[["parent"]], parent[["span_id"]])
+  expect_identical(worker[["trace_id"]], parent[["trace_id"]])
+  expect_identical(worker[["parent"]], parent[["span_id"]])
 })
 
 otel_e2e("async parent span honors an explicit parent context", {
@@ -390,9 +390,9 @@ otel_e2e("async parent span honors an explicit parent context", {
   outer <- r[["traces"]][["reactive_update.async"]]
   parent <- r[["traces"]][["shinyOAuth.test.async.explicit"]]
 
-  testthat::expect_identical(parent[["trace_id"]], login[["trace_id"]])
-  testthat::expect_identical(parent[["parent"]], login[["span_id"]])
-  testthat::expect_false(identical(parent[["parent"]], outer[["span_id"]]))
+  expect_identical(parent[["trace_id"]], login[["trace_id"]])
+  expect_identical(parent[["parent"]], login[["span_id"]])
+  expect_false(identical(parent[["parent"]], outer[["span_id"]]))
 })
 
 # ---------------------------------------------------------------------------
@@ -413,44 +413,44 @@ otel_e2e("prepare_call emits login.request span with attributes", {
     shinyOAuth::prepare_call(cli, browser_token = valid_browser_token())
   })
   s <- r[["traces"]][["shinyOAuth.login.request"]]
-  testthat::expect_false(is.null(s))
-  testthat::expect_identical(s[["status"]], "ok")
-  testthat::expect_identical(
+  expect_false(is.null(s))
+  expect_identical(s[["status"]], "ok")
+  expect_identical(
     s[["attributes"]][["oauth.provider.name"]],
     "example"
   )
-  testthat::expect_identical(
+  expect_identical(
     s[["attributes"]][["oauth.phase"]],
     "login.request"
   )
-  testthat::expect_null(s[["attributes"]][["oauth.scopes.requested"]])
-  testthat::expect_identical(
+  expect_null(s[["attributes"]][["oauth.scopes.requested"]])
+  expect_identical(
     as.integer(s[["attributes"]][["oauth.scopes.requested_count"]]),
     3L
   )
-  testthat::expect_identical(
+  expect_identical(
     s[["attributes"]][["oauth.claims.requested"]],
     TRUE
   )
-  testthat::expect_null(s[["attributes"]][["oauth.claims.targets"]])
-  testthat::expect_identical(
+  expect_null(s[["attributes"]][["oauth.claims.targets"]])
+  expect_identical(
     as.integer(s[["attributes"]][["oauth.claims.targets_count"]]),
     1L
   )
-  testthat::expect_null(s[["attributes"]][["oauth.required_acr_values"]])
-  testthat::expect_identical(
+  expect_null(s[["attributes"]][["oauth.required_acr_values"]])
+  expect_identical(
     as.integer(s[["attributes"]][["oauth.required_acr_values_count"]]),
     2L
   )
-  testthat::expect_identical(
+  expect_identical(
     as.numeric(s[["attributes"]][["oauth.max_age.requested"]]),
     300
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(s[["attributes"]][["oauth.extra_auth_params_count"]]),
     2L
   )
-  testthat::expect_true(nzchar(
+  expect_true(nzchar(
     s[["attributes"]][["shinyoauth.trace_id"]] %||% ""
   ))
 })
@@ -460,15 +460,15 @@ otel_e2e("prepare_call emits PAR spans when PAR is used", {
     cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
     cli@provider@par_url <- "https://example.com/par"
 
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       req_with_dpop_retry = function(
         req,
         client,
         idempotent = TRUE,
         track_start = FALSE
       ) {
-        testthat::expect_false(isTRUE(idempotent))
-        testthat::expect_true(track_start)
+        expect_false(isTRUE(idempotent))
+        expect_true(track_start)
         httr2::response(
           url = req[["url"]],
           status = 201,
@@ -487,9 +487,9 @@ otel_e2e("prepare_call emits PAR spans when PAR is used", {
   par_span <- r[["traces"]][["shinyOAuth.login.par"]]
   par_http_span <- r[["traces"]][["shinyOAuth.login.par.http"]]
 
-  testthat::expect_false(is.null(login_span))
-  testthat::expect_false(is.null(par_span))
-  testthat::expect_false(is.null(par_http_span))
+  expect_false(is.null(login_span))
+  expect_false(is.null(par_span))
+  expect_false(is.null(par_http_span))
 
   if (
     is.null(login_span) ||
@@ -499,18 +499,18 @@ otel_e2e("prepare_call emits PAR spans when PAR is used", {
     return(invisible(NULL))
   }
 
-  testthat::expect_identical(par_span[["parent"]], login_span[["span_id"]])
-  testthat::expect_identical(par_span[["trace_id"]], login_span[["trace_id"]])
-  testthat::expect_identical(par_http_span[["parent"]], par_span[["span_id"]])
-  testthat::expect_identical(
+  expect_identical(par_span[["parent"]], login_span[["span_id"]])
+  expect_identical(par_span[["trace_id"]], login_span[["trace_id"]])
+  expect_identical(par_http_span[["parent"]], par_span[["span_id"]])
+  expect_identical(
     par_http_span[["trace_id"]],
     par_span[["trace_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     par_span[["attributes"]][["oauth.phase"]],
     "login.par"
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(par_http_span[["attributes"]][["http.response.status_code"]]),
     201L
   )
@@ -527,7 +527,7 @@ otel_e2e("prepare_call and callback share shinyOAuth trace_id", {
     url <- shinyOAuth::prepare_call(cli, browser_token = btok)
     enc <- parse_query_param(url, "state")
 
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       swap_code_for_token_set = function(client, code, code_verifier) {
         list(access_token = "test_at", token_type = "Bearer", expires_in = 3600)
       },
@@ -546,14 +546,14 @@ otel_e2e("prepare_call and callback share shinyOAuth trace_id", {
   callback_span <- r[["traces"]][["shinyOAuth.callback"]]
 
   tid <- login_span[["attributes"]][["shinyoauth.trace_id"]]
-  testthat::expect_true(nzchar(tid))
-  testthat::expect_identical(
+  expect_true(nzchar(tid))
+  expect_identical(
     callback_span[["attributes"]][["shinyoauth.trace_id"]],
     tid
   )
   # token.verify is a child of callback
   verify_span <- r[["traces"]][["shinyOAuth.token.verify"]]
-  testthat::expect_false(is.null(verify_span))
+  expect_false(is.null(verify_span))
 })
 
 otel_e2e("handle_callback exports shinyOAuth trace_id once", {
@@ -581,7 +581,7 @@ otel_e2e("handle_callback exports shinyOAuth trace_id once", {
   url <- shinyOAuth::prepare_call(cli, browser_token = btok)
   enc <- parse_query_param(url, "state")
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier) {
       list(access_token = "test_at", token_type = "Bearer", expires_in = 3600)
     },
@@ -635,8 +635,8 @@ otel_e2e("handle_callback exports shinyOAuth trace_id once", {
     spans
   )
 
-  testthat::expect_length(callback_spans, 1L)
-  testthat::expect_length(state_payload_spans, 1L)
+  expect_length(callback_spans, 1L)
+  expect_length(state_payload_spans, 1L)
   if (length(callback_spans) != 1L || length(state_payload_spans) != 1L) {
     return(invisible(NULL))
   }
@@ -661,7 +661,7 @@ otel_e2e("prepare_call roots itself and callback parents to login span", {
     })
     enc <- parse_query_param(url, "state")
 
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       swap_code_for_token_set = function(client, code, code_verifier) {
         list(access_token = "test_at", token_type = "Bearer", expires_in = 3600)
       },
@@ -684,17 +684,17 @@ otel_e2e("prepare_call roots itself and callback parents to login span", {
   login_span <- r[["traces"]][["shinyOAuth.login.request"]]
   callback_span <- r[["traces"]][["shinyOAuth.callback"]]
 
-  testthat::expect_identical(login_span[["parent"]], "0000000000000000")
-  testthat::expect_identical(callback_span[["parent"]], login_span[["span_id"]])
-  testthat::expect_identical(
+  expect_identical(login_span[["parent"]], "0000000000000000")
+  expect_identical(callback_span[["parent"]], login_span[["span_id"]])
+  expect_identical(
     callback_span[["trace_id"]],
     login_span[["trace_id"]]
   )
-  testthat::expect_false(identical(
+  expect_false(identical(
     login_span[["parent"]],
     outer_login[["span_id"]]
   ))
-  testthat::expect_false(identical(
+  expect_false(identical(
     callback_span[["parent"]],
     outer_callback[["span_id"]]
   ))
@@ -711,7 +711,7 @@ otel_e2e("handle_callback span captures callback flow attributes", {
   cli@introspect_elements <- c("scope", "sub")
 
   r <- otelsdk::with_otel_record({
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       handle_callback_internal = function(...) "ok",
       .package = "shinyOAuth",
       {
@@ -726,24 +726,24 @@ otel_e2e("handle_callback span captures callback flow attributes", {
   })
 
   s <- r[["traces"]][["shinyOAuth.callback"]]
-  testthat::expect_identical(s[["attributes"]][["oauth.introspect"]], TRUE)
-  testthat::expect_identical(
+  expect_identical(s[["attributes"]][["oauth.introspect"]], TRUE)
+  expect_identical(
     s[["attributes"]][["oauth.introspect_elements"]],
     "scope,sub"
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(s[["attributes"]][["oauth.introspect_elements_count"]]),
     2L
   )
-  testthat::expect_identical(
+  expect_identical(
     s[["attributes"]][["oauth.userinfo.required"]],
     TRUE
   )
-  testthat::expect_identical(
+  expect_identical(
     s[["attributes"]][["oauth.userinfo.id_token_match_required"]],
     TRUE
   )
-  testthat::expect_identical(
+  expect_identical(
     s[["attributes"]][["oauth.id_token.validation_enabled"]],
     TRUE
   )
@@ -776,32 +776,32 @@ otel_e2e("module.init span captures module configuration attributes", {
   })
 
   s <- r[["traces"]][["shinyOAuth.module.init"]]
-  testthat::expect_identical(s[["attributes"]][["oauth.auto_redirect"]], FALSE)
-  testthat::expect_identical(
+  expect_identical(s[["attributes"]][["oauth.auto_redirect"]], FALSE)
+  expect_identical(
     s[["attributes"]][["oauth.refresh_proactively"]],
     TRUE
   )
-  testthat::expect_identical(
+  expect_identical(
     s[["attributes"]][["oauth.revoke_on_session_end"]],
     TRUE
   )
-  testthat::expect_identical(
+  expect_identical(
     s[["attributes"]][["oauth.indefinite_session"]],
     TRUE
   )
-  testthat::expect_identical(
+  expect_identical(
     as.numeric(s[["attributes"]][["oauth.reauth_after_seconds"]]),
     1800
   )
-  testthat::expect_identical(
+  expect_identical(
     as.numeric(s[["attributes"]][["oauth.refresh_lead_seconds"]]),
     90
   )
-  testthat::expect_identical(
+  expect_identical(
     s[["attributes"]][["oauth.browser_cookie_samesite"]],
     "Strict"
   )
-  testthat::expect_identical(
+  expect_identical(
     s[["attributes"]][["oauth.browser_cookie_path_root"]],
     FALSE
   )
@@ -821,7 +821,7 @@ otel_e2e("module logout and session-end flows emit lifecycle spans around revoke
   }
 
   r <- otelsdk::with_otel_record({
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       req_with_retry = function(req, ...) {
         httr2::response(
           url = "https://example.com/revoke",
@@ -861,7 +861,7 @@ otel_e2e("module logout and session-end flows emit lifecycle spans around revoke
           {
             values[["token"]] <- make_token()
             session[["flushReact"]]()
-            testthat::expect_true(values[["authenticated"]])
+            expect_true(values[["authenticated"]])
           }
         )
       }
@@ -879,10 +879,10 @@ otel_e2e("module logout and session-end flows emit lifecycle spans around revoke
     "shinyOAuth.token.revoke.http"
   )
 
-  testthat::expect_length(logout_span, 1L)
-  testthat::expect_length(session_end_span, 1L)
-  testthat::expect_length(revoke_spans, 4L)
-  testthat::expect_length(revoke_http_spans, 4L)
+  expect_length(logout_span, 1L)
+  expect_length(session_end_span, 1L)
+  expect_length(revoke_spans, 4L)
+  expect_length(revoke_http_spans, 4L)
 
   logout_span <- logout_span[[1L]]
   session_end_span <- session_end_span[[1L]]
@@ -937,19 +937,19 @@ otel_e2e("module logout and session-end flows emit lifecycle spans around revoke
     revoke_http_spans
   )
 
-  testthat::expect_identical(logout_span[["status"]], "ok")
-  testthat::expect_identical(
+  expect_identical(logout_span[["status"]], "ok")
+  expect_identical(
     logout_span[["attributes"]][["oauth.phase"]],
     "logout"
   )
-  testthat::expect_identical(
+  expect_identical(
     logout_span[["attributes"]][["shiny.module_id"]],
     "logout_mod"
   )
-  testthat::expect_true(is_valid_string(logout_app_trace_id))
-  testthat::expect_length(logout_revoke_spans, 2L)
-  testthat::expect_length(logout_http_spans, 2L)
-  testthat::expect_true(all(vapply(
+  expect_true(is_valid_string(logout_app_trace_id))
+  expect_length(logout_revoke_spans, 2L)
+  expect_length(logout_http_spans, 2L)
+  expect_true(all(vapply(
     logout_revoke_spans,
     function(span) {
       identical(span[["status"]], "ok") &&
@@ -958,27 +958,27 @@ otel_e2e("module logout and session-end flows emit lifecycle spans around revoke
     logical(1)
   )))
 
-  testthat::expect_identical(session_end_span[["status"]], "ok")
-  testthat::expect_identical(
+  expect_identical(session_end_span[["status"]], "ok")
+  expect_identical(
     session_end_span[["attributes"]][["oauth.phase"]],
     "session.end.revoke"
   )
-  testthat::expect_identical(
+  expect_identical(
     session_end_span[["attributes"]][["shiny.module_id"]],
     "session_end_mod"
   )
-  testthat::expect_identical(
+  expect_identical(
     session_end_span[["attributes"]][["shiny.session.is_async"]],
     FALSE
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(session_end_span[["attributes"]][["shiny.session.process_id"]]),
     Sys.getpid()
   )
-  testthat::expect_true(is_valid_string(session_end_app_trace_id))
-  testthat::expect_length(session_end_revoke_spans, 2L)
-  testthat::expect_length(session_end_http_spans, 2L)
-  testthat::expect_true(all(vapply(
+  expect_true(is_valid_string(session_end_app_trace_id))
+  expect_length(session_end_revoke_spans, 2L)
+  expect_length(session_end_http_spans, 2L)
+  expect_true(all(vapply(
     session_end_revoke_spans,
     function(span) {
       identical(span[["status"]], "ok") &&
@@ -1018,7 +1018,7 @@ otel_e2e("get_userinfo sync exports filtered audit logs correlated with span", {
   withr::defer(reset_test_otel_cache())
 
   r <- otelsdk::with_otel_record({
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       req_with_retry = function(req, ...) {
         httr2::response(
           url = "https://example.com/userinfo",
@@ -1035,8 +1035,8 @@ otel_e2e("get_userinfo sync exports filtered audit logs correlated with span", {
   }, what = "traces")
 
   userinfo_span <- r[["traces"]][["shinyOAuth.userinfo"]]
-  testthat::expect_false(is.null(userinfo_span))
-  testthat::expect_identical(userinfo_span[["status"]], "ok")
+  expect_false(is.null(userinfo_span))
+  expect_identical(userinfo_span[["status"]], "ok")
 
   poll_for_async(
     function() {
@@ -1052,30 +1052,30 @@ otel_e2e("get_userinfo sync exports filtered audit logs correlated with span", {
     otel_scope_logs(log_file)
   )
 
-  testthat::expect_length(userinfo_logs, 1L)
+  expect_length(userinfo_logs, 1L)
   if (length(userinfo_logs) != 1L) {
     return(invisible(NULL))
   }
 
   userinfo_log <- userinfo_logs[[1L]]
-  testthat::expect_identical(
+  expect_identical(
     userinfo_log[["trace_id"]],
     userinfo_span[["trace_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     userinfo_log[["span_id"]],
     userinfo_span[["span_id"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     otel_log_attribute(userinfo_log, "oauth.status"),
     "ok"
   )
-  testthat::expect_true(is.character(otel_log_attribute(
+  expect_true(is.character(otel_log_attribute(
     userinfo_log,
     "sub_digest"
   )))
-  testthat::expect_null(otel_log_attribute(userinfo_log, "access_token"))
-  testthat::expect_identical(
+  expect_null(otel_log_attribute(userinfo_log, "access_token"))
+  expect_identical(
     otel_log_attribute(userinfo_log, "shinyoauth.trace_id"),
     userinfo_span[["attributes"]][["shinyoauth.trace_id"]]
   )
@@ -1094,7 +1094,7 @@ otel_e2e("token.exchange span captures request and response attributes", {
   )
 
   r <- otelsdk::with_otel_record({
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       req_with_retry = function(req, ...) {
         httr2::response(
           url = "https://example.com/token",
@@ -1119,38 +1119,38 @@ otel_e2e("token.exchange span captures request and response attributes", {
   })
 
   s <- r[["traces"]][["shinyOAuth.token.exchange"]]
-  testthat::expect_identical(
+  expect_identical(
     s[["attributes"]][["oauth.client_auth_style"]],
     "body"
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(s[["attributes"]][["oauth.extra_token_params_count"]]),
     1L
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(s[["attributes"]][["oauth.extra_token_headers_count"]]),
     1L
   )
-  testthat::expect_identical(s[["attributes"]][["oauth.token_type"]], "Bearer")
-  testthat::expect_identical(
+  expect_identical(s[["attributes"]][["oauth.token_type"]], "Bearer")
+  expect_identical(
     s[["attributes"]][["oauth.received_id_token"]],
     TRUE
   )
-  testthat::expect_identical(
+  expect_identical(
     s[["attributes"]][["oauth.received_refresh_token"]],
     TRUE
   )
-  testthat::expect_null(s[["attributes"]][["oauth.scopes.granted"]])
-  testthat::expect_identical(
+  expect_null(s[["attributes"]][["oauth.scopes.granted"]])
+  expect_identical(
     s[["attributes"]][["oauth.expires_in_present"]],
     TRUE
   )
-  testthat::expect_identical(
+  expect_identical(
     s[["attributes"]][["oauth.expires_in_synthesized"]],
     FALSE
   )
-  testthat::expect_identical(s[["attributes"]][["oauth.scope.present"]], TRUE)
-  testthat::expect_identical(
+  expect_identical(s[["attributes"]][["oauth.scope.present"]], TRUE)
+  expect_identical(
     s[["attributes"]][["shiny.session.is_async"]],
     TRUE
   )
@@ -1164,7 +1164,7 @@ otel_e2e("token.exchange span captures sender-constraint inference attributes", 
   access_token <- build_dummy_jwt(list(cnf = list(jkt = jkt)))
 
   r <- otelsdk::with_otel_record({
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       req_with_retry = function(req, ...) {
         httr2::response(
           url = "https://example.com/token",
@@ -1190,9 +1190,9 @@ otel_e2e("token.exchange span captures sender-constraint inference attributes", 
   })
 
   s <- r[["traces"]][["shinyOAuth.token.exchange"]]
-  testthat::expect_identical(s[["attributes"]][["oauth.dpop.configured"]], TRUE)
-  testthat::expect_identical(s[["attributes"]][["oauth.dpop.bound"]], TRUE)
-  testthat::expect_identical(
+  expect_identical(s[["attributes"]][["oauth.dpop.configured"]], TRUE)
+  expect_identical(s[["attributes"]][["oauth.dpop.bound"]], TRUE)
+  expect_identical(
     s[["attributes"]][["oauth.dpop.token_type_inferred"]],
     TRUE
   )
@@ -1215,7 +1215,7 @@ otel_e2e("token.verify span captures validation decision attributes", {
   )
 
   r <- otelsdk::with_otel_record({
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       validate_id_token = function(...) invisible(TRUE),
       parse_jwt_payload = function(...) list(sub = "user-1", acr = "loa2"),
       .package = "shinyOAuth",
@@ -1238,40 +1238,40 @@ otel_e2e("token.verify span captures validation decision attributes", {
   })
 
   s <- r[["traces"]][["shinyOAuth.token.verify"]]
-  testthat::expect_identical(
+  expect_identical(
     s[["attributes"]][["oauth.id_token.required"]],
     TRUE
   )
-  testthat::expect_identical(
+  expect_identical(
     s[["attributes"]][["oauth.id_token.present"]],
     TRUE
   )
-  testthat::expect_identical(
+  expect_identical(
     s[["attributes"]][["oauth.id_token.validated"]],
     TRUE
   )
-  testthat::expect_identical(s[["attributes"]][["oauth.nonce.required"]], TRUE)
-  testthat::expect_identical(
+  expect_identical(s[["attributes"]][["oauth.nonce.required"]], TRUE)
+  expect_identical(
     s[["attributes"]][["oauth.scope.validation_mode"]],
     "strict"
   )
-  testthat::expect_null(s[["attributes"]][["oauth.scopes.requested"]])
-  testthat::expect_identical(
+  expect_null(s[["attributes"]][["oauth.scopes.requested"]])
+  expect_identical(
     as.integer(s[["attributes"]][["oauth.scopes.requested_count"]]),
     2L
   )
-  testthat::expect_null(s[["attributes"]][["oauth.scopes.granted"]])
-  testthat::expect_identical(
+  expect_null(s[["attributes"]][["oauth.scopes.granted"]])
+  expect_identical(
     as.integer(s[["attributes"]][["oauth.scopes.granted_count"]]),
     2L
   )
-  testthat::expect_null(s[["attributes"]][["oauth.required_acr_values"]])
-  testthat::expect_identical(
+  expect_null(s[["attributes"]][["oauth.required_acr_values"]])
+  expect_identical(
     as.integer(s[["attributes"]][["oauth.required_acr_values_count"]]),
     1L
   )
-  testthat::expect_identical(s[["attributes"]][["oauth.refresh_flow"]], FALSE)
-  testthat::expect_identical(
+  expect_identical(s[["attributes"]][["oauth.refresh_flow"]], FALSE)
+  expect_identical(
     s[["attributes"]][["shiny.session.is_async"]],
     TRUE
   )
@@ -1309,7 +1309,7 @@ otel_e2e("token.verify exports final decision attributes once", {
     main_process_id = 1234L
   )
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     validate_id_token = function(...) invisible(TRUE),
     parse_jwt_payload = function(...) list(sub = "user-1", acr = "loa2"),
     .package = "shinyOAuth",
@@ -1345,7 +1345,7 @@ otel_e2e("token.verify exports final decision attributes once", {
     function(span) identical(span[["name"]], "shinyOAuth.token.verify"),
     otel_scope_spans(trace_file)
   )
-  testthat::expect_length(exported_verify_spans, 1L)
+  expect_length(exported_verify_spans, 1L)
   if (length(exported_verify_spans) != 1L) {
     return(invisible(NULL))
   }
@@ -1356,24 +1356,24 @@ otel_e2e("token.verify exports final decision attributes once", {
     "oauth.scopes.granted_count"
   )) {
     values <- otel_attr_values(exported_verify_span[["attributes"]], key)
-    testthat::expect_length(values, 1L)
+    expect_length(values, 1L)
   }
 
-  testthat::expect_identical(
+  expect_identical(
     otel_attr_values(
       exported_verify_span[["attributes"]],
       "oauth.id_token.validated"
     )[[1L]],
     TRUE
   )
-  testthat::expect_length(
+  expect_length(
     otel_attr_values(
       exported_verify_span[["attributes"]],
       "oauth.scopes.granted"
     ),
     0L
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(otel_attr_values(
       exported_verify_span[["attributes"]],
       "oauth.scopes.granted_count"
@@ -1391,7 +1391,7 @@ otel_e2e("userinfo HTTP response attributes stay on HTTP child span", {
   cli@provider@userinfo_url <- "https://example.com/userinfo"
 
   r <- otelsdk::with_otel_record({
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       req_with_retry = function(req, ...) {
         httr2::response(
           url = "https://example.com/userinfo",
@@ -1409,30 +1409,30 @@ otel_e2e("userinfo HTTP response attributes stay on HTTP child span", {
   http_span <- r[["traces"]][["shinyOAuth.userinfo.http"]]
   parent_span <- r[["traces"]][["shinyOAuth.userinfo"]]
 
-  testthat::expect_identical(
+  expect_identical(
     as.integer(http_span[["attributes"]][["http.response.status_code"]]),
     200L
   )
-  testthat::expect_identical(
+  expect_identical(
     http_span[["attributes"]][["http.response.content_type"]],
     "application/json"
   )
-  testthat::expect_null(parent_span[["attributes"]][[
+  expect_null(parent_span[["attributes"]][[
     "http.response.status_code"
   ]])
-  testthat::expect_identical(
+  expect_identical(
     parent_span[["attributes"]][["oauth.userinfo.jwt_required"]],
     FALSE
   )
-  testthat::expect_identical(
+  expect_identical(
     parent_span[["attributes"]][["oauth.userinfo.jwt_response"]],
     FALSE
   )
-  testthat::expect_identical(
+  expect_identical(
     parent_span[["attributes"]][["oauth.userinfo.subject_present"]],
     TRUE
   )
-  testthat::expect_identical(http_span[["status"]], "unset")
+  expect_identical(http_span[["status"]], "unset")
 })
 
 otel_e2e("userinfo spans capture sender-constraint details", {
@@ -1471,7 +1471,7 @@ otel_e2e("userinfo spans capture sender-constraint details", {
   calls <- 0L
 
   r <- otelsdk::with_otel_record({
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       req_with_retry = function(req, ...) {
         calls <<- calls + 1L
         if (calls == 1L) {
@@ -1504,15 +1504,15 @@ otel_e2e("userinfo spans capture sender-constraint details", {
   parent_span <- r[["traces"]][["shinyOAuth.userinfo"]]
   http_span <- r[["traces"]][["shinyOAuth.userinfo.http"]]
 
-  testthat::expect_identical(
+  expect_identical(
     parent_span[["attributes"]][["oauth.dpop.bound"]],
     TRUE
   )
-  testthat::expect_identical(
+  expect_identical(
     parent_span[["attributes"]][["oauth.dpop.token_type_inferred"]],
     TRUE
   )
-  testthat::expect_identical(
+  expect_identical(
     http_span[["attributes"]][["oauth.dpop.nonce_retry"]],
     TRUE
   )
@@ -1561,7 +1561,7 @@ otel_e2e("userinfo HTTP span records mTLS endpoint alias selection", {
   )
 
   r <- otelsdk::with_otel_record({
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       req_with_retry = function(req, ...) {
         httr2::response(
           url = "https://example.com/mtls/userinfo",
@@ -1585,11 +1585,11 @@ otel_e2e("userinfo HTTP span records mTLS endpoint alias selection", {
   parent_span <- r[["traces"]][["shinyOAuth.userinfo"]]
   http_span <- r[["traces"]][["shinyOAuth.userinfo.http"]]
 
-  testthat::expect_identical(
+  expect_identical(
     parent_span[["attributes"]][["oauth.mtls.bound"]],
     TRUE
   )
-  testthat::expect_identical(
+  expect_identical(
     http_span[["attributes"]][["oauth.mtls.endpoint_alias"]],
     "userinfo_endpoint"
   )
@@ -1607,7 +1607,7 @@ otel_e2e("userinfo span preserves explicit async shiny session attributes", {
   )
 
   r <- otelsdk::with_otel_record({
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       req_with_retry = function(req, ...) {
         httr2::response(
           url = "https://example.com/userinfo",
@@ -1629,15 +1629,15 @@ otel_e2e("userinfo span preserves explicit async shiny session attributes", {
 
   parent_span <- r[["traces"]][["shinyOAuth.userinfo"]]
 
-  testthat::expect_identical(
+  expect_identical(
     parent_span[["attributes"]][["shiny.session.is_async"]],
     TRUE
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(parent_span[["attributes"]][["shiny.session.process_id"]]),
     4321L
   )
-  testthat::expect_true(nzchar(parent_span[["attributes"]][[
+  expect_true(nzchar(parent_span[["attributes"]][[
     "shiny.session_token_digest"
   ]]))
 })
@@ -1654,7 +1654,7 @@ otel_e2e("userinfo span normalizes borrowed async shiny session context", {
   )
 
   r <- otelsdk::with_otel_record({
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       req_with_retry = function(req, ...) {
         httr2::response(
           url = "https://example.com/userinfo",
@@ -1678,11 +1678,11 @@ otel_e2e("userinfo span normalizes borrowed async shiny session context", {
 
   parent_span <- r[["traces"]][["shinyOAuth.userinfo"]]
 
-  testthat::expect_identical(
+  expect_identical(
     parent_span[["attributes"]][["shiny.session.is_async"]],
     TRUE
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(parent_span[["attributes"]][["shiny.session.process_id"]]),
     Sys.getpid()
   )
@@ -1704,7 +1704,7 @@ otel_e2e("revoke_token sync emits revoke + HTTP child span", {
   )
 
   r <- otelsdk::with_otel_record({
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       req_with_retry = function(req, ...) {
         httr2::response(
           url = "https://example.com/revoke",
@@ -1724,27 +1724,27 @@ otel_e2e("revoke_token sync emits revoke + HTTP child span", {
       }
     )
   })
-  testthat::expect_true("shinyOAuth.token.revoke" %in% names(r[["traces"]]))
-  testthat::expect_true(
+  expect_true("shinyOAuth.token.revoke" %in% names(r[["traces"]]))
+  expect_true(
     "shinyOAuth.token.revoke.http" %in% names(r[["traces"]])
   )
-  testthat::expect_identical(
+  expect_identical(
     r[["traces"]][["shinyOAuth.token.revoke"]][["status"]],
     "ok"
   )
-  testthat::expect_identical(
+  expect_identical(
     r[["traces"]][["shinyOAuth.token.revoke"]][["attributes"]][[
       "oauth.client_auth_style"
     ]],
     "body"
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(r[["traces"]][["shinyOAuth.token.revoke"]][["attributes"]][[
       "oauth.extra_token_headers_count"
     ]]),
     0L
   )
-  testthat::expect_identical(
+  expect_identical(
     r[["traces"]][["shinyOAuth.token.revoke"]][["attributes"]][[
       "oauth.token.which"
     ]],
@@ -1768,7 +1768,7 @@ otel_e2e("introspect_token HTTP span marked error on 500", {
   )
 
   r <- otelsdk::with_otel_record({
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       req_with_retry = function(req, ...) {
         httr2::response(
           url = "https://example.com/introspect",
@@ -1789,24 +1789,24 @@ otel_e2e("introspect_token HTTP span marked error on 500", {
     )
   })
   http_span <- r[["traces"]][["shinyOAuth.token.introspect.http"]]
-  testthat::expect_identical(
+  expect_identical(
     as.integer(http_span[["attributes"]][["http.response.status_code"]]),
     500L
   )
-  testthat::expect_identical(http_span[["status"]], "error")
-  testthat::expect_identical(
+  expect_identical(http_span[["status"]], "error")
+  expect_identical(
     r[["traces"]][["shinyOAuth.token.introspect"]][["attributes"]][[
       "oauth.client_auth_style"
     ]],
     "body"
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(r[["traces"]][["shinyOAuth.token.introspect"]][["attributes"]][[
       "oauth.extra_token_headers_count"
     ]]),
     0L
   )
-  testthat::expect_identical(
+  expect_identical(
     r[["traces"]][["shinyOAuth.token.introspect"]][["attributes"]][[
       "oauth.token.which"
     ]],
@@ -1830,7 +1830,7 @@ otel_e2e("refresh_token sync emits span hierarchy", {
   )
 
   r <- otelsdk::with_otel_record({
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       swap_code_for_token_set = function(client, ...) {
         list(access_token = "new_at", expires_in = 3600)
       },
@@ -1854,41 +1854,41 @@ otel_e2e("refresh_token sync emits span hierarchy", {
     )
   })
   span_names <- names(r[["traces"]])
-  testthat::expect_true("shinyOAuth.refresh" %in% span_names)
-  testthat::expect_identical(
+  expect_true("shinyOAuth.refresh" %in% span_names)
+  expect_identical(
     r[["traces"]][["shinyOAuth.refresh"]][["attributes"]][[
       "oauth.client_auth_style"
     ]],
     "body"
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(r[["traces"]][["shinyOAuth.refresh"]][["attributes"]][[
       "oauth.extra_token_params_count"
     ]]),
     1L
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(r[["traces"]][["shinyOAuth.refresh"]][["attributes"]][[
       "oauth.extra_token_headers_count"
     ]]),
     1L
   )
-  testthat::expect_identical(
+  expect_identical(
     r[["traces"]][["shinyOAuth.refresh"]][["attributes"]][[
       "oauth.received_refresh_token"
     ]],
     TRUE
   )
-  testthat::expect_null(r[["traces"]][["shinyOAuth.refresh"]][["attributes"]][[
+  expect_null(r[["traces"]][["shinyOAuth.refresh"]][["attributes"]][[
     "oauth.scopes.granted"
   ]])
-  testthat::expect_identical(
+  expect_identical(
     r[["traces"]][["shinyOAuth.refresh"]][["attributes"]][[
       "oauth.expires_in_present"
     ]],
     TRUE
   )
-  testthat::expect_identical(
+  expect_identical(
     r[["traces"]][["shinyOAuth.refresh"]][["attributes"]][[
       "oauth.scope.present"
     ]],
@@ -1905,7 +1905,7 @@ otel_e2e("instrumentation scope is r.package.shinyOAuth", {
     shinyOAuth:::with_otel_span("shinyOAuth.test.scope", 1)
   })
   s <- r[["traces"]][["shinyOAuth.test.scope"]]
-  testthat::expect_identical(
+  expect_identical(
     s[["instrumentation_scope"]][["name"]],
     "io.github.lukakoning.shinyOAuth"
   )

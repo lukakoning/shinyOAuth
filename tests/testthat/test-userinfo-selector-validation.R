@@ -124,7 +124,7 @@ test_that("get_userinfo audit normalizes custom selector output", {
   })
   on.exit(options(shinyOAuth.audit_hook = old_hook), add = TRUE)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),

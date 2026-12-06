@@ -1,8 +1,8 @@
-testthat::test_that("audit hook options propagate to async workers with async session context", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("mirai")
-  testthat::skip_if_not_installed("later")
+test_that("audit hook options propagate to async workers with async session context", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("later")
 
   local_daemons(2, rs = "--vanilla")
 
@@ -18,8 +18,8 @@ testthat::test_that("audit hook options propagate to async workers with async se
   ))
 
   captured <- shinyOAuth:::capture_async_options()
-  testthat::expect_true(is.function(captured[["shinyOAuth.audit_hook"]]))
-  testthat::expect_true(
+  expect_true(is.function(captured[["shinyOAuth.audit_hook"]]))
+  expect_true(
     is.numeric(captured[[".shinyOAuth.main_process_id"]])
   )
   resolved <- NULL
@@ -50,7 +50,7 @@ testthat::test_that("audit hook options propagate to async workers with async se
   poll_for_async(function() !is.null(resolved), timeout = 10)
 
   worker_events <- shinyOAuth:::replay_async_conditions(resolved)
-  testthat::expect_true(length(worker_events) > 0)
+  expect_true(length(worker_events) > 0)
 
   async_events <- Filter(
     function(e) {
@@ -61,33 +61,33 @@ testthat::test_that("audit hook options propagate to async workers with async se
     },
     worker_events
   )
-  testthat::expect_true(length(async_events) > 0)
+  expect_true(length(async_events) > 0)
 
   event <- async_events[[1]]
-  testthat::expect_identical(
+  expect_identical(
     event[["type"]],
     "audit_test_async_worker"
   )
-  testthat::expect_identical(
+  expect_identical(
     event[["shiny_session"]][["session_token_digest"]],
     shinyOAuth:::string_digest(ctx[["token"]])
   )
-  testthat::expect_null(
+  expect_null(
     event[["shiny_session"]][["token"]]
   )
-  testthat::expect_identical(
+  expect_identical(
     as.integer(event[["shiny_session"]][[
       "main_process_id",
       exact = TRUE
     ]]),
     as.integer(main_pid)
   )
-  testthat::expect_true(
+  expect_true(
     !is.null(
       event[["shiny_session"]][["process_id"]]
     )
   )
-  testthat::expect_false(
+  expect_false(
     identical(
       as.integer(event[["shiny_session"]][[
         "process_id",
@@ -98,7 +98,7 @@ testthat::test_that("audit hook options propagate to async workers with async se
   )
 })
 
-testthat::test_that("with_async_options correctly restores options in worker", {
+test_that("with_async_options correctly restores options in worker", {
   # Unit test for the with_async_options helper
   # First, ensure we have a clean slate for our test option
 
@@ -113,7 +113,7 @@ testthat::test_that("with_async_options correctly restores options in worker", {
   )
 
   # Options should not be set before (we cleared it above)
-  testthat::expect_null(getOption("shinyOAuth.timeout"))
+  expect_null(getOption("shinyOAuth.timeout"))
 
   result <- shinyOAuth:::with_async_options(captured, {
     # Inside the block, options should be set
@@ -123,14 +123,14 @@ testthat::test_that("with_async_options correctly restores options in worker", {
     )
   })
 
-  testthat::expect_equal(result[["timeout"]], 99)
-  testthat::expect_true(result[["hook_is_fn"]])
+  expect_equal(result[["timeout"]], 99)
+  expect_true(result[["hook_is_fn"]])
 
   # After the block, options should be restored (NULL in this case)
-  testthat::expect_null(getOption("shinyOAuth.timeout"))
+  expect_null(getOption("shinyOAuth.timeout"))
 })
 
-testthat::test_that("with_async_options clears stale options absent from capture", {
+test_that("with_async_options clears stale options absent from capture", {
   stale_hook <- function(event) event
   stale_key <- charToRaw(strrep("a", 32))
   withr::local_options(list(
@@ -148,9 +148,9 @@ testthat::test_that("with_async_options clears stale options absent from capture
     shinyOAuth:::capture_async_options()
   )
 
-  testthat::expect_null(captured[["shinyOAuth.timeout"]])
-  testthat::expect_null(captured[["shinyOAuth.audit_hook"]])
-  testthat::expect_null(captured[["shinyOAuth.audit_digest_key"]])
+  expect_null(captured[["shinyOAuth.timeout"]])
+  expect_null(captured[["shinyOAuth.audit_hook"]])
+  expect_null(captured[["shinyOAuth.audit_digest_key"]])
 
   worker_values <- shinyOAuth:::with_async_options(captured, {
     list(
@@ -160,20 +160,20 @@ testthat::test_that("with_async_options clears stale options absent from capture
     )
   })
 
-  testthat::expect_null(worker_values[["timeout"]])
-  testthat::expect_null(worker_values[["hook"]])
-  testthat::expect_null(worker_values[["digest_key"]])
-  testthat::expect_identical(getOption("shinyOAuth.timeout"), 99)
-  testthat::expect_identical(getOption("shinyOAuth.audit_hook"), stale_hook)
-  testthat::expect_identical(
+  expect_null(worker_values[["timeout"]])
+  expect_null(worker_values[["hook"]])
+  expect_null(worker_values[["digest_key"]])
+  expect_identical(getOption("shinyOAuth.timeout"), 99)
+  expect_identical(getOption("shinyOAuth.audit_hook"), stale_hook)
+  expect_identical(
     getOption("shinyOAuth.audit_digest_key"),
     stale_key
   )
 })
 
-testthat::test_that("reused daemons clear stale options absent from capture", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("mirai")
+test_that("reused daemons clear stale options absent from capture", {
+  skip_on_cran()
+  skip_if_not_installed("mirai")
 
   local_daemons(1, rs = "--vanilla")
 
@@ -221,19 +221,19 @@ testthat::test_that("reused daemons clear stale options absent from capture", {
   mirai::call_mirai(check)
   result <- check[["data"]]
 
-  testthat::expect_identical(result[["process_id"]], poison[["data"]])
-  testthat::expect_false(result[["during"]][["allow_redirect"]])
-  testthat::expect_null(result[["during"]][["hook"]])
-  testthat::expect_null(result[["during"]][["digest_key"]])
-  testthat::expect_true(result[["restored"]][["allow_redirect"]])
-  testthat::expect_true(result[["restored"]][["hook_is_function"]])
-  testthat::expect_identical(
+  expect_identical(result[["process_id"]], poison[["data"]])
+  expect_false(result[["during"]][["allow_redirect"]])
+  expect_null(result[["during"]][["hook"]])
+  expect_null(result[["during"]][["digest_key"]])
+  expect_true(result[["restored"]][["allow_redirect"]])
+  expect_true(result[["restored"]][["hook_is_function"]])
+  expect_identical(
     result[["restored"]][["digest_key"]],
     charToRaw(strrep("f", 32))
   )
 })
 
-testthat::test_that("with_async_options restores captured otel env vars", {
+test_that("with_async_options restores captured otel env vars", {
   withr::local_envvar(c(
     OTEL_TRACES_EXPORTER = "http",
     OTEL_EXPORTER_OTLP_ENDPOINT = "http://localhost:4318"
@@ -253,16 +253,16 @@ testthat::test_that("with_async_options restores captured otel env vars", {
     )
   })
 
-  testthat::expect_identical(result[["OTEL_TRACES_EXPORTER"]], "none")
-  testthat::expect_true(is.na(result[["OTEL_EXPORTER_OTLP_ENDPOINT"]]))
-  testthat::expect_identical(Sys.getenv("OTEL_TRACES_EXPORTER"), "http")
-  testthat::expect_identical(
+  expect_identical(result[["OTEL_TRACES_EXPORTER"]], "none")
+  expect_true(is.na(result[["OTEL_EXPORTER_OTLP_ENDPOINT"]]))
+  expect_identical(Sys.getenv("OTEL_TRACES_EXPORTER"), "http")
+  expect_identical(
     Sys.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"),
     "http://localhost:4318"
   )
 })
 
-testthat::test_that("with_async_options clears stale worker otel vars missing from capture", {
+test_that("with_async_options clears stale worker otel vars missing from capture", {
   withr::local_envvar(c(
     OTEL_R_TRACES_EXPORTER = "none",
     OTEL_TRACES_EXPORTER = "none",
@@ -287,16 +287,16 @@ testthat::test_that("with_async_options clears stale worker otel vars missing fr
     )
   })
 
-  testthat::expect_identical(result[["OTEL_R_TRACES_EXPORTER"]], "none")
-  testthat::expect_identical(result[["OTEL_TRACES_EXPORTER"]], "none")
-  testthat::expect_true(is.na(result[["OTEL_EXPORTER_OTLP_TRACES_FILE"]]))
-  testthat::expect_identical(
+  expect_identical(result[["OTEL_R_TRACES_EXPORTER"]], "none")
+  expect_identical(result[["OTEL_TRACES_EXPORTER"]], "none")
+  expect_true(is.na(result[["OTEL_EXPORTER_OTLP_TRACES_FILE"]]))
+  expect_identical(
     Sys.getenv("OTEL_EXPORTER_OTLP_TRACES_FILE"),
     "stale-worker.jsonl"
   )
 })
 
-testthat::test_that("with_async_options disables otel when cache reset is unavailable", {
+test_that("with_async_options disables otel when cache reset is unavailable", {
   withr::local_envvar(c(OTEL_TRACES_EXPORTER = "http"))
   withr::local_options(list(
     shinyOAuth.otel_tracing_enabled = TRUE,
@@ -315,7 +315,7 @@ testthat::test_that("with_async_options disables otel when cache reset is unavai
 
   warned <- NULL
   result <- withCallingHandlers(
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       resolve_async_otel_cache_reset = function() {
         list(
           reset = NULL,
@@ -349,20 +349,20 @@ testthat::test_that("with_async_options disables otel when cache reset is unavai
     }
   )
 
-  testthat::expect_false(result[["tracing"]])
-  testthat::expect_false(result[["logging"]])
-  testthat::expect_identical(result[["exporter"]], "none")
-  testthat::expect_identical(Sys.getenv("OTEL_TRACES_EXPORTER"), "http")
-  testthat::expect_true(shinyOAuth:::otel_tracing_enabled())
-  testthat::expect_true(shinyOAuth:::otel_logging_enabled())
-  testthat::expect_match(
+  expect_false(result[["tracing"]])
+  expect_false(result[["logging"]])
+  expect_identical(result[["exporter"]], "none")
+  expect_identical(Sys.getenv("OTEL_TRACES_EXPORTER"), "http")
+  expect_true(shinyOAuth:::otel_tracing_enabled())
+  expect_true(shinyOAuth:::otel_logging_enabled())
+  expect_match(
     warned %||% "",
     "OpenTelemetry tracing and logging are disabled"
   )
 })
 
-testthat::test_that("with_async_options rebuilds cached otel providers", {
-  testthat::skip_if_not_installed("otel")
+test_that("with_async_options rebuilds cached otel providers", {
+  skip_if_not_installed("otel")
 
   old_otel_state <- capture_test_otel_state()
   withr::defer(restore_test_otel_state(old_otel_state))
@@ -377,7 +377,7 @@ testthat::test_that("with_async_options rebuilds cached otel providers", {
 
   get("otel_clean_cache", envir = otel_ns)()
   get("setup_default_tracer_provider", envir = otel_ns)()
-  testthat::expect_false(otel::is_tracing_enabled())
+  expect_false(otel::is_tracing_enabled())
 
   result <- shinyOAuth:::with_async_options(
     list(
@@ -399,15 +399,15 @@ testthat::test_that("with_async_options rebuilds cached otel providers", {
     }
   )
 
-  testthat::expect_true(isTRUE(result[["tracing_enabled"]]))
-  testthat::expect_identical(
+  expect_true(isTRUE(result[["tracing_enabled"]]))
+  expect_identical(
     result[["traces_exporter"]],
     "console"
   )
 })
 
-testthat::test_that("with_async_options rebuilds cached otel providers when exporters are disabled", {
-  testthat::skip_if_not_installed("otel")
+test_that("with_async_options rebuilds cached otel providers when exporters are disabled", {
+  skip_if_not_installed("otel")
 
   old_otel_state <- capture_test_otel_state()
   withr::defer(restore_test_otel_state(old_otel_state))
@@ -423,8 +423,8 @@ testthat::test_that("with_async_options rebuilds cached otel providers when expo
   get("otel_clean_cache", envir = otel_ns)()
   get("setup_default_tracer_provider", envir = otel_ns)()
   get("setup_default_logger_provider", envir = otel_ns)()
-  testthat::expect_true(otel::is_tracing_enabled())
-  testthat::expect_true(otel::is_logging_enabled())
+  expect_true(otel::is_tracing_enabled())
+  expect_true(otel::is_logging_enabled())
 
   result <- shinyOAuth:::with_async_options(
     list(
@@ -451,14 +451,14 @@ testthat::test_that("with_async_options rebuilds cached otel providers when expo
     }
   )
 
-  testthat::expect_false(isTRUE(result[["tracing_enabled"]]))
-  testthat::expect_false(isTRUE(result[["logging_enabled"]]))
-  testthat::expect_identical(result[["traces_exporter"]], "none")
-  testthat::expect_identical(result[["logs_exporter"]], "none")
+  expect_false(isTRUE(result[["tracing_enabled"]]))
+  expect_false(isTRUE(result[["logging_enabled"]]))
+  expect_identical(result[["traces_exporter"]], "none")
+  expect_identical(result[["logs_exporter"]], "none")
 })
 
-testthat::test_that("with_async_options clears cached otel providers after restoring unset env", {
-  testthat::skip_if_not_installed("otel")
+test_that("with_async_options clears cached otel providers after restoring unset env", {
+  skip_if_not_installed("otel")
 
   old_otel_state <- capture_test_otel_state()
   withr::defer(restore_test_otel_state(old_otel_state))
@@ -475,8 +475,8 @@ testthat::test_that("with_async_options clears cached otel providers after resto
   get("otel_clean_cache", envir = otel_ns)()
   get("setup_default_tracer_provider", envir = otel_ns)()
   get("setup_default_logger_provider", envir = otel_ns)()
-  testthat::expect_false(isTRUE(otel::is_tracing_enabled()))
-  testthat::expect_false(isTRUE(otel::is_logging_enabled()))
+  expect_false(isTRUE(otel::is_tracing_enabled()))
+  expect_false(isTRUE(otel::is_logging_enabled()))
 
   result <- shinyOAuth:::with_async_options(
     list(
@@ -498,23 +498,23 @@ testthat::test_that("with_async_options clears cached otel providers after resto
     }
   )
 
-  testthat::expect_true(isTRUE(result[["tracing_enabled"]]))
-  testthat::expect_identical(
+  expect_true(isTRUE(result[["tracing_enabled"]]))
+  expect_identical(
     result[["traces_exporter"]],
     "console"
   )
-  testthat::expect_true(is.na(Sys.getenv(
+  expect_true(is.na(Sys.getenv(
     "OTEL_R_TRACES_EXPORTER",
     unset = NA_character_
   )))
-  testthat::expect_true(is.na(Sys.getenv(
+  expect_true(is.na(Sys.getenv(
     "OTEL_TRACES_EXPORTER",
     unset = NA_character_
   )))
-  testthat::expect_false(isTRUE(otel::is_tracing_enabled()))
+  expect_false(isTRUE(otel::is_tracing_enabled()))
 })
 
-testthat::test_that("with_async_options restores captured digest key cache", {
+test_that("with_async_options restores captured digest key cache", {
   ns <- asNamespace("shinyOAuth")
   key_env <- get("audit_digest_key_env", envir = ns)
   old_key <- key_env[["key"]]
@@ -536,10 +536,10 @@ testthat::test_that("with_async_options restores captured digest key cache", {
     get("string_digest", envir = asNamespace("shinyOAuth"))("hello")
   })
 
-  testthat::expect_identical(worker_digest, main_digest)
+  expect_identical(worker_digest, main_digest)
 })
 
-testthat::test_that("capture_async_options captures only shinyOAuth options", {
+test_that("capture_async_options captures only shinyOAuth options", {
   # Set some test options - both shinyOAuth and non-shinyOAuth
   withr::local_options(list(
     shinyOAuth.audit_hook = function(e) "hook",
@@ -552,36 +552,36 @@ testthat::test_that("capture_async_options captures only shinyOAuth options", {
   captured <- shinyOAuth:::capture_async_options()
 
   # Should capture shinyOAuth options
-  testthat::expect_true(is.function(captured[["shinyOAuth.audit_hook"]]))
-  testthat::expect_true(is.function(captured[["shinyOAuth.trace_hook"]]))
-  testthat::expect_equal(captured[["shinyOAuth.timeout"]], 42)
+  expect_true(is.function(captured[["shinyOAuth.audit_hook"]]))
+  expect_true(is.function(captured[["shinyOAuth.trace_hook"]]))
+  expect_equal(captured[["shinyOAuth.timeout"]], 42)
 
-  testthat::expect_equal(captured[["shinyOAuth.leeway"]], 60)
+  expect_equal(captured[["shinyOAuth.leeway"]], 60)
 
   # Should NOT capture non-shinyOAuth options (avoids serialization warnings)
-  testthat::expect_null(captured[["my.custom.option"]])
+  expect_null(captured[["my.custom.option"]])
 
   # Should include main process ID marker
-  testthat::expect_true(!is.null(captured[[".shinyOAuth.main_process_id"]]))
-  testthat::expect_true(!is.null(captured[[".shinyOAuth.otel_envvars"]]))
+  expect_true(!is.null(captured[[".shinyOAuth.main_process_id"]]))
+  expect_true(!is.null(captured[[".shinyOAuth.otel_envvars"]]))
 })
 
-testthat::test_that("is_async_worker correctly detects worker context", {
+test_that("is_async_worker correctly detects worker context", {
   main_pid <- Sys.getpid()
 
   # When captured_opts has same PID, not in async worker
   same_pid_opts <- list(".shinyOAuth.main_process_id" = main_pid)
-  testthat::expect_false(shinyOAuth:::is_async_worker(same_pid_opts))
+  expect_false(shinyOAuth:::is_async_worker(same_pid_opts))
 
   # When captured_opts has different PID, in async worker
   diff_pid_opts <- list(".shinyOAuth.main_process_id" = main_pid + 999L)
-  testthat::expect_true(shinyOAuth:::is_async_worker(diff_pid_opts))
+  expect_true(shinyOAuth:::is_async_worker(diff_pid_opts))
 
   # When captured_opts is NULL, returns NA
-  testthat::expect_true(is.na(shinyOAuth:::is_async_worker(NULL)))
+  expect_true(is.na(shinyOAuth:::is_async_worker(NULL)))
 })
 
-testthat::test_that("augment_with_shiny_context normalizes borrowed async context", {
+test_that("augment_with_shiny_context normalizes borrowed async context", {
   main_pid <- Sys.getpid()
   event <- list(
     type = "audit_test",
@@ -594,10 +594,10 @@ testthat::test_that("augment_with_shiny_context normalizes borrowed async contex
 
   normalized <- shinyOAuth:::augment_with_shiny_context(event)
 
-  testthat::expect_false(isTRUE(
+  expect_false(isTRUE(
     normalized[["shiny_session"]][["is_async"]]
   ))
-  testthat::expect_identical(
+  expect_identical(
     as.integer(normalized[["shiny_session"]][[
       "process_id",
       exact = TRUE
@@ -606,7 +606,7 @@ testthat::test_that("augment_with_shiny_context normalizes borrowed async contex
   )
 })
 
-testthat::test_that("augment_with_shiny_context fills worker process_id from async context", {
+test_that("augment_with_shiny_context fills worker process_id from async context", {
   ctx <- list(
     token = "tok",
     is_async = TRUE,
@@ -625,10 +625,10 @@ testthat::test_that("augment_with_shiny_context fills worker process_id from asy
     )
 
     normalized <- shinyOAuth:::augment_with_shiny_context(event)
-    testthat::expect_true(isTRUE(
+    expect_true(isTRUE(
       normalized[["shiny_session"]][["is_async"]]
     ))
-    testthat::expect_identical(
+    expect_identical(
       as.integer(normalized[["shiny_session"]][[
         "process_id",
         exact = TRUE
@@ -638,11 +638,11 @@ testthat::test_that("augment_with_shiny_context fills worker process_id from asy
   })
 })
 
-testthat::test_that("shinyOAuth options are propagated to async workers via mirai", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("mirai")
-  testthat::skip_if_not_installed("later")
+test_that("shinyOAuth options are propagated to async workers via mirai", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("later")
 
   # Use mirai sync mode so the test runs in-process (mocks apply)
   mirai::daemons(sync = TRUE)
@@ -663,15 +663,15 @@ testthat::test_that("shinyOAuth options are propagated to async workers via mira
   captured_opts <- shinyOAuth:::capture_async_options()
 
   # Verify capture includes only shinyOAuth.* options (not arbitrary app options)
-  testthat::expect_equal(captured_opts[["shinyOAuth.timeout"]], 123)
-  testthat::expect_equal(captured_opts[["shinyOAuth.leeway"]], 456)
-  testthat::expect_equal(
+  expect_equal(captured_opts[["shinyOAuth.timeout"]], 123)
+  expect_equal(captured_opts[["shinyOAuth.leeway"]], 456)
+  expect_equal(
     captured_opts[["shinyOAuth.custom_test"]],
     "shinyOAuth_value"
   )
   # Non-shinyOAuth options should NOT be captured (avoids serialization warnings)
-  testthat::expect_null(captured_opts[["my.app.setting"]])
-  testthat::expect_null(captured_opts[["my.app.number"]])
+  expect_null(captured_opts[["my.app.setting"]])
+  expect_null(captured_opts[["my.app.number"]])
 
   # Simulate what happens in a mirai: options are restored in worker
   # Clear the options first to simulate a fresh worker environment
@@ -692,19 +692,19 @@ testthat::test_that("shinyOAuth options are propagated to async workers via mira
   })
 
   # Verify shinyOAuth options were available inside the "worker"
-  testthat::expect_equal(result[["timeout"]], 123)
-  testthat::expect_equal(result[["leeway"]], 456)
-  testthat::expect_equal(
+  expect_equal(result[["timeout"]], 123)
+  expect_equal(result[["leeway"]], 456)
+  expect_equal(
     result[["custom_test"]],
     "shinyOAuth_value"
   )
 })
 
-testthat::test_that("options propagation works with actual mirai", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("mirai")
-  testthat::skip_if_not_installed("later")
+test_that("options propagation works with actual mirai", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("later")
 
   # Use sync mode so we can verify behavior without true parallelism
   mirai::daemons(sync = TRUE)
@@ -755,23 +755,23 @@ testthat::test_that("options propagation works with actual mirai", {
     Sys.sleep(0.01)
   }
 
-  testthat::expect_false(is.null(promise_result))
-  testthat::expect_equal(
+  expect_false(is.null(promise_result))
+  expect_equal(
     promise_result[["value"]],
     "hello_from_main"
   )
-  testthat::expect_equal(promise_result[["number"]], 42)
-  testthat::expect_equal(
+  expect_equal(promise_result[["number"]], 42)
+  expect_equal(
     promise_result[["main_pid_from_opts"]],
     main_pid
   )
 })
 
-testthat::test_that("otel env vars propagate to actual mirai workers", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("mirai")
-  testthat::skip_if_not_installed("later")
+test_that("otel env vars propagate to actual mirai workers", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("later")
 
   local_daemons(2, rs = "--vanilla")
 
@@ -816,19 +816,19 @@ testthat::test_that("otel env vars propagate to actual mirai workers", {
     Sys.sleep(0.01)
   }
 
-  testthat::expect_false(is.null(promise_result))
-  testthat::expect_identical(promise_result[["OTEL_TRACES_EXPORTER"]], "none")
-  testthat::expect_identical(promise_result[["OTEL_LOGS_EXPORTER"]], "none")
-  testthat::expect_identical(promise_result[["OTEL_METRICS_EXPORTER"]], "none")
-  testthat::expect_true(is.na(promise_result[["OTEL_EXPORTER_OTLP_ENDPOINT"]]))
+  expect_false(is.null(promise_result))
+  expect_identical(promise_result[["OTEL_TRACES_EXPORTER"]], "none")
+  expect_identical(promise_result[["OTEL_LOGS_EXPORTER"]], "none")
+  expect_identical(promise_result[["OTEL_METRICS_EXPORTER"]], "none")
+  expect_true(is.na(promise_result[["OTEL_EXPORTER_OTLP_ENDPOINT"]]))
 })
 
-testthat::test_that("reused async workers honor otel exporter disable transitions", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("otel")
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("mirai")
-  testthat::skip_if_not_installed("later")
+test_that("reused async workers honor otel exporter disable transitions", {
+  skip_on_cran()
+  skip_if_not_installed("otel")
+  skip_if_not_installed("promises")
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("later")
 
   old_otel_state <- capture_test_otel_state()
   withr::defer(restore_test_otel_state(old_otel_state))
@@ -868,7 +868,7 @@ testthat::test_that("reused async workers honor otel exporter disable transition
     )
 
     poll_for_async(function() !is.null(resolved), timeout = 10)
-    testthat::expect_false(is.null(resolved))
+    expect_false(is.null(resolved))
     shinyOAuth:::replay_async_conditions(resolved)
   }
 
@@ -892,67 +892,67 @@ testthat::test_that("reused async workers honor otel exporter disable transition
   ))
   second_result <- dispatch_state()
 
-  testthat::expect_true(isTRUE(first_result[["tracing_enabled"]]))
-  testthat::expect_true(isTRUE(first_result[["logging_enabled"]]))
-  testthat::expect_identical(
+  expect_true(isTRUE(first_result[["tracing_enabled"]]))
+  expect_true(isTRUE(first_result[["logging_enabled"]]))
+  expect_identical(
     first_result[["traces_exporter"]],
     "console"
   )
-  testthat::expect_identical(
+  expect_identical(
     first_result[["logs_exporter"]],
     "console"
   )
-  testthat::expect_identical(
+  expect_identical(
     second_result[["pid"]],
     first_result[["pid"]]
   )
-  testthat::expect_false(isTRUE(second_result[[
+  expect_false(isTRUE(second_result[[
     "tracing_enabled",
     exact = TRUE
   ]]))
-  testthat::expect_false(isTRUE(second_result[[
+  expect_false(isTRUE(second_result[[
     "logging_enabled",
     exact = TRUE
   ]]))
-  testthat::expect_identical(
+  expect_identical(
     second_result[["traces_exporter"]],
     "none"
   )
-  testthat::expect_identical(
+  expect_identical(
     second_result[["logs_exporter"]],
     "none"
   )
 })
 
-testthat::test_that("emit_trace_event surfaces trace_hook errors as warnings", {
+test_that("emit_trace_event surfaces trace_hook errors as warnings", {
   withr::local_options(list(
     shinyOAuth.trace_hook = function(event) stop("trace hook boom"),
     shinyOAuth.audit_hook = NULL
   ))
 
-  testthat::expect_warning(
+  expect_warning(
     shinyOAuth:::emit_trace_event(list(type = "test")),
     "trace_hook error: details withheld"
   )
 })
 
-testthat::test_that("emit_trace_event surfaces audit_hook errors as warnings", {
+test_that("emit_trace_event surfaces audit_hook errors as warnings", {
   withr::local_options(list(
     shinyOAuth.trace_hook = NULL,
     shinyOAuth.audit_hook = function(event) stop("audit hook boom")
   ))
 
-  testthat::expect_warning(
+  expect_warning(
     shinyOAuth:::emit_trace_event(list(type = "test")),
     "audit_hook error: details withheld"
   )
 })
 
-testthat::test_that("hook errors in async workers propagate to main process", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("mirai")
-  testthat::skip_if_not_installed("later")
+test_that("hook errors in async workers propagate to main process", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("later")
 
   local_daemons(2, rs = "--vanilla")
 
@@ -982,23 +982,23 @@ testthat::test_that("hook errors in async workers propagate to main process", {
   poll_for_async(function() !is.null(resolved))
 
   # The hook error should have been captured as a warning
-  testthat::expect_length(resolved[["warnings"]], 1)
-  testthat::expect_match(
+  expect_length(resolved[["warnings"]], 1)
+  expect_match(
     conditionMessage(resolved[["warnings"]][[1]]),
     "audit_hook error: details withheld"
   )
-  testthat::expect_false(grepl(
+  expect_false(grepl(
     "broken hook",
     conditionMessage(resolved[["warnings"]][[1]]),
     fixed = TRUE
   ))
 
   # replay_async_conditions should re-emit the warning on the main thread
-  testthat::expect_warning(
+  expect_warning(
     val <- shinyOAuth:::replay_async_conditions(resolved),
     "audit_hook error: details withheld"
   )
-  testthat::expect_equal(val, "done")
+  expect_equal(val, "done")
 })
 
 # --- True async (real daemon) tests ------------------------------------------
@@ -1006,11 +1006,11 @@ testthat::test_that("hook errors in async workers propagate to main process", {
 # worker processes, NOT sync mode. They are skipped on CRAN and when daemons
 # cannot be launched.
 
-testthat::test_that("true-async: conditions captured in daemon worker are replayed on main", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("mirai")
-  testthat::skip_if_not_installed("later")
+test_that("true-async: conditions captured in daemon worker are replayed on main", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("later")
 
   local_daemons(2, rs = "--vanilla")
 
@@ -1031,41 +1031,41 @@ testthat::test_that("true-async: conditions captured in daemon worker are replay
   })
   poll_for_async(function() !is.null(resolved), timeout = 10)
 
-  testthat::expect_true(
+  expect_true(
     isTRUE(resolved[[".shinyOAuth_async_wrapped"]])
   )
-  testthat::expect_equal(
+  expect_equal(
     resolved[["value"]][["val"]],
     99
   )
   # Worker ran in a different process
-  testthat::expect_false(
+  expect_false(
     resolved[["value"]][["pid"]] == Sys.getpid()
   )
-  testthat::expect_length(resolved[["warnings"]], 2)
-  testthat::expect_length(resolved[["messages"]], 2)
-  testthat::expect_match(
+  expect_length(resolved[["warnings"]], 2)
+  expect_length(resolved[["messages"]], 2)
+  expect_match(
     conditionMessage(resolved[["warnings"]][[1]]),
     "daemon warn beta"
   )
-  testthat::expect_match(
+  expect_match(
     conditionMessage(resolved[["warnings"]][[2]]),
     "daemon warn delta"
   )
-  testthat::expect_match(
+  expect_match(
     conditionMessage(resolved[["messages"]][[1]]),
     "daemon msg alpha"
   )
-  testthat::expect_match(
+  expect_match(
     conditionMessage(resolved[["messages"]][[2]]),
     "daemon msg gamma"
   )
 
   # Replay re-emits all 4 conditions
-  testthat::expect_warning(
-    testthat::expect_warning(
-      testthat::expect_message(
-        testthat::expect_message(
+  expect_warning(
+    expect_warning(
+      expect_message(
+        expect_message(
           {
             val <- shinyOAuth:::replay_async_conditions(resolved)
           },
@@ -1077,14 +1077,14 @@ testthat::test_that("true-async: conditions captured in daemon worker are replay
     ),
     "daemon warn delta"
   )
-  testthat::expect_equal(val[["val"]], 99)
+  expect_equal(val[["val"]], 99)
 })
 
-testthat::test_that("true-async: audit_hook takes precedence over trace_hook alias", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("mirai")
-  testthat::skip_if_not_installed("later")
+test_that("true-async: audit_hook takes precedence over trace_hook alias", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("later")
 
   local_daemons(2, rs = "--vanilla")
 
@@ -1114,19 +1114,19 @@ testthat::test_that("true-async: audit_hook takes precedence over trace_hook ali
   })
   poll_for_async(function() !is.null(resolved), timeout = 10)
 
-  testthat::expect_true(
+  expect_true(
     isTRUE(resolved[[".shinyOAuth_async_wrapped"]])
   )
-  testthat::expect_equal(resolved[["value"]], "hook_test_done")
+  expect_equal(resolved[["value"]], "hook_test_done")
   # audit_hook should win when both options are set
-  testthat::expect_length(resolved[["warnings"]], 1)
+  expect_length(resolved[["warnings"]], 1)
   msgs <- vapply(
     resolved[["warnings"]],
     conditionMessage,
     character(1)
   )
-  testthat::expect_true(any(grepl("audit_hook error: details withheld", msgs)))
-  testthat::expect_false(any(grepl("trace_hook error|kaboom", msgs)))
+  expect_true(any(grepl("audit_hook error: details withheld", msgs)))
+  expect_false(any(grepl("trace_hook error|kaboom", msgs)))
 
   # Replay surfaces them on main thread
   w_captured <- list()
@@ -1137,20 +1137,20 @@ testthat::test_that("true-async: audit_hook takes precedence over trace_hook ali
       tryInvokeRestart("muffleWarning")
     }
   )
-  testthat::expect_equal(val, "hook_test_done")
+  expect_equal(val, "hook_test_done")
   w_msgs <- vapply(w_captured, conditionMessage, character(1))
-  testthat::expect_true(any(grepl(
+  expect_true(any(grepl(
     "audit_hook error: details withheld",
     w_msgs
   )))
-  testthat::expect_false(any(grepl("trace_hook error|kaboom", w_msgs)))
+  expect_false(any(grepl("trace_hook error|kaboom", w_msgs)))
 })
 
-testthat::test_that("true-async: trace_hook alias captures conditions from daemon worker", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("mirai")
-  testthat::skip_if_not_installed("later")
+test_that("true-async: trace_hook alias captures conditions from daemon worker", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("later")
 
   local_daemons(2, rs = "--vanilla")
 
@@ -1182,31 +1182,31 @@ testthat::test_that("true-async: trace_hook alias captures conditions from daemo
   })
   poll_for_async(function() !is.null(resolved), timeout = 10)
 
-  testthat::expect_true(
+  expect_true(
     isTRUE(resolved[[".shinyOAuth_async_wrapped"]])
   )
-  testthat::expect_equal(
+  expect_equal(
     resolved[["value"]],
     "hook_conditions_done"
   )
 
-  testthat::expect_length(resolved[["warnings"]], 1)
+  expect_length(resolved[["warnings"]], 1)
   w_msgs <- vapply(
     resolved[["warnings"]],
     conditionMessage,
     character(1)
   )
-  testthat::expect_true(any(grepl("trace hook user warning", w_msgs)))
-  testthat::expect_false(any(grepl("audit hook user warning", w_msgs)))
+  expect_true(any(grepl("trace hook user warning", w_msgs)))
+  expect_false(any(grepl("audit hook user warning", w_msgs)))
 
-  testthat::expect_length(resolved[["messages"]], 1)
+  expect_length(resolved[["messages"]], 1)
   m_msgs <- vapply(
     resolved[["messages"]],
     conditionMessage,
     character(1)
   )
-  testthat::expect_true(any(grepl("trace hook user message", m_msgs)))
-  testthat::expect_false(any(grepl("audit hook user message", m_msgs)))
+  expect_true(any(grepl("trace hook user message", m_msgs)))
+  expect_false(any(grepl("audit hook user message", m_msgs)))
 
   # Replay surfaces all conditions on the main thread
   replayed_w <- list()
@@ -1222,20 +1222,20 @@ testthat::test_that("true-async: trace_hook alias captures conditions from daemo
       tryInvokeRestart("muffleMessage")
     }
   )
-  testthat::expect_equal(val, "hook_conditions_done")
+  expect_equal(val, "hook_conditions_done")
   rw_msgs <- vapply(replayed_w, conditionMessage, character(1))
   rm_msgs <- vapply(replayed_m, conditionMessage, character(1))
-  testthat::expect_true(any(grepl("trace hook user warning", rw_msgs)))
-  testthat::expect_false(any(grepl("audit hook user warning", rw_msgs)))
-  testthat::expect_true(any(grepl("trace hook user message", rm_msgs)))
-  testthat::expect_false(any(grepl("audit hook user message", rm_msgs)))
+  expect_true(any(grepl("trace hook user warning", rw_msgs)))
+  expect_false(any(grepl("audit hook user warning", rw_msgs)))
+  expect_true(any(grepl("trace hook user message", rm_msgs)))
+  expect_false(any(grepl("audit hook user message", rm_msgs)))
 })
 
-testthat::test_that("shinyOAuth.replay_async_conditions = FALSE suppresses replay", {
-  testthat::skip_on_cran()
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("mirai")
-  testthat::skip_if_not_installed("later")
+test_that("shinyOAuth.replay_async_conditions = FALSE suppresses replay", {
+  skip_on_cran()
+  skip_if_not_installed("promises")
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("later")
 
   local_daemons(2, rs = "--vanilla")
 
@@ -1255,8 +1255,8 @@ testthat::test_that("shinyOAuth.replay_async_conditions = FALSE suppresses repla
   poll_for_async(function() !is.null(resolved), timeout = 10)
 
   # Conditions were captured
-  testthat::expect_length(resolved[["warnings"]], 1)
-  testthat::expect_length(resolved[["messages"]], 1)
+  expect_length(resolved[["warnings"]], 1)
+  expect_length(resolved[["messages"]], 1)
 
   # With the option FALSE, replay should NOT emit them
   withr::local_options(list(shinyOAuth.replay_async_conditions = FALSE))
@@ -1278,12 +1278,12 @@ testthat::test_that("shinyOAuth.replay_async_conditions = FALSE suppresses repla
     }
   )
 
-  testthat::expect_equal(val, "suppressed_result")
-  testthat::expect_length(leaked_warnings, 0)
-  testthat::expect_length(leaked_messages, 0)
+  expect_equal(val, "suppressed_result")
+  expect_length(leaked_warnings, 0)
+  expect_length(leaked_messages, 0)
 })
 
-testthat::test_that("shinyOAuth.replay_async_conditions defaults to TRUE", {
+test_that("shinyOAuth.replay_async_conditions defaults to TRUE", {
   # Ensure the option is unset
   withr::local_options(list(shinyOAuth.replay_async_conditions = NULL))
 
@@ -1295,8 +1295,8 @@ testthat::test_that("shinyOAuth.replay_async_conditions defaults to TRUE", {
   )
 
   # Without the option set, conditions should be replayed (default = TRUE)
-  testthat::expect_warning(
-    testthat::expect_message(
+  expect_warning(
+    expect_message(
       {
         val <- shinyOAuth:::replay_async_conditions(wrapped)
       },
@@ -1304,10 +1304,10 @@ testthat::test_that("shinyOAuth.replay_async_conditions defaults to TRUE", {
     ),
     "w1"
   )
-  testthat::expect_equal(val, "default_test")
+  expect_equal(val, "default_test")
 })
 
-testthat::test_that("shinyOAuth.replay_async_conditions = TRUE explicitly enables replay", {
+test_that("shinyOAuth.replay_async_conditions = TRUE explicitly enables replay", {
   withr::local_options(list(shinyOAuth.replay_async_conditions = TRUE))
 
   wrapped <- list(
@@ -1317,8 +1317,8 @@ testthat::test_that("shinyOAuth.replay_async_conditions = TRUE explicitly enable
     messages = list(simpleMessage("explicit_m\n", call = NULL))
   )
 
-  testthat::expect_warning(
-    testthat::expect_message(
+  expect_warning(
+    expect_message(
       {
         val <- shinyOAuth:::replay_async_conditions(wrapped)
       },
@@ -1326,5 +1326,5 @@ testthat::test_that("shinyOAuth.replay_async_conditions = TRUE explicitly enable
     ),
     "explicit_w"
   )
-  testthat::expect_equal(val, "explicit_true")
+  expect_equal(val, "explicit_true")
 })

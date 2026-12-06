@@ -82,7 +82,7 @@ test_that("normal S7 assignment cannot disable a JWKS pin with malformed input",
   )
 })
 
-testthat::test_that("jwks_host_allow_only accepts host or URL forms identically", {
+test_that("jwks_host_allow_only accepts host or URL forms identically", {
   # Common issuer and matching JWKS URI
   iss <- "https://issuer.example.com"
   jwks_uri <- "https://www.googleapis.com/oauth2/v3/certs"
@@ -127,7 +127,7 @@ testthat::test_that("jwks_host_allow_only accepts host or URL forms identically"
     issuer = iss,
     jwks_host_allow_only = "www.google.com"
   )
-  testthat::expect_error(
+  expect_error(
     shinyOAuth:::validate_jwks_host_matches_issuer(
       issuer = iss,
       jwks_uri = jwks_uri,

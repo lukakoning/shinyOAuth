@@ -1,4 +1,4 @@
-testthat::test_that("refresh_token errors when missing refresh token", {
+test_that("refresh_token errors when missing refresh token", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   t <- OAuthToken(
     access_token = "at",
@@ -6,19 +6,19 @@ testthat::test_that("refresh_token errors when missing refresh token", {
     expires_at = as.numeric(Sys.time()) + 10,
     id_token = NA_character_
   )
-  testthat::expect_error(
+  expect_error(
     refresh_token(cli, t, async = FALSE),
     class = "shinyOAuth_input_error"
   )
 })
 
-testthat::test_that("refresh_token success updates tokens and preserves when not rotated", {
+test_that("refresh_token success updates tokens and preserves when not rotated", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   # Ensure provider expects body auth to exercise param paths
   cli@provider@token_auth_style <- "body"
 
   # Case A: rotation -> new refresh_token returned
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       # Verify body form has grant_type=refresh_token
       # We can't easily read it here; assume methods__token builds it correctly.
@@ -40,13 +40,13 @@ testthat::test_that("refresh_token success updates tokens and preserves when not
     id_token = NA_character_
   )
   t2 <- refresh_token(cli, t, async = FALSE, introspect = FALSE)
-  testthat::expect_true(S7::S7_inherits(t2, OAuthToken))
-  testthat::expect_identical(t2@access_token, "new_at")
-  testthat::expect_identical(t2@refresh_token, "new_rt")
-  testthat::expect_true(is.finite(t2@expires_at))
+  expect_true(S7::S7_inherits(t2, OAuthToken))
+  expect_identical(t2@access_token, "new_at")
+  expect_identical(t2@refresh_token, "new_rt")
+  expect_true(is.finite(t2@expires_at))
 
   # Case B: no rotation -> provider omits refresh_token or empty -> keep old
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -61,21 +61,21 @@ testthat::test_that("refresh_token success updates tokens and preserves when not
   )
   kept_rt <- t2@refresh_token
   t3 <- refresh_token(cli, t2, async = FALSE, introspect = FALSE)
-  testthat::expect_identical(t3@access_token, "newer_at")
-  testthat::expect_identical(t3@refresh_token, kept_rt)
+  expect_identical(t3@access_token, "newer_at")
+  expect_identical(t3@refresh_token, kept_rt)
   # expires_in was a quoted string -> coerce_expires_in -> finite expires_at
-  testthat::expect_true(is.finite(t3@expires_at))
+  expect_true(is.finite(t3@expires_at))
 })
 
-testthat::test_that("refresh_token async resolves to OAuthToken directly", {
-  testthat::skip_if_not_installed("mirai")
-  testthat::skip_if_not_installed("promises")
-  testthat::skip_if_not_installed("later")
+test_that("refresh_token async resolves to OAuthToken directly", {
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("promises")
+  skip_if_not_installed("later")
 
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@token_auth_style <- "body"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -103,7 +103,7 @@ testthat::test_that("refresh_token async resolves to OAuthToken directly", {
 
   p <- refresh_token(cli, token, async = TRUE, introspect = FALSE)
   p <- promises::as.promise(p)
-  testthat::expect_s3_class(p, "promise")
+  expect_s3_class(p, "promise")
 
   val <- NULL
   p[["then"]](function(x) {
@@ -116,17 +116,17 @@ testthat::test_that("refresh_token async resolves to OAuthToken directly", {
     Sys.sleep(0.02)
   }
 
-  testthat::expect_true(S7::S7_inherits(val, OAuthToken))
-  testthat::expect_identical(val@access_token, "async_new_at")
-  testthat::expect_identical(val@refresh_token, "async_new_rt")
-  testthat::expect_identical(val@extra_fields, list(encounter = NULL))
-  testthat::expect_identical(
+  expect_true(S7::S7_inherits(val, OAuthToken))
+  expect_identical(val@access_token, "async_new_at")
+  expect_identical(val@refresh_token, "async_new_rt")
+  expect_identical(val@extra_fields, list(encounter = NULL))
+  expect_identical(
     val@initial_extra_fields,
     list(patient = "initial-patient")
   )
 })
 
-testthat::test_that("refresh_token can fetch userinfo and optionally introspect", {
+test_that("refresh_token can fetch userinfo and optionally introspect", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   # Set URLs first to satisfy provider validation when toggling userinfo_required
   cli@provider@userinfo_url <- "https://example.com/userinfo"
@@ -135,7 +135,7 @@ testthat::test_that("refresh_token can fetch userinfo and optionally introspect"
 
   # First, mock both token response and userinfo + introspection
   calls <- list(token = 0L, userinfo = 0L, introspection = 0L)
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       url <- as.character(req[["url"]])
       if (grepl("/token", url, fixed = TRUE)) {
@@ -178,15 +178,15 @@ testthat::test_that("refresh_token can fetch userinfo and optionally introspect"
     id_token = NA_character_
   )
   t4 <- refresh_token(cli, t, async = FALSE, introspect = TRUE)
-  testthat::expect_true(S7::S7_inherits(t4, OAuthToken))
-  testthat::expect_true(is.list(t4@userinfo))
-  testthat::expect_identical(t4@userinfo[["sub"]], "u-42")
+  expect_true(S7::S7_inherits(t4, OAuthToken))
+  expect_true(is.list(t4@userinfo))
+  expect_identical(t4@userinfo[["sub"]], "u-42")
   # We expect at least one token call and one userinfo call
-  testthat::expect_gte(calls[["token"]], 1L)
-  testthat::expect_gte(calls[["userinfo"]], 1L)
+  expect_gte(calls[["token"]], 1L)
+  expect_gte(calls[["userinfo"]], 1L)
   # With introspect = TRUE and an endpoint configured, refresh should enforce
   # the same introspection policy as login.
-  testthat::expect_gte(calls[["introspection"]], 1L)
+  expect_gte(calls[["introspection"]], 1L)
 })
 
 expect_refresh_introspection_error <- function(
@@ -195,7 +195,7 @@ expect_refresh_introspection_error <- function(
   introspection_result,
   regexp
 ) {
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -211,7 +211,7 @@ expect_refresh_introspection_error <- function(
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_error(
+      expect_error(
         refresh_token(cli, token, async = FALSE, introspect = TRUE),
         class = "shinyOAuth_token_error",
         regexp = regexp
@@ -220,7 +220,7 @@ expect_refresh_introspection_error <- function(
   )
 }
 
-testthat::test_that("refresh_token fails when required introspection is unsupported", {
+test_that("refresh_token fails when required introspection is unsupported", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   token <- OAuthToken(
     access_token = "old",
@@ -242,7 +242,7 @@ testthat::test_that("refresh_token fails when required introspection is unsuppor
   )
 })
 
-testthat::test_that("refresh_token fails when introspection marks token inactive", {
+test_that("refresh_token fails when introspection marks token inactive", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   token <- OAuthToken(
     access_token = "old",
@@ -264,7 +264,7 @@ testthat::test_that("refresh_token fails when introspection marks token inactive
   )
 })
 
-testthat::test_that("refresh_token always enforces configured introspection", {
+test_that("refresh_token always enforces configured introspection", {
   cli <- make_test_client(
     use_pkce = TRUE,
     use_nonce = FALSE
@@ -279,7 +279,7 @@ testthat::test_that("refresh_token always enforces configured introspection", {
   )
 
   for (per_call in list(NULL, FALSE)) {
-    testthat::with_mocked_bindings(
+    with_mocked_bindings(
       req_with_retry = function(req, ...) {
         httr2::response(
           url = as.character(req[["url"]]),
@@ -300,7 +300,7 @@ testthat::test_that("refresh_token always enforces configured introspection", {
       },
       .package = "shinyOAuth",
       {
-        testthat::expect_error(
+        expect_error(
           refresh_token(
             cli,
             token,
@@ -315,7 +315,7 @@ testthat::test_that("refresh_token always enforces configured introspection", {
   }
 })
 
-testthat::test_that("refresh_token fails when introspection is missing required sub", {
+test_that("refresh_token fails when introspection is missing required sub", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@introspection_url <- "https://example.com/introspect"
   cli@introspect <- TRUE
@@ -341,7 +341,7 @@ testthat::test_that("refresh_token fails when introspection is missing required 
   )
 })
 
-testthat::test_that("refresh_token fails when introspection client_id mismatches", {
+test_that("refresh_token fails when introspection client_id mismatches", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@introspection_url <- "https://example.com/introspect"
   cli@introspect <- TRUE
@@ -367,7 +367,7 @@ testthat::test_that("refresh_token fails when introspection client_id mismatches
   )
 })
 
-testthat::test_that("refresh_token fails when introspection omits required scope", {
+test_that("refresh_token fails when introspection omits required scope", {
   cli <- make_test_client(
     use_pkce = TRUE,
     use_nonce = FALSE,
@@ -398,7 +398,7 @@ testthat::test_that("refresh_token fails when introspection omits required scope
   )
 })
 
-testthat::test_that("refresh_token rejects introspection token_type conflicts", {
+test_that("refresh_token rejects introspection token_type conflicts", {
   key <- openssl::rsa_keygen()
   jkt <- shinyOAuth:::compute_jwk_thumbprint(
     shinyOAuth:::dpop_public_jwk(key)
@@ -416,7 +416,7 @@ testthat::test_that("refresh_token rejects introspection token_type conflicts", 
     id_token = NA_character_
   )
 
-  testthat::with_mocked_bindings(
+  with_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -440,7 +440,7 @@ testthat::test_that("refresh_token rejects introspection token_type conflicts", 
     },
     .package = "shinyOAuth",
     {
-      testthat::expect_error(
+      expect_error(
         refresh_token(cli, token, async = FALSE, introspect = TRUE),
         class = "shinyOAuth_token_error",
         regexp = "token_type conflicts"
@@ -449,7 +449,7 @@ testthat::test_that("refresh_token rejects introspection token_type conflicts", 
   )
 })
 
-testthat::test_that("refresh_token validates token_type before fetching userinfo", {
+test_that("refresh_token validates token_type before fetching userinfo", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   cli@provider@allowed_token_types <- c("Bearer")
   # Set URL to satisfy provider validation when enabling userinfo
@@ -457,7 +457,7 @@ testthat::test_that("refresh_token validates token_type before fetching userinfo
   cli@provider@userinfo_required <- TRUE
 
   calls <- list(token = 0L, userinfo = 0L)
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       url <- as.character(req[["url"]])
       if (grepl("/token", url, fixed = TRUE)) {
@@ -492,18 +492,18 @@ testthat::test_that("refresh_token validates token_type before fetching userinfo
     id_token = NA_character_
   )
 
-  testthat::expect_error(
+  expect_error(
     refresh_token(cli, t, async = FALSE, introspect = FALSE),
     regexp = "token_type|Unsupported token_type",
     class = "shinyOAuth_token_error"
   )
-  testthat::expect_identical(calls[["userinfo"]], 0L)
+  expect_identical(calls[["userinfo"]], 0L)
 })
 
-testthat::test_that("refresh_token rejects expires_in = 0 before acceptance", {
+test_that("refresh_token rejects expires_in = 0 before acceptance", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -524,7 +524,7 @@ testthat::test_that("refresh_token rejects expires_in = 0 before acceptance", {
     id_token = NA_character_
   )
 
-  testthat::expect_warning(
+  expect_warning(
     expect_error(
       refresh_token(cli, t, async = FALSE, introspect = FALSE),
       "expired before acceptance"
@@ -534,10 +534,10 @@ testthat::test_that("refresh_token rejects expires_in = 0 before acceptance", {
   )
 })
 
-testthat::test_that("refresh_token rejects negative expires_in", {
+test_that("refresh_token rejects negative expires_in", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -558,13 +558,13 @@ testthat::test_that("refresh_token rejects negative expires_in", {
     id_token = NA_character_
   )
 
-  testthat::expect_error(
+  expect_error(
     refresh_token(cli, t, async = FALSE, introspect = FALSE),
     class = "shinyOAuth_token_error"
   )
 })
 
-testthat::test_that("refresh_token succeeds with id_token_validation=TRUE when refresh response omits id_token", {
+test_that("refresh_token succeeds with id_token_validation=TRUE when refresh response omits id_token", {
   # Per OIDC spec, refresh responses may omit the ID token. When
 
   # id_token_validation = TRUE the semantics are "validate if present",
@@ -595,7 +595,7 @@ testthat::test_that("refresh_token succeeds with id_token_validation=TRUE when r
   )
 
   # Mock a refresh response that does NOT include an id_token
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -619,11 +619,11 @@ testthat::test_that("refresh_token succeeds with id_token_validation=TRUE when r
   # Should succeed: id_token_validation = TRUE means validate-if-present,
   # not require-presence. Refresh responses commonly omit the ID token.
   t2 <- refresh_token(cli, t, async = FALSE, introspect = FALSE)
-  testthat::expect_true(S7::S7_inherits(t2, OAuthToken))
-  testthat::expect_identical(t2@access_token, "new_at")
+  expect_true(S7::S7_inherits(t2, OAuthToken))
+  expect_identical(t2@access_token, "new_at")
 })
 
-testthat::test_that("refresh_token rejects new id_token with mismatched sub (OIDC 12.2)", {
+test_that("refresh_token rejects new id_token with mismatched sub (OIDC 12.2)", {
   # OIDC Core Section 12.2 requires that if a new ID token is returned during
   # refresh, its sub claim MUST match the original. This prevents token
   # substitution attacks where a malicious provider returns a different user's
@@ -693,7 +693,7 @@ testthat::test_that("refresh_token rejects new id_token with mismatched sub (OID
   )
 
   # Mock refresh response returning the mismatched ID token
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',
@@ -721,13 +721,13 @@ testthat::test_that("refresh_token rejects new id_token with mismatched sub (OID
   )
 
   # Should fail: new ID token has different sub than original
-  testthat::expect_error(
+  expect_error(
     refresh_token(cli, t, async = FALSE, introspect = FALSE),
     class = "shinyOAuth_id_token_error"
   )
 })
 
-testthat::test_that("refresh_token accepts new id_token with matching sub (OIDC 12.2)", {
+test_that("refresh_token accepts new id_token with matching sub (OIDC 12.2)", {
   # Happy path: new ID token has same sub as original - should succeed
   original_sub <- "user-123"
 
@@ -794,7 +794,7 @@ testthat::test_that("refresh_token accepts new id_token with matching sub (OIDC 
     sep = "."
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',
@@ -820,13 +820,13 @@ testthat::test_that("refresh_token accepts new id_token with matching sub (OIDC 
 
   # Should succeed: sub matches
   t2 <- refresh_token(cli, t, async = FALSE, introspect = FALSE)
-  testthat::expect_true(S7::S7_inherits(t2, OAuthToken))
-  testthat::expect_identical(t2@access_token, "new_at")
+  expect_true(S7::S7_inherits(t2, OAuthToken))
+  expect_identical(t2@access_token, "new_at")
   # New ID token should be stored
-  testthat::expect_identical(t2@id_token, new_id_token)
+  expect_identical(t2@id_token, new_id_token)
 })
 
-testthat::test_that("refresh_token rejects new id_token when original id_token is missing", {
+test_that("refresh_token rejects new id_token when original id_token is missing", {
   # Strict policy: if refresh returns an ID token, we require an original
   # ID token from login to enforce OIDC Core §12.2 sub continuity.
 
@@ -874,7 +874,7 @@ testthat::test_that("refresh_token rejects new id_token when original id_token i
     sep = "."
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',
@@ -897,13 +897,13 @@ testthat::test_that("refresh_token rejects new id_token when original id_token i
     id_token = NA_character_
   )
 
-  testthat::expect_error(
+  expect_error(
     refresh_token(cli, t, async = FALSE, introspect = FALSE),
     class = "shinyOAuth_id_token_error"
   )
 })
 
-testthat::test_that("refresh_token rejects new id_token when original id_token is missing even if id_token_validation=FALSE", {
+test_that("refresh_token rejects new id_token when original id_token is missing even if id_token_validation=FALSE", {
   # Even if callers skip signature/claim validation, we still cannot accept a
   # refresh-returned ID token without an original to bind identity.
 
@@ -948,7 +948,7 @@ testthat::test_that("refresh_token rejects new id_token when original id_token i
     sep = "."
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',
@@ -971,13 +971,13 @@ testthat::test_that("refresh_token rejects new id_token when original id_token i
     id_token = NA_character_
   )
 
-  testthat::expect_error(
+  expect_error(
     refresh_token(cli, t, async = FALSE, introspect = FALSE),
     class = "shinyOAuth_id_token_error"
   )
 })
 
-testthat::test_that("refresh_token preserves original id_token when refresh omits it", {
+test_that("refresh_token preserves original id_token when refresh omits it", {
   # When refresh response omits id_token, the original should be preserved
   original_sub <- "user-123"
 
@@ -1023,7 +1023,7 @@ testthat::test_that("refresh_token preserves original id_token when refresh omit
   )
 
   # Refresh response WITHOUT id_token
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1046,14 +1046,14 @@ testthat::test_that("refresh_token preserves original id_token when refresh omit
   )
 
   t2 <- refresh_token(cli, t, async = FALSE, introspect = FALSE)
-  testthat::expect_true(S7::S7_inherits(t2, OAuthToken))
-  testthat::expect_identical(t2@access_token, "new_at")
+  expect_true(S7::S7_inherits(t2, OAuthToken))
+  expect_identical(t2@access_token, "new_at")
   # Original ID token should be preserved
 
-  testthat::expect_identical(t2@id_token, original_id_token)
+  expect_identical(t2@id_token, original_id_token)
 })
 
-testthat::test_that("refresh_token fails when original id_token is unparseable but new id_token present", {
+test_that("refresh_token fails when original id_token is unparseable but new id_token present", {
   # If we have an original id_token that we can't parse to extract sub,
   # but the refresh returns a new id_token, we should fail (can't verify sub)
 
@@ -1102,7 +1102,7 @@ testthat::test_that("refresh_token fails when original id_token is unparseable b
     sep = "."
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',
@@ -1128,13 +1128,13 @@ testthat::test_that("refresh_token fails when original id_token is unparseable b
   )
 
   # Should fail: can't verify sub because original is unparseable
-  testthat::expect_error(
+  expect_error(
     refresh_token(cli, t, async = FALSE, introspect = FALSE),
     class = "shinyOAuth_id_token_error"
   )
 })
 
-testthat::test_that("refresh with id_token_required=TRUE succeeds when response omits id_token", {
+test_that("refresh with id_token_required=TRUE succeeds when response omits id_token", {
   # id_token_required only applies to initial login, not refresh
   # This ensures we don't regress by requiring id_token during refresh
 
@@ -1163,7 +1163,7 @@ testthat::test_that("refresh with id_token_required=TRUE succeeds when response 
   )
 
   # Response without id_token
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -1186,11 +1186,11 @@ testthat::test_that("refresh with id_token_required=TRUE succeeds when response 
 
   # Should succeed: id_token_required doesn't apply during refresh
   t2 <- refresh_token(cli, t, async = FALSE, introspect = FALSE)
-  testthat::expect_true(S7::S7_inherits(t2, OAuthToken))
-  testthat::expect_identical(t2@access_token, "new_at")
+  expect_true(S7::S7_inherits(t2, OAuthToken))
+  expect_identical(t2@access_token, "new_at")
 })
 
-testthat::test_that("refresh_token validates new id_token claims (issuer, aud, exp)", {
+test_that("refresh_token validates new id_token claims (issuer, aud, exp)", {
   # When refresh returns a new ID token, it gets full claim validation
   # (issuer, audience, exp, etc.) just like during initial login
 
@@ -1262,7 +1262,7 @@ testthat::test_that("refresh_token validates new id_token claims (issuer, aud, e
     sep = "."
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',
@@ -1278,13 +1278,13 @@ testthat::test_that("refresh_token validates new id_token claims (issuer, aud, e
     .package = "shinyOAuth"
   )
 
-  testthat::expect_error(
+  expect_error(
     refresh_token(cli, t, async = FALSE, introspect = FALSE),
     class = "shinyOAuth_id_token_error"
   )
 })
 
-testthat::test_that("refresh_token validates new id_token audience", {
+test_that("refresh_token validates new id_token audience", {
   # Audience mismatch should fail validation
 
   withr::local_options(shinyOAuth.skip_id_sig = TRUE)
@@ -1355,7 +1355,7 @@ testthat::test_that("refresh_token validates new id_token audience", {
     sep = "."
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',
@@ -1371,13 +1371,13 @@ testthat::test_that("refresh_token validates new id_token audience", {
     .package = "shinyOAuth"
   )
 
-  testthat::expect_error(
+  expect_error(
     refresh_token(cli, t, async = FALSE, introspect = FALSE),
     class = "shinyOAuth_id_token_error"
   )
 })
 
-testthat::test_that("refresh_token rejects expired new id_token", {
+test_that("refresh_token rejects expired new id_token", {
   # Expired ID token should fail validation
 
   withr::local_options(shinyOAuth.skip_id_sig = TRUE)
@@ -1448,7 +1448,7 @@ testthat::test_that("refresh_token rejects expired new id_token", {
     sep = "."
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       body <- sprintf(
         '{"access_token":"new_at","token_type":"Bearer","expires_in":3600,"id_token":"%s"}',
@@ -1464,13 +1464,13 @@ testthat::test_that("refresh_token rejects expired new id_token", {
     .package = "shinyOAuth"
   )
 
-  testthat::expect_error(
+  expect_error(
     refresh_token(cli, t, async = FALSE, introspect = FALSE),
     class = "shinyOAuth_id_token_error"
   )
 })
 
-testthat::test_that("refresh_token validates userinfo_id_token_match when both present", {
+test_that("refresh_token validates userinfo_id_token_match when both present", {
   # When userinfo_required + userinfo_id_token_match are enabled and refresh
   # returns a new ID token, the subjects must still match
 
@@ -1548,7 +1548,7 @@ testthat::test_that("refresh_token validates userinfo_id_token_match when both p
   )
 
   # Mock userinfo to return DIFFERENT subject - should fail validation
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       url <- as.character(req[["url"]])
       if (grepl("userinfo", url, fixed = TRUE)) {
@@ -1576,13 +1576,13 @@ testthat::test_that("refresh_token validates userinfo_id_token_match when both p
     .package = "shinyOAuth"
   )
 
-  testthat::expect_error(
+  expect_error(
     refresh_token(cli, t, async = FALSE, introspect = FALSE),
     class = "shinyOAuth_userinfo_mismatch"
   )
 })
 
-testthat::test_that("refresh_token errors when userinfo_id_token_match lacks an id_token baseline", {
+test_that("refresh_token errors when userinfo_id_token_match lacks an id_token baseline", {
   # When refresh omits id_token and no original id_token is available,
   # fail closed rather than storing unverifiable userinfo.
 
@@ -1621,7 +1621,7 @@ testthat::test_that("refresh_token errors when userinfo_id_token_match lacks an 
     id_token = NA_character_
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       url <- as.character(req[["url"]])
       if (grepl("userinfo", url, fixed = TRUE)) {
@@ -1646,14 +1646,14 @@ testthat::test_that("refresh_token errors when userinfo_id_token_match lacks an 
     .package = "shinyOAuth"
   )
 
-  testthat::expect_error(
+  expect_error(
     refresh_token(cli, t, async = FALSE, introspect = FALSE),
     class = "shinyOAuth_userinfo_error",
     regexp = "validated ID token"
   )
 })
 
-testthat::test_that("refresh_token rejects refreshed userinfo that mismatches preserved id_token", {
+test_that("refresh_token rejects refreshed userinfo that mismatches preserved id_token", {
   prov <- oauth_provider(
     name = "oidc-example",
     auth_url = "https://issuer.example.com/auth",
@@ -1708,7 +1708,7 @@ testthat::test_that("refresh_token rejects refreshed userinfo that mismatches pr
     userinfo = list(sub = "user-123", name = "Old Name")
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       url <- as.character(req[["url"]])
       if (grepl("userinfo", url, fixed = TRUE)) {
@@ -1732,13 +1732,13 @@ testthat::test_that("refresh_token rejects refreshed userinfo that mismatches pr
     .package = "shinyOAuth"
   )
 
-  testthat::expect_error(
+  expect_error(
     refresh_token(cli, t, async = FALSE, introspect = FALSE),
     class = "shinyOAuth_userinfo_mismatch"
   )
 })
 
-testthat::test_that("refresh_token still binds refreshed userinfo to a preserved validated id_token when the flag is FALSE", {
+test_that("refresh_token still binds refreshed userinfo to a preserved validated id_token when the flag is FALSE", {
   prov <- oauth_provider(
     name = "oidc-example",
     auth_url = "https://issuer.example.com/auth",
@@ -1793,7 +1793,7 @@ testthat::test_that("refresh_token still binds refreshed userinfo to a preserved
     userinfo = list(sub = "user-123", name = "Old Name")
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       url <- as.character(req[["url"]])
       if (grepl("userinfo", url, fixed = TRUE)) {
@@ -1817,13 +1817,13 @@ testthat::test_that("refresh_token still binds refreshed userinfo to a preserved
     .package = "shinyOAuth"
   )
 
-  testthat::expect_error(
+  expect_error(
     refresh_token(cli, t, async = FALSE, introspect = FALSE),
     class = "shinyOAuth_userinfo_mismatch"
   )
 })
 
-testthat::test_that("refresh_token succeeds when userinfo and id_token subjects match", {
+test_that("refresh_token succeeds when userinfo and id_token subjects match", {
   # Happy path: userinfo_id_token_match validation passes when subjects match
 
   withr::local_options(shinyOAuth.skip_id_sig = TRUE)
@@ -1901,7 +1901,7 @@ testthat::test_that("refresh_token succeeds when userinfo and id_token subjects 
   )
 
   # Mock userinfo to return MATCHING subject with updated info
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       url <- as.character(req[["url"]])
       if (grepl("userinfo", url, fixed = TRUE)) {
@@ -1932,16 +1932,16 @@ testthat::test_that("refresh_token succeeds when userinfo and id_token subjects 
 
   # Should succeed - subjects match
   t2 <- refresh_token(cli, t, async = FALSE, introspect = FALSE)
-  testthat::expect_true(S7::S7_inherits(t2, OAuthToken))
-  testthat::expect_identical(t2@access_token, "new_at")
+  expect_true(S7::S7_inherits(t2, OAuthToken))
+  expect_identical(t2@access_token, "new_at")
   # Userinfo should be updated
-  testthat::expect_identical(t2@userinfo[["name"]], "Updated Name")
-  testthat::expect_identical(t2@userinfo[["email"]], "user@example.com")
+  expect_identical(t2@userinfo[["name"]], "Updated Name")
+  expect_identical(t2@userinfo[["email"]], "user@example.com")
   # ID token should be updated
-  testthat::expect_identical(t2@id_token, new_id_token)
+  expect_identical(t2@id_token, new_id_token)
 })
 
-testthat::test_that("refresh_token updates userinfo when it matches the preserved id_token", {
+test_that("refresh_token updates userinfo when it matches the preserved id_token", {
   # When refresh omits id_token, refreshed userinfo can still be stored if it
   # matches the preserved original id_token subject.
 
@@ -1999,7 +1999,7 @@ testthat::test_that("refresh_token updates userinfo when it matches the preserve
     userinfo = list(sub = "user-123", name = "Old Name")
   )
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       url <- as.character(req[["url"]])
       if (grepl("userinfo", url, fixed = TRUE)) {
@@ -2025,19 +2025,19 @@ testthat::test_that("refresh_token updates userinfo when it matches the preserve
   )
 
   t2 <- refresh_token(cli, t, async = FALSE, introspect = FALSE)
-  testthat::expect_true(S7::S7_inherits(t2, OAuthToken))
-  testthat::expect_identical(t2@access_token, "new_at")
+  expect_true(S7::S7_inherits(t2, OAuthToken))
+  expect_identical(t2@access_token, "new_at")
   # Userinfo should be updated with fresh data.
-  testthat::expect_identical(t2@userinfo[["name"]], "Fresh Name")
+  expect_identical(t2@userinfo[["name"]], "Fresh Name")
   # Original id_token should be preserved when refresh omits a new one.
-  testthat::expect_identical(t2@id_token, original_id_token)
+  expect_identical(t2@id_token, original_id_token)
 })
 
 # =============================================================================
 # Scope validation during refresh (RFC 6749 Section 6)
 # =============================================================================
 
-testthat::test_that("refresh_token succeeds when provider omits scope (RFC 6749 §6)", {
+test_that("refresh_token succeeds when provider omits scope (RFC 6749 §6)", {
   # Per RFC 6749 Section 6, providers MAY omit scope from refresh responses
 
   # when unchanged. Keep the prior grant instead of widening back to the
@@ -2049,7 +2049,7 @@ testthat::test_that("refresh_token succeeds when provider omits scope (RFC 6749 
   )
   cli@scope_validation <- "strict"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -2075,13 +2075,13 @@ testthat::test_that("refresh_token succeeds when provider omits scope (RFC 6749 
 
   # Should NOT error even with strict scope_validation
   t2 <- refresh_token(cli, t, async = FALSE, introspect = FALSE)
-  testthat::expect_true(S7::S7_inherits(t2, OAuthToken))
-  testthat::expect_identical(t2@access_token, "refreshed_at")
-  testthat::expect_identical(t2@granted_scopes, c("openid", "profile"))
-  testthat::expect_false(t2@granted_scopes_verified)
+  expect_true(S7::S7_inherits(t2, OAuthToken))
+  expect_identical(t2@access_token, "refreshed_at")
+  expect_identical(t2@granted_scopes, c("openid", "profile"))
+  expect_false(t2@granted_scopes_verified)
 })
 
-testthat::test_that("refresh_token validates scope when provider returns it", {
+test_that("refresh_token validates scope when provider returns it", {
   cli <- make_test_client(
     use_pkce = TRUE,
     use_nonce = FALSE,
@@ -2089,7 +2089,7 @@ testthat::test_that("refresh_token validates scope when provider returns it", {
   )
   cli@scope_validation <- "strict"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -2114,16 +2114,16 @@ testthat::test_that("refresh_token validates scope when provider returns it", {
   )
 
   t2 <- refresh_token(cli, t, async = FALSE, introspect = FALSE)
-  testthat::expect_true(S7::S7_inherits(t2, OAuthToken))
-  testthat::expect_identical(t2@access_token, "refreshed_at")
-  testthat::expect_identical(
+  expect_true(S7::S7_inherits(t2, OAuthToken))
+  expect_identical(t2@access_token, "refreshed_at")
+  expect_identical(
     t2@granted_scopes,
     c("email", "openid", "profile")
   )
-  testthat::expect_true(t2@granted_scopes_verified)
+  expect_true(t2@granted_scopes_verified)
 })
 
-testthat::test_that("refresh_token errors when provider returns reduced scope (strict)", {
+test_that("refresh_token errors when provider returns reduced scope (strict)", {
   cli <- make_test_client(
     use_pkce = TRUE,
     use_nonce = FALSE,
@@ -2131,7 +2131,7 @@ testthat::test_that("refresh_token errors when provider returns reduced scope (s
   )
   cli@scope_validation <- "strict"
 
-  testthat::local_mocked_bindings(
+  local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -2153,7 +2153,7 @@ testthat::test_that("refresh_token errors when provider returns reduced scope (s
     id_token = NA_character_
   )
 
-  testthat::expect_error(
+  expect_error(
     refresh_token(cli, t, async = FALSE, introspect = FALSE),
     regexp = "email",
     class = "shinyOAuth_token_error"
