@@ -63,10 +63,7 @@ mtls_resource_login <- function(
   expected_par = NULL
 ) {
   browser <- strrep("ab", 64)
-  expected_package <- normalizePath(
-    getNamespaceInfo(asNamespace("shinyOAuth"), "path"),
-    winslash = "/"
-  )
+  expected_package <- Sys.getenv("SHINYOAUTH_CONFORMANCE_PACKAGE_PATH")
   hook <- function(event) {
     if (
       event[["type"]] %in%

@@ -187,6 +187,7 @@ run_smart_sandbox <- function(args = commandArgs(trailingOnly = TRUE)) {
     pretty = TRUE,
     null = "null"
   )
+  withr::local_envvar(TESTTHAT_PARALLEL = "false")
   results <- testthat::test_dir(
     "integration/smart",
     # Browser suites have their own process setup and runners. Do not discover

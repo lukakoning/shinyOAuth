@@ -62,6 +62,7 @@ local({
   source("tests/testthat/helper-shinytest2.R", local = TRUE)
   local_app_driver_navigation()
 
+  withr::local_envvar(TESTTHAT_PARALLEL = "false")
   results <- testthat::test_dir(
     "integration/keycloak",
     stop_on_failure = TRUE,
