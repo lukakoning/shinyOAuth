@@ -37,6 +37,35 @@ test_that("resource headers reject malformed fields before credentials", {
     headers = list(`X-Removed` = NULL)))
 })
 
+test_that("header validation preserves redaction and checks ordinary values", {
+  req <- httr2::request("https://example.com/resource") |>
+    httr2::req_auth_bearer_token("synthetic-token")
+  original <- req[["headers"]]
+  expect_no_error(validate_http_request_headers(req))
+  expect_identical(req[["headers"]], original)
+
+  req[["headers"]] <- c(unclass(original), list(`X-Removed` = NULL))
+  expect_no_error(validate_http_request_headers(req))
+  req[["headers"]][["X-Missing"]] <- NA_character_
+  expect_error(
+    validate_http_request_headers(req),
+    "HTTP header values must be non-missing",
+    class = "shinyOAuth_input_error"
+  )
+})
+
+test_that("header validation rejects deferred values without invoking them", {
+  skip_if_not("secret_value" %in% getNamespaceExports("httr2"))
+  calls <- 0L
+  req <- httr2::request("https://example.com/resource") |>
+    httr2::req_auth_bearer_token(function() {
+      calls <<- calls + 1L
+      "synthetic-token"
+    })
+  expect_error(validate_http_request_headers(req), class = "shinyOAuth_input_error")
+  expect_identical(calls, 0L)
+})
+
 test_that("provider and endpoint configuration require valid HTTP header syntax", {
   for (headers in list(
     setNames("value", "Authorization:"),

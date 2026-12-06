@@ -30,6 +30,10 @@ http_headers_problem <- function(headers, allow_removal = FALSE) {
     if (is.null(value) && isTRUE(allow_removal)) {
       next
     }
+    # httr2 1.2 and 1.3 store redacted header values as weak references.
+    if (rlang::is_weakref(value)) {
+      value <- rlang::wref_value(value)
+    }
     if (!is.atomic(value) || !length(value) || anyNA(value)) {
       return("HTTP header values must be non-missing atomic values (no NA)")
     }
@@ -64,7 +68,7 @@ validate_http_headers <- function(headers, allow_removal = FALSE) {
 #' @noRd
 validate_http_request_headers <- function(req) {
   validate_http_headers(
-    httr2::req_headers(req, "reveal"),
+    http_request_headers_for_validation(req),
     allow_removal = TRUE
   )
   content_type <- req[["body"]][["content_type"]]
@@ -72,4 +76,29 @@ validate_http_request_headers <- function(req) {
     validate_http_headers(list(`Content-Type` = content_type))
   }
   invisible(NULL)
+}
+
+http_request_headers_for_validation <- function(req) {
+  headers <- req[["headers"]]
+  if (!is.list(headers)) {
+    return(headers)
+  }
+
+  stored_secret <- vapply(
+    headers,
+    function(value) {
+      inherits(value, "httr2_secret") &&
+        inherits(value, c("httr2_secret_value", "httr2_obfuscated"))
+    },
+    logical(1)
+  )
+  if (any(stored_secret)) {
+    # Leave ordinary values unchanged so the validator sees missing values
+    # and NULL removals as supplied. Deferred secrets may change at send time.
+    headers <- unclass(headers)
+    req[["headers"]] <- headers[stored_secret]
+    get_headers <- getExportedValue("httr2", "req_get_headers")
+    headers[stored_secret] <- get_headers(req, "reveal")
+  }
+  headers
 }

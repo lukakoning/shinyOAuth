@@ -333,7 +333,7 @@ test_that("JWT token clients use independent Basic credentials and headers at ot
   expect_null(revoke[["headers"]][["X-Token-Secret"]])
   expect_identical(inspect[["headers"]][["X-Inspect"]], "inspect-only")
   expect_null(revoke[["headers"]][["X-Inspect"]])
-  authorization <- httr2::req_get_headers(inspect, "reveal")[["Authorization"]]
+  authorization <- test_request_authorization(inspect)
   expect_identical(
     authorization,
     paste0(
@@ -378,7 +378,7 @@ test_that("Basic endpoint credentials are independent of ID-token HMAC secrets",
     "active"
   ]])
   expect_length(requests, 1L)
-  authorization <- httr2::req_get_headers(requests[[1L]], "reveal")[["Authorization"]]
+  authorization <- test_request_authorization(requests[[1L]])
   expect_identical(
     authorization,
     paste0(
