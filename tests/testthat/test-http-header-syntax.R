@@ -72,6 +72,19 @@ test_that("resource_req validates static extra headers and preserves their redac
   )
 })
 
+test_that("a corrupt obfuscated header raises an input error without its value", {
+  skip_if_not("secret_value" %in% getNamespaceExports("httr2"))
+  encoded <- strrep("A", 96)
+  err <- expect_error(
+    resource_req(
+      "synthetic-token", "https://example.com/resource",
+      headers = list(`X-App` = httr2::obfuscated(encoded))
+    ),
+    "Could not read HTTP header secret", class = "shinyOAuth_input_error"
+  )
+  expect_no_match(conditionMessage(err), encoded, fixed = TRUE)
+})
+
 test_that("a request with a dropped header secret raises an input error", {
   skip_if(utils::packageVersion("httr2") < "1.2.0", "header values survive serialization")
   req <- httr2::request("https://example.com/resource") |>
@@ -81,7 +94,8 @@ test_that("a request with a dropped header secret raises an input error", {
 
   expect_error(
     perform_resource_req("synthetic-token", restored),
-    "HTTP header", class = "shinyOAuth_input_error"
+    "HTTP header (secret is no longer available|values must be non-missing)",
+    class = "shinyOAuth_input_error"
   )
 })
 
