@@ -411,7 +411,7 @@ prepare_client_bearer_request <- function(
     validate_resource_request_policies(req)
     validate_http_request_headers(req)
   }
-  headers <- normalize_client_bearer_headers(headers)
+  headers <- normalize_client_bearer_headers(headers, req %||% httr2::request(url))
   request_method <- resolve_client_bearer_method(method = method, req = req)
   validate_client_bearer_method(method = request_method, req = req)
 
@@ -1060,7 +1060,7 @@ validate_resource_token_transport <- function(req) {
 #' @keywords internal
 #' @noRd
 apply_client_bearer_headers <- function(req, headers = NULL) {
-  headers <- normalize_client_bearer_headers(headers)
+  headers <- normalize_client_bearer_headers(headers, req)
   if (is.null(headers) || length(headers) == 0L) {
     return(req)
   }
@@ -1079,18 +1079,22 @@ apply_client_bearer_headers <- function(req, headers = NULL) {
 #' character vectors while rejecting ambiguous inputs.
 #'
 #' @param headers Optional header input supplied by the caller.
+#' @param req Request used to inspect static httr2 secrets during validation.
 #' @return A named list of headers, or `NULL` when no usable headers were
 #'   supplied.
 #'
 #' @keywords internal
 #' @noRd
-normalize_client_bearer_headers <- function(headers = NULL) {
+normalize_client_bearer_headers <- function(headers = NULL, req) {
   if (is.null(headers) || length(headers) == 0L) {
     return(NULL)
   }
 
   if (is.list(headers)) {
-    validate_http_headers(headers, allow_removal = TRUE)
+    validate_http_headers(
+      http_request_headers_for_validation(req, headers),
+      allow_removal = TRUE
+    )
     return(headers)
   }
 
