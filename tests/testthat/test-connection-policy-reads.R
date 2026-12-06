@@ -89,6 +89,46 @@ test_that("managed authorization checks client policy before and after sealing",
   )
 })
 
+test_that("refresh rejects a policy change in the final account owner check", {
+  local_options(shinyOAuth.tls_min_version = NULL)
+  replacement_sealed <- FALSE
+  now <- as.numeric(Sys.time())
+  login <- list(
+    subject = "account",
+    session_id = "login",
+    generation = "one",
+    authenticated_at = now,
+    expires_at = now + 3600
+  )
+  owner <- oauth_account_owner(function(session) {
+    if (replacement_sealed) options(shinyOAuth.tls_min_version = "1.3")
+    login
+  }, idle_timeout = 600, absolute_timeout = 3600, reauth_after_seconds = 3600)
+  fixture <- manager_test_fixture("account", owner)
+  session <- manager_test_session()
+  withr::defer(session[["close"]]())
+
+  shiny::withReactiveDomain(session, shiny::isolate({
+    controller <- connection_manager_controller(fixture[["manager"]], session)
+    id <- manager_test_accept(controller)
+    seal <- connection_credentials_seal
+    local_mocked_bindings(
+      refresh_token_dispatch = function(...) manager_test_token("new", "rotated"),
+      connection_credentials_seal = function(...) {
+        sealed <- seal(...)
+        replacement_sealed <<- TRUE
+        sealed
+      }
+    )
+
+    expect_error(controller[["refresh"]](id), "Connection refresh failed")
+    expect_identical(getOption("shinyOAuth.tls_min_version"), "1.3")
+    stored <- controller[["read"]](id)[["stored"]]
+    expect_identical(stored[["status"]], "uncertain")
+    expect_null(stored[["sealed"]])
+  }))
+})
+
 test_that("repeated connection reads recheck transport policy and key-file contents", {
   local_options(shinyOAuth.skip_browser_token = TRUE)
   local_options(shinyOAuth.tls_min_version = NULL)

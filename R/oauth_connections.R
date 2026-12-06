@@ -1340,11 +1340,7 @@ connection_manager_controller <- function(
           } else {
             NULL
           }
-          # A key file or process policy may have changed while HTTP was pending.
-          refreshed_fingerprint <- check_client_fingerprint(
-            claim[["client"]],
-            record[["client"]]
-          )
+          client_name <- claim[["client"]]
           sealed <- connection_credentials_seal(
             token,
             owner[["id"]],
@@ -1355,19 +1351,19 @@ connection_manager_controller <- function(
             refresh_scope_narrowed = !is.null(scope_request),
             targets = targets,
             authorization_scopes = authorization_scopes,
-            checked_fingerprint = refreshed_fingerprint
+            checked_fingerprint = manager[["fingerprints"]][[client_name]]
           )
+          current_credential <- connection_credential_keys(
+            manager,
+            record[["client"]],
+            token
+          )[["refresh"]]
           if (is.null(verify_owner(require_session = FALSE))) {
             err_token("Connection owner is unavailable")
           }
-          if (
-            !identical(
-              credential,
-              connection_credential_keys(manager, record[["client"]], token)[[
-                "refresh"
-              ]]
-            )
-          ) {
+          # The account resolver can change policy even after sealing.
+          check_client_fingerprint(client_name, record[["client"]])
+          if (!identical(credential, current_credential)) {
             connection_credential_retire(
               manager,
               list(refresh = credential),
@@ -1401,11 +1397,6 @@ connection_manager_controller <- function(
           next_attempt <- now +
             proactive_refresh_success_delay(fresh, now, refresh_lead_seconds)
           next_refresh[[pacing_key]] <- next_attempt
-          current_credential <- connection_credential_keys(
-            manager,
-            record[["client"]],
-            token
-          )[["refresh"]]
           if (
             !is.null(current_credential) &&
               !identical(current_credential, credential)
