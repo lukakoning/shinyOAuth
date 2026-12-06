@@ -22,7 +22,7 @@ Imports:
     shiny (>= 1.7.0),
     jsonlite (>= 1.6),
     openssl (>= 2.6.0),
-    httr2 (>= 1.1.0),
+    httr2 (>= 1.2.0),
     curl,
     urltools (>= 1.7.3),
     cachem (>= 1.1.0),

@@ -7,20 +7,6 @@ on:
         description: Require discovery and asymmetric client setup with the pinned launcher
         type: boolean
         default: false
-  pull_request:
-    paths:
-      - R/**
-      - inst/www/**
-      - DESCRIPTION
-      - NAMESPACE
-      - tests/testthat/**
-      - integration/smart/**
-      - integration/connections/helper-browser.R
-      - integration/connections/fixture-account-app.R
-      - integration/connections/tls-proxy.py
-      - integration/keycloak/tls/**
-      - .github/actions/setup-r-dependencies/**
-      - .github/workflows/smart-fhir.yml
   push:
     branches: [main, master]
     paths:
