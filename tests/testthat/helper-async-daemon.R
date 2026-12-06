@@ -11,7 +11,8 @@ installed_shinyoauth_path <- local({
       # R CMD check installs shinyOAuth before running the tests
       installed_path <<- path
     } else {
-      dir.create(new_lib <- tempfile("shinyOAuth-dev-lib-"))
+      new_lib <- tempfile("shinyOAuth-dev-lib-")
+      dir.create(new_lib)
       callr::rcmd(
         "INSTALL",
         c(
