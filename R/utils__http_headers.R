@@ -82,8 +82,7 @@ validate_http_request_headers <- function(req) {
   invisible(NULL)
 }
 
-http_request_headers_for_validation <- function(req) {
-  headers <- req[["headers"]]
+http_request_headers_for_validation <- function(req, headers = req[["headers"]]) {
   if (!is.list(headers)) {
     return(headers)
   }
