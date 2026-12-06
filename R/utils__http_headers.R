@@ -101,7 +101,12 @@ http_request_headers_for_validation <- function(req, headers = req[["headers"]])
     headers <- unclass(headers)
     req[["headers"]] <- headers[stored_secret]
     get_headers <- getExportedValue("httr2", "req_get_headers")
-    headers[stored_secret] <- get_headers(req, "reveal")
+    headers[stored_secret] <- tryCatch(
+      get_headers(req, "reveal"),
+      httr2_secret_dropped = function(e) {
+        err_input("HTTP header secret is no longer available. Re-create the request.")
+      }
+    )
   }
   headers
 }

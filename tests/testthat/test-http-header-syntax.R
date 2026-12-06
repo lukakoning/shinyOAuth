@@ -72,6 +72,19 @@ test_that("resource_req validates static extra headers and preserves their redac
   )
 })
 
+test_that("a request with a dropped header secret raises an input error", {
+  skip_if(utils::packageVersion("httr2") < "1.2.0", "header values survive serialization")
+  req <- httr2::request("https://example.com/resource") |>
+    httr2::req_headers_redacted(`X-App` = "synthetic-header")
+  restored <- unserialize(serialize(req, NULL))
+  local_mocked_bindings(req_with_retry = function(...) fail("Reached transport"))
+
+  expect_error(
+    perform_resource_req("synthetic-token", restored),
+    "HTTP header", class = "shinyOAuth_input_error"
+  )
+})
+
 test_that("header validation rejects an unrecognized secret wrapper", {
   req <- httr2::request("https://example.com/resource")
   req[["headers"]] <- list(
