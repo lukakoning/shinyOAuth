@@ -4,11 +4,11 @@ Sys.setenv(
   SHINYOAUTH_BROWSER_TESTS = "true",
   R_LIBS = paste(.libPaths(), collapse = .Platform[["path.sep"]])
 )
-results <- local({
-  source("tests/testthat/helper-shinytest2.R", local = TRUE)
-  local_app_driver_navigation()
-  testthat::test_local(".", reporter = "summary", stop_on_failure = FALSE)
-})
+results <- testthat::test_local(
+  ".",
+  reporter = "summary",
+  stop_on_failure = FALSE
+)
 counts <- as.data.frame(results)
 totals <- as.list(colSums(counts[c(
   "failed",
