@@ -6,7 +6,8 @@ container by digest; [package-lock.json](package-lock.json) fixes the npm tree
 and package integrity. `npm ci` verifies the dependency bytes during image
 build. Each run records the built image ID and hashes of the fixture inputs.
 
-Run from the repository root with Docker Linux containers, R and its package
+The provider interoperability workflows are paused. Run selections locally
+from the repository root with Docker Linux containers, R and its package
 dependencies, Chrome, Python 3 and the OpenSSL CLI installed:
 
 ```sh
@@ -84,10 +85,8 @@ used by the run. The checker reads the committed case list and provider lock,
 compares the Git tree, file paths and canonical installation archive digest,
 and matches the recorded fixture hashes to the committed fixture bytes. It
 then checks the scenario evidence and replays the recorded rejection controls.
-GitHub runs the same check after each successful browser selection. The report
-qualifies that selection for its own revision. Artifact authentication, the
-headless JWKS rotation selection and OIDF results have separate evidence.
-[Provider workflow](../../.github/workflows/oidc-provider.yml).
+The report qualifies that selection for its own revision. Artifact authentication,
+the headless JWKS rotation selection and OIDF results have separate evidence.
 
 Evidence is written to `.artifacts/basic-*/evidence.json`. Each selection
 artifact holds its original report. Reports contain comparisons, counts and event
@@ -217,9 +216,7 @@ the separate fixture API paths described above.
 Other algorithms, client authentication methods, encryption and combined
 JAR + DPoP + JARM are outside its scope. The
 [independent Python fixture](../conformance/README.md) remains a separate
-protocol oracle. The [workflow](../../.github/workflows/oidc-provider.yml) runs
-basic sync on relevant pull requests and offers basic/advanced/resources/retention with sync/mirai
-through manual dispatch.
+protocol oracle.
 
 ## Authentication age
 
@@ -260,16 +257,11 @@ the first login in both runs.
 
 ## Run the provider release matrix
 
-Dispatch the matrix on the branch or tag for the revision you want to test.
-The run records the exact commit. All eight combinations of `basic`,
-`advanced`, `resources`, `retention` and the two transports run the report
-recheck described above. [Provider release workflow](../../.github/workflows/oidc-provider-release-matrix.yml).
+The hosted matrix recorded the exact commit and ran the report recheck for
+all eight combinations of `basic`, `advanced`, `resources`, `retention` and the
+two transports. The following instructions cover evidence from those runs.
 
-```sh
-gh workflow run oidc-provider-release-matrix.yml --ref BRANCH_OR_TAG
-```
-
-The aggregate runs after all selections succeed. It requires the eight
+The aggregate ran after all selections succeeded. It requires the eight
 original reports from the current attempt and checks their profile, transport,
 commit and common installation archive digest. A partially rerun attempt
 needs **Re-run all jobs** to supply a complete current set.
@@ -302,5 +294,5 @@ python integration/oidc-provider/release-matrix.py evidence --revision FULL_COMM
 
 The summary covers the provider browser matrix at that exact revision. The
 per-report R command can independently replay the scenario and source checks.
-To run this matrix alongside OIDF at the same revision, enable the companion
-option in the OIDF workflow. [Paired release matrix](../openid/release-matrix.md#run-oidf-and-provider-companions-at-one-revision).
+The OIDF workflow could run the provider matrix at the same revision.
+[Paired release matrix](../openid/release-matrix.md#run-oidf-and-provider-companions-at-one-revision).

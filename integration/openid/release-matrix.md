@@ -1,5 +1,9 @@
 # Declared OIDF client release matrix
 
+The OpenID and provider release matrix workflows are paused. The GitHub
+dispatch commands below document the previous setup. You can still run
+individual selections locally and verify evidence from past runs.
+
 The [matrix](release-matrix.json) declares the required profile/transport pairs.
 This is the OIDF client-evidence part of SA08. Provider interoperability,
 platform coverage, artifact authentication and durable publication need their

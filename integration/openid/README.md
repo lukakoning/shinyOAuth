@@ -630,20 +630,9 @@ metadata, refresh, other FAPI variants and certification remain separate. Resour
 requests still run in the Shiny process. Rejected HTTP callbacks have the
 cleanup and deployment boundaries described above.
 
-The [workflow](../../.github/workflows/openid-conformance.yml) runs preflight,
-API checks and smoke on pull requests affecting the package or this harness.
-Manual dispatch offers `smoke`, `basic`, `config`, `form-post`, `form-post-cross-site`, `refresh`,
-`auth-post`, `comprehensive-userinfo`, `auth-secret-jwt`, `auth-private-jwt`,
-`shared-pool`, `fapi-dpop`,
-`fapi-dpop-full`, `fapi-oauth-dpop`, `fapi-oauth-dpop-reference`,
-`fapi-oauth-mtls`, `fapi-oauth-mtls-auth`, `fapi-mtls`, `fapi-mtls-auth` and
-`fapi-message-signing`;
-larger selections remain manual while CI tiering is reviewed; observed runner
-timings are recorded in the [release review](release-review.md).
-Manual transport choices are `sync`, `mirai` and the limited `future` parity
-selection. `shared-pool` requires mirai. Pull requests keep synchronous smoke.
-The workflow needs no external
-account or provider credentials and uploads only explicit sanitized report paths.
+The OpenID client conformance workflow is paused. Use the local commands
+above to run preflight, API checks and individual selections. Hosted runner
+timings from earlier runs are recorded in the [release review](release-review.md).
 
 The [profile manifest](profiles.json) freezes each plan's variants and module
 selections. The manifest remains schema 2; client evidence is now schema 4,
@@ -665,10 +654,8 @@ clean committed input for release evidence. Dirty development runs remain
 allowed for scenario checks. The
 [declared release matrix gate](release-matrix.md) checks all required OIDF
 profile/transport pairs against one selected commit's policy and revalidates
-their protocol evidence. A manual workflow runs the declared pairs and
-aggregates their reports at that revision, with up to three selections running
-at once. Broader provider and platform evidence and durable retention remain
-SA08 work.
+their protocol evidence. Broader provider and platform evidence and durable
+retention remain SA08 work.
 Older shared-pool reports without per-selection provenance remain historical
 records and require a new run to pass the current validator.
 Missing results, app failures, unrecognized suite warnings, unexpected skips and timeouts fail.
