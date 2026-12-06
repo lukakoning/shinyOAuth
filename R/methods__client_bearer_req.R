@@ -860,7 +860,7 @@ build_client_bearer_authorized_request <- function(
   if (is_dpop_token_type(token_type)) {
     return(
       req |>
-        httr2::req_headers(Authorization = paste("DPoP", access_token)) |>
+        httr2::req_headers_redacted(Authorization = paste("DPoP", access_token)) |>
         req_add_dpop_proof(
           oauth_client,
           access_token = access_token,

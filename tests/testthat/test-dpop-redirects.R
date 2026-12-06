@@ -65,7 +65,7 @@ test_that("DPoP resource default overrides globally enabled redirects", {
     token_type = "DPoP"
   )
   expect_false(request[["options"]][["followlocation"]])
-  expect_true(nzchar(request[["headers"]][["DPoP"]]))
+  expect_true(nzchar(test_request_headers(request)[["dpop"]]))
 
   bearer <- resource_req(
     "access-token",

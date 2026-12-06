@@ -82,6 +82,7 @@ test_that("wire methods agree with DPoP and retry policy", {
       list(list(
         method = req[["method"]],
         label = req[["get_header"]]("x-case"),
+        authorization = req[["get_header"]]("authorization"),
         dpop = req[["get_header"]]("dpop")
       ))
     )
@@ -152,6 +153,7 @@ test_that("wire methods agree with DPoP and retry policy", {
   expect_length(evidence, 10L)
   for (entry in evidence) {
     expect_identical(toupper(entry[["method"]]), entry[["label"]])
+    expect_identical(entry[["authorization"]], "DPoP fixture")
     expect_identical(
       parse_jwt_payload(entry[["dpop"]])[["htm"]],
       toupper(entry[["method"]])

@@ -6,6 +6,8 @@
 * Form-encoded token responses and SMART launch queries preserve literal quotes
   in parameter values across supported httr2 versions.
 
+* DPoP proofs and access tokens are redacted when printing httr2 requests.
+
 # shinyOAuth 0.9.0
 
 * OAuth and OpenID Connect discovery now match advertised token endpoint

@@ -43,10 +43,7 @@ decode_dpop_payload <- function(proof) {
 }
 
 dpop_test_prepared_proof <- function(req) {
-  # Unit transport mocks inspect the prepared proof directly. req_dry_run starts
-  # a local echo server and has returned missing headers in full-suite runs.
-  # Real wire behavior is covered separately by webfakes and conformance tests.
-  proof <- req[["headers"]][["DPoP"]]
+  proof <- test_request_headers(req)[["dpop"]]
   expect_type(proof, "character")
   expect_length(proof, 1L)
   proof
@@ -100,7 +97,7 @@ test_that("prepare_call can combine DPoP dpop_jkt with form_post response_mode",
   )
 })
 
-test_that("resource_req builds DPoP authorization and proof headers", {
+test_that("resource_req builds redacted DPoP authorization and proof headers", {
   prov <- make_test_provider(use_pkce = TRUE, use_nonce = FALSE)
   cli <- make_dpop_test_client(prov, dpop_require_access_token = FALSE)
   tok <- OAuthToken(
@@ -121,6 +118,9 @@ test_that("resource_req builds DPoP authorization and proof headers", {
     "DPoP access-token"
   )
   expect_true(nzchar(headers[["dpop"]]))
+  printed <- capture.output(print(req))
+  expect_false(any(grepl(tok@access_token, printed, fixed = TRUE)))
+  expect_false(any(grepl(headers[["dpop"]], printed, fixed = TRUE)))
 
   payload <- decode_dpop_payload(
     headers[["dpop"]]
@@ -524,7 +524,7 @@ test_that("DPoP proofs and nonce caches preserve escaped path identity", {
     req <- resource_req(token, url, client = client)
     expect_identical(req[["url"]], url)
     expect_identical(
-      decode_dpop_payload(req[["headers"]][["DPoP"]])[["htu"]],
+      decode_dpop_payload(dpop_test_prepared_proof(req))[["htu"]],
       url
     )
     expect_false(identical(
@@ -2680,7 +2680,7 @@ test_that("transient DPoP response nonces update every retry and the cache", {
     retry_backoff_delay = function(...) 0,
     req_perform_bounded = function(req) {
       expect_null(req[["shinyOAuth_response_observer"]])
-      claims <- parse_jwt_payload(req[["headers"]][["DPoP"]])
+      claims <- parse_jwt_payload(dpop_test_prepared_proof(req))
       nonces[length(nonces) + 1L] <<- list(claims[["nonce"]])
       attempt <- length(nonces)
       httr2::response(

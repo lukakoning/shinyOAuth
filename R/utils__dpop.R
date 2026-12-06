@@ -888,7 +888,7 @@ req_add_dpop_proof <- function(
       NULL
   }
 
-  httr2::req_headers(
+  httr2::req_headers_redacted(
     req,
     DPoP = build_dpop_proof(
       client,
