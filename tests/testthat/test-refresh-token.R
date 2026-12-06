@@ -45,6 +45,22 @@ test_that("refresh_token success updates tokens and preserves when not rotated",
   expect_identical(t2@refresh_token, "new_rt")
   expect_true(is.finite(t2@expires_at))
 
+  # A subclass validator must see both rotated credentials together.
+  paired_token <- S7::new_class(
+    "PairedToken",
+    parent = OAuthToken,
+    constructor = function(token) S7::new_object(token),
+    validator = function(self) {
+      if (self@access_token == "new_at" && self@refresh_token == "old_rt") {
+        return("incomplete credential rotation")
+      }
+      NULL
+    }
+  )
+  rotated <- refresh_token(cli, paired_token(t), async = FALSE, introspect = FALSE)
+  expect_true(S7::S7_inherits(rotated, paired_token))
+  expect_identical(rotated@refresh_token, "new_rt")
+
   # Case B: no rotation -> provider omits refresh_token or empty -> keep old
   local_mocked_bindings(
     req_with_retry = function(req, ...) {
