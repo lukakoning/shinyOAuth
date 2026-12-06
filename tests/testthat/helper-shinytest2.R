@@ -11,7 +11,7 @@ local_app_driver_navigation <- function(
   # still be replacing the initial document, destroying that tracer and its
   # readiness promise. A load event can also belong to the initial blank page;
   # record that document and wait for the destination before injection.
-  local_mocked_bindings(
+  testthat::local_mocked_bindings(
     app_init_browser_log = function(self, private, options) {
       initialize_log(self, private, options)
       browser <- self[["get_chromote_session"]]()
