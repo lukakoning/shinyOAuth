@@ -417,7 +417,7 @@ prepare_client_bearer_request <- function(
     req %||% httr2::request("https://example.invalid")
   )
   request_method <- resolve_client_bearer_method(method = method, req = req)
-  validate_client_bearer_method(method = request_method, req = req)
+  validate_client_bearer_method(request_method, req)
 
   token_info <- resolve_client_bearer_token(
     token = token,
@@ -494,11 +494,12 @@ prepare_client_bearer_request <- function(
 #' @keywords internal
 #' @noRd
 resolve_client_bearer_method <- function(method = NULL, req = NULL) {
-  if (is.null(method) && inherits(req, "httr2_request")) {
-    method <- req[["method"]]
-  }
   if (is.null(method)) {
-    method <- if (is.null(req[["body"]])) "GET" else "POST"
+    method <- if (inherits(req, "httr2_request")) {
+      httr2::req_get_method(req)
+    } else {
+      "GET"
+    }
   }
   # CURLOPT_CUSTOMREQUEST transmits this value verbatim. Validate before
   # normalization so malformed overrides cannot silently become GET or POST.
@@ -517,17 +518,16 @@ resolve_client_bearer_method <- function(method = NULL, req = NULL) {
 #' Used by `prepare_client_bearer_request()` before access-token validation or
 #' request construction so authentication is never attached to TRACE or TRACK.
 #'
-#' @param method Optional HTTP method override.
-#' @param req Optional httr2 request used as the method source.
+#' @param method Resolved, uppercase HTTP method.
+#' @param req Optional httr2 request checked for a body.
 #' @return Invisibly returns `TRUE` for permitted methods. Otherwise raises an
 #'   input error.
 #' @keywords internal
 #' @noRd
-validate_client_bearer_method <- function(method = NULL, req = NULL) {
-  request_method <- resolve_client_bearer_method(method = method, req = req)
-  if (request_method %in% c("TRACE", "TRACK")) {
+validate_client_bearer_method <- function(method, req) {
+  if (method %in% c("TRACE", "TRACK")) {
     err_input(c(
-      paste0("Authenticated ", request_method, " requests are not allowed"),
+      paste0("Authenticated ", method, " requests are not allowed"),
       "i" = paste(
         "TRACE responses can reflect sensitive request fields such as",
         "Authorization and DPoP."
@@ -535,7 +535,7 @@ validate_client_bearer_method <- function(method = NULL, req = NULL) {
     ))
   }
 
-  if (identical(request_method, "HEAD") && !is.null(req[["body"]])) {
+  if (identical(method, "HEAD") && !is.null(req[["body"]])) {
     err_input("HEAD resource requests must not include a body")
   }
 
@@ -559,7 +559,7 @@ resolve_client_bearer_target_url <- function(url = NULL, req = NULL) {
     return(url)
   }
 
-  req_url <- req[["url"]] %||% NULL
+  req_url <- httr2::req_get_url(req)
   if (!is_valid_string(req_url)) {
     err_input("httr2 request must have a non-empty URL")
   }
@@ -990,7 +990,7 @@ apply_client_bearer_query <- function(req, query = NULL) {
   if (!is.list(query) || length(query) == 0L) {
     return(req)
   }
-  url <- req[["url"]]
+  url <- httr2::req_get_url(req)
   query_req <- httr2::request(paste0(
     "https://query.invalid/?",
     url_raw_query(url)
@@ -999,7 +999,7 @@ apply_client_bearer_query <- function(req, query = NULL) {
     httr2::req_url_query,
     c(list(query_req), compact_list(query))
   )
-  updated_query <- url_raw_query(query_req[["url"]])
+  updated_query <- url_raw_query(httr2::req_get_url(query_req))
   httr2::req_url(
     req,
     paste0(
@@ -1063,9 +1063,8 @@ validate_resource_token_transport <- function(req) {
 #'
 #' @keywords internal
 #' @noRd
-apply_client_bearer_headers <- function(req, headers = NULL) {
-  headers <- normalize_client_bearer_headers(headers, req)
-  if (is.null(headers) || length(headers) == 0L) {
+apply_client_bearer_headers <- function(req, headers) {
+  if (length(headers) == 0L) {
     return(req)
   }
 
@@ -1079,8 +1078,8 @@ apply_client_bearer_headers <- function(req, headers = NULL) {
 
 #' Normalize caller-supplied headers for an authorized API request
 #'
-#' Used by `apply_client_bearer_headers()` to accept both named lists and named
-#' character vectors while rejecting ambiguous inputs.
+#' Used by `prepare_client_bearer_request()` to validate a named list or named
+#' character vector of headers before attaching credentials.
 #'
 #' @param headers Optional header input supplied by the caller.
 #' @param req Request used to inspect static httr2 secrets during validation.

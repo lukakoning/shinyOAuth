@@ -870,7 +870,7 @@ req_add_dpop_proof <- function(
   req <- httr2::req_options(req, followlocation = FALSE)
 
   method <- resolve_client_bearer_method(req = req)
-  url <- req[["url"]] %||% NA_character_
+  url <- httr2::req_get_url(req)
   if (!is_valid_string(url)) {
     err_config("Request URL missing while building DPoP proof")
   }
