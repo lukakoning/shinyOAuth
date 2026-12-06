@@ -154,7 +154,12 @@ oauth_connections <- function(
       "Connection keys must contain 32-byte credentials and owner keys"
     )
   }
-  fingerprints <- vapply(clients, connection_client_fingerprint, character(1))
+  fingerprints <- vapply(
+    clients,
+    connection_client_fingerprint,
+    character(1),
+    full_validation = TRUE
+  )
   routes <- lapply(clients, function(client) {
     if (
       identical(callback_policy, "distinct_routes") &&

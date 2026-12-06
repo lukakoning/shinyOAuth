@@ -30,10 +30,30 @@ connection_credential_key <- function(key) {
   ))
 }
 
-connection_client_fingerprint <- function(client) {
+connection_client_fingerprint <- function(client, full_validation = FALSE) {
   S7::check_is_S7(client, OAuthClient)
-  # Client validation also checks the current host policy and configured files.
-  S7::validate(client)
+  if (
+    full_validation ||
+      !identical(S7::S7_class(client), OAuthClient) ||
+      !identical(S7::S7_class(client@provider), OAuthProvider) ||
+      !is.list(client@state_store) ||
+      !identical(class(client@state_store), c("cache_mem", "cachem")) ||
+      client_uses_smart(client) ||
+      length(client@endpoint_auth) > 0L ||
+      !is.null(client@client_assertion_private_key) ||
+      !is.null(client@dpop_private_key) ||
+      !is.null(client@jarm_decryption_private_key)
+  ) {
+    # Keep full validation for profiles that can have additional live checks,
+    # including custom backends, subclass validators and key material.
+    S7::validate(client)
+  } else {
+    problem <- oauth_client_redirect_host_problem(client@redirect_uri) %||%
+      oauth_client_tls_files_problem(client)
+    if (!is.null(problem)) {
+      err_config(problem)
+    }
+  }
   bases <- if (length(client@resource_bases)) {
     normalize_resource_bases(client@resource_bases)
   } else {

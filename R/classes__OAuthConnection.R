@@ -150,7 +150,10 @@ OAuthConnection <- R6::R6Class(
       }
       private[[".id"]] <- id
       private[[".client"]] <- client
-      private[[".fingerprint"]] <- connection_client_fingerprint(client)
+      private[[".fingerprint"]] <- connection_client_fingerprint(
+        client,
+        full_validation = TRUE
+      )
       private[[".resolve"]] <- resolve
       private[[".refresh"]] <- refresh
       private[[".acquire"]] <- acquire

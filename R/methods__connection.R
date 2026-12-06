@@ -68,7 +68,7 @@ oauth_connection <- function(
     )
   }
   normalize_resource_bases(client@resource_bases)
-  connection_client_fingerprint(client)
+  connection_client_fingerprint(client, full_validation = TRUE)
   if (!shiny::is.reactive(token_reactive)) {
     err_input("token_reactive must be a Shiny reactive expression")
   }

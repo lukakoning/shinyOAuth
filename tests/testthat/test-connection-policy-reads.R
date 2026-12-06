@@ -6,7 +6,10 @@ test_that("connection fingerprints validate the current host policy and TLS file
   file.create(ca_file)
   client@mtls_client_ca_file <- ca_file
 
-  expect_type(connection_client_fingerprint(client), "character")
+  expect_identical(
+    connection_client_fingerprint(client),
+    connection_client_fingerprint(client, full_validation = TRUE)
+  )
   withr::with_options(list(shinyOAuth.allowed_hosts = "other.example"), {
     expect_error(
       connection_client_fingerprint(client),
@@ -19,6 +22,27 @@ test_that("connection fingerprints validate the current host policy and TLS file
     connection_client_fingerprint(client),
     "mtls_client_ca_file must point to an existing file"
   )
+})
+
+test_that("connection fingerprints reserve full validation for admission and advanced clients", {
+  client <- make_test_client(use_nonce = FALSE)
+  key_client <- client
+  key_client@client_assertion_private_key <- openssl::read_key(
+    mtls_pem_fixture("client-key.pem")
+  )
+  validate <- oauth_client_validate
+  full_checks <- 0L
+  local_mocked_bindings(oauth_client_validate = function(self) {
+    full_checks <<- full_checks + 1L
+    validate(self)
+  })
+
+  fingerprint <- connection_client_fingerprint(client, full_validation = TRUE)
+  expect_identical(full_checks, 1L)
+  expect_identical(connection_client_fingerprint(client), fingerprint)
+  expect_identical(full_checks, 1L)
+  expect_type(connection_client_fingerprint(key_client), "character")
+  expect_identical(full_checks, 2L)
 })
 
 test_that("managed authorization checks client policy before and after sealing", {
