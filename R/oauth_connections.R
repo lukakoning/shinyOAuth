@@ -1305,6 +1305,8 @@ connection_manager_controller <- function(
           if (is.null(verify_owner(require_session = FALSE))) {
             err_token("Connection owner is unavailable")
           }
+          client_name <- claim[["client"]]
+          fingerprint <- check_client_fingerprint(client_name, record[["client"]])
           if (
             connection_credential_unusable(manager, list(refresh = credential))
           ) {
@@ -1340,7 +1342,6 @@ connection_manager_controller <- function(
           } else {
             NULL
           }
-          client_name <- claim[["client"]]
           sealed <- connection_credentials_seal(
             token,
             owner[["id"]],
@@ -1351,7 +1352,7 @@ connection_manager_controller <- function(
             refresh_scope_narrowed = !is.null(scope_request),
             targets = targets,
             authorization_scopes = authorization_scopes,
-            checked_fingerprint = manager[["fingerprints"]][[client_name]]
+            checked_fingerprint = fingerprint
           )
           current_credential <- connection_credential_keys(
             manager,

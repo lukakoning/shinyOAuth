@@ -89,6 +89,37 @@ test_that("managed authorization checks client policy before and after sealing",
   )
 })
 
+test_that("refresh rejects a policy change during HTTP before sealing credentials", {
+  local_options(shinyOAuth.tls_min_version = NULL)
+  fixture <- manager_test_fixture("shiny")
+  session <- manager_test_session()
+  withr::defer(session[["close"]]())
+
+  shiny::withReactiveDomain(session, shiny::isolate({
+    controller <- connection_manager_controller(fixture[["manager"]], session)
+    id <- manager_test_accept(controller)
+    seal <- connection_credentials_seal
+    seal_called <- FALSE
+    local_mocked_bindings(
+      refresh_token_dispatch = function(...) {
+        options(shinyOAuth.tls_min_version = "1.3")
+        manager_test_token("new", "rotated")
+      },
+      connection_credentials_seal = function(...) {
+        seal_called <<- TRUE
+        seal(...)
+      }
+    )
+
+    expect_error(controller[["refresh"]](id), "Connection refresh failed")
+    expect_identical(getOption("shinyOAuth.tls_min_version"), "1.3")
+    expect_false(seal_called)
+    stored <- controller[["read"]](id)[["stored"]]
+    expect_identical(stored[["status"]], "uncertain")
+    expect_null(stored[["sealed"]])
+  }))
+})
+
 test_that("refresh rejects a policy change in the final account owner check", {
   local_options(shinyOAuth.tls_min_version = NULL)
   replacement_sealed <- FALSE
