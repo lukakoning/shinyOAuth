@@ -1688,21 +1688,23 @@ refresh_token_impl <- function(
             token
           )
           validate_token_acceptance_deadline(refreshed_token)
-          token@access_token <- refreshed_token@access_token
-          token@refresh_token <- refreshed_token@refresh_token
-          token@token_type <- refreshed_token@token_type
-          token@expires_at <- refreshed_token@expires_at
-          token@granted_scopes <- refreshed_token@granted_scopes
-          token@granted_scopes_verified <- refreshed_token@granted_scopes_verified
-          token@id_token <- refreshed_token@id_token
-          token@original_id_token <- refreshed_token@original_id_token
-          token@id_token_validated <- refreshed_token@id_token_validated
-          token@cnf <- refreshed_token@cnf
-          token@userinfo <- refreshed_token@userinfo
-          token@extra_fields <- refreshed_token@extra_fields
-          token@initial_extra_fields <- refreshed_token@initial_extra_fields
-          token@smart_context <- refreshed_token@smart_context
-          token@original_granted_scopes <- refreshed_token@original_granted_scopes
+          S7::props(token) <- S7::props(refreshed_token, c(
+            "access_token",
+            "refresh_token",
+            "token_type",
+            "expires_at",
+            "granted_scopes",
+            "granted_scopes_verified",
+            "id_token",
+            "original_id_token",
+            "id_token_validated",
+            "cnf",
+            "userinfo",
+            "extra_fields",
+            "initial_extra_fields",
+            "smart_context",
+            "original_granted_scopes"
+          ))
 
           audit_event(
             "token_refresh",
