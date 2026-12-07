@@ -46,10 +46,10 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="shinyoauth-development-version">shinyOAuth (development version)<a class="anchor" aria-label="anchor" href="#shinyoauth-development-version"></a></h2>
-<ul><li><p>Updated request header validation for httr2 1.4.0’s redacted headers. shinyOAuth now requires httr2 1.2.0 or later.</p></li>
+<ul><li><p>Managed sign-ins, connection checks, and token refreshes do less repeated work. In apps where many users have saved connections, checking one user’s connections is also faster. Connections still check the current redirect host policy and configured TLS files when read.</p></li>
+<li><p>Authenticated API requests now support redacted header values set when building a request with httr2 1.4.0. If a header secret is no longer available, the error tells you to re-create the request. Printing an httr2 request now hides DPoP proofs and access tokens. shinyOAuth requires httr2 1.2.0 or later.</p></li>
 <li><p>Form-encoded token responses and SMART launch queries preserve literal quotes in parameter values across supported httr2 versions.</p></li>
-<li><p>DPoP proofs and access tokens are redacted when printing httr2 requests.</p></li>
-<li><p>Managed sign-ins and token refreshes do less repeated work when validating client configuration. Connection reads still check the current redirect host policy and configured TLS files.</p></li>
+<li><p><code><a href="../reference/check_oauth21.html">check_oauth21()</a></code> and the advanced security guide now point to the published standard for JWT client authentication (RFC 10070).</p></li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.9.0" id="shinyoauth-090">shinyOAuth 0.9.0<a class="anchor" aria-label="anchor" href="#shinyoauth-090"></a></h2><p class="text-muted">CRAN release: 2026-12-02</p>
