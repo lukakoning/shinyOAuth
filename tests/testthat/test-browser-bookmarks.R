@@ -85,6 +85,7 @@ for (store in c("url", "server")) {
       paste(store, "bookmarks omit private module inputs; hook", scrub_only),
       {
         skip_if_not(tolower(Sys.getenv("SHINYOAUTH_BROWSER_TESTS")) == "true")
+        local_app_driver_navigation()
         bookmark_dir <- withr::local_tempdir()
         app <- shinytest2::AppDriver[["new"]](
           bookmark_binding_app(store, bookmark_dir, scrub_only),
@@ -147,6 +148,7 @@ for (store in c("url", "server")) {
 
 test_that("a disclosed binding cannot select login state or validate a swapped callback", {
   skip_if_not(tolower(Sys.getenv("SHINYOAUTH_BROWSER_TESTS")) == "true")
+  local_app_driver_navigation()
   app <- shinytest2::AppDriver[["new"]](
     bookmark_binding_app("url", withr::local_tempdir()),
     load_timeout = 15000

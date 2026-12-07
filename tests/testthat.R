@@ -12,7 +12,6 @@ if (
 }
 
 library(testthat)
-library(shiny)
 library(shinyOAuth)
 helper_otel <- file.path("testthat", "helper-otel.R")
 if (file.exists(helper_otel)) {

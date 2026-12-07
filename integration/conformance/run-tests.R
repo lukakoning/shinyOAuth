@@ -53,9 +53,15 @@ run_conformance_tests <- function() {
   if (installed[["status"]] != 0L) {
     stop("Checkout installation failed; inspect the private install log")
   }
+  expected_package_path <- normalizePath(
+    file.path(library_path, "shinyOAuth"),
+    winslash = "/",
+    mustWork = TRUE
+  )
   withr::local_libpaths(c(library_path, .libPaths()))
   withr::local_envvar(
-    R_LIBS = paste(.libPaths(), collapse = .Platform[["path.sep"]])
+    R_LIBS = paste(.libPaths(), collapse = .Platform[["path.sep"]]),
+    SHINYOAUTH_CONFORMANCE_PACKAGE_PATH = expected_package_path
   )
   library("shinyOAuth", lib.loc = library_path)
   report[["dependency_versions"]] <- as.list(vapply(
@@ -77,13 +83,15 @@ run_conformance_tests <- function() {
       getNamespaceInfo(asNamespace("shinyOAuth"), "path"),
       winslash = "/"
     ),
-    normalizePath(file.path(library_path, "shinyOAuth"), winslash = "/")
+    expected_package_path
   )
   if (!isTRUE(report[["package_matches"]])) {
     stop("Tests must load this checkout's private installation")
   }
   results <- testthat::test_dir(
     "integration/conformance",
+    package = "shinyOAuth",
+    load_package = "installed",
     reporter = "summary",
     stop_on_failure = FALSE,
     stop_on_warning = FALSE
