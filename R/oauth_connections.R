@@ -154,7 +154,12 @@ oauth_connections <- function(
       "Connection keys must contain 32-byte credentials and owner keys"
     )
   }
-  fingerprints <- vapply(clients, connection_client_fingerprint, character(1))
+  fingerprints <- vapply(
+    clients,
+    connection_client_fingerprint,
+    character(1),
+    full_validation = TRUE
+  )
   routes <- lapply(clients, function(client) {
     if (
       identical(callback_policy, "distinct_routes") &&
@@ -537,18 +542,19 @@ connection_manager_controller <- function(
       err_input("Unknown connection client")
     }
     client <- manager[["clients"]][[id]]
-    if (
-      check &&
-        !identical(
-          connection_client_fingerprint(client),
-          manager[["fingerprints"]][[id]]
-        )
-    ) {
+    if (check) {
+      check_client_fingerprint(id, client)
+    }
+    client
+  }
+  check_client_fingerprint <- function(id, client) {
+    fingerprint <- connection_client_fingerprint(client)
+    if (!identical(fingerprint, manager[["fingerprints"]][[id]])) {
       err_token(
         "Connection client configuration changed; reconnect with a new manager"
       )
     }
-    client
+    fingerprint
   }
   prune_pending <- function() {
     now <- as.numeric(Sys.time())
@@ -580,14 +586,19 @@ connection_manager_controller <- function(
     launch_queue[[launch[["client"]]]] <- entry
     launch[["client"]]
   }
-  make_context <- function(client_name, verified, replacement = NULL) {
-    client <- client_for(client_name)
+  make_context <- function(
+    client_name,
+    verified,
+    replacement = NULL,
+    client = client_for(client_name, check = FALSE),
+    fingerprint = check_client_fingerprint(client_name, client)
+  ) {
     context <- list(
       version = 1L,
       manager = state[["id"]],
       transaction = random_urlsafe(32L),
       client = client_name,
-      fingerprint = connection_client_fingerprint(client),
+      fingerprint = fingerprint,
       retention = manager[["retention"]],
       owner = if (manager[["retention"]] == "shiny") {
         "shiny"
@@ -615,13 +626,20 @@ connection_manager_controller <- function(
   }
   prepare <- function(client_name) {
     verified <- guard(touch = TRUE)
-    client <- client_for(client_name)
+    client <- client_for(client_name, check = FALSE)
+    fingerprint <- check_client_fingerprint(client_name, client)
     prune_pending()
     if (length(state[["pending"]]) >= 1000L) {
       err_token("Pending connection capacity reached")
     }
     replacement <- reauthorization_queue[[client_name]]
-    context <- make_context(client_name, verified, replacement)
+    context <- make_context(
+      client_name,
+      verified,
+      replacement,
+      client = client,
+      fingerprint = fingerprint
+    )
     if (!is.null(replacement)) {
       rm(list = client_name, envir = reauthorization_queue)
     }
@@ -679,9 +697,11 @@ connection_manager_controller <- function(
     ) {
       return(FALSE)
     }
+    client_name <- context[["client"]]
+    client <- client_for(client_name, check = FALSE)
     identical(
       context[["fingerprint"]],
-      connection_client_fingerprint(client_for(context[["client"]]))
+      check_client_fingerprint(client_name, client)
     )
   }
   cancel <- function(context) {
@@ -701,7 +721,7 @@ connection_manager_controller <- function(
     # Callback JSON preserves values but turns scope vectors into lists. The
     # exact context was verified above; recover its original server-side types.
     context <- state[["pending"]][[context[["transaction"]]]][["context"]]
-    client <- client_for(context[["client"]])
+    client <- client_for(context[["client"]], check = FALSE)
     if (
       !token_targets_configured(client) &&
         (!is.null(context[["requested_scopes"]]) ||
@@ -749,8 +769,10 @@ connection_manager_controller <- function(
       refresh_scope_narrowed = !is.null(context[["requested_scopes"]]) ||
         !is.null(context[["accepted_extra_scopes"]]),
       targets = targets,
-      authorization_scopes = authorization_scopes
+      authorization_scopes = authorization_scopes,
+      checked_fingerprint = context[["fingerprint"]]
     )
+    # Recheck live policy before committing the sealed credentials.
     if (!validate(context)) {
       err_token("Managed authorization owner is unavailable")
     }
@@ -1283,8 +1305,8 @@ connection_manager_controller <- function(
           if (is.null(verify_owner(require_session = FALSE))) {
             err_token("Connection owner is unavailable")
           }
-          # A key file or process policy may have changed while HTTP was pending.
-          client_for(claim[["client"]])
+          client_name <- claim[["client"]]
+          fingerprint <- check_client_fingerprint(client_name, record[["client"]])
           if (
             connection_credential_unusable(manager, list(refresh = credential))
           ) {
@@ -1329,19 +1351,20 @@ connection_manager_controller <- function(
             record[["authenticated_at"]],
             refresh_scope_narrowed = !is.null(scope_request),
             targets = targets,
-            authorization_scopes = authorization_scopes
+            authorization_scopes = authorization_scopes,
+            checked_fingerprint = fingerprint
           )
+          current_credential <- connection_credential_keys(
+            manager,
+            record[["client"]],
+            token
+          )[["refresh"]]
           if (is.null(verify_owner(require_session = FALSE))) {
             err_token("Connection owner is unavailable")
           }
-          if (
-            !identical(
-              credential,
-              connection_credential_keys(manager, record[["client"]], token)[[
-                "refresh"
-              ]]
-            )
-          ) {
+          # The account resolver can change policy even after sealing.
+          check_client_fingerprint(client_name, record[["client"]])
+          if (!identical(credential, current_credential)) {
             connection_credential_retire(
               manager,
               list(refresh = credential),
@@ -1375,11 +1398,6 @@ connection_manager_controller <- function(
           next_attempt <- now +
             proactive_refresh_success_delay(fresh, now, refresh_lead_seconds)
           next_refresh[[pacing_key]] <- next_attempt
-          current_credential <- connection_credential_keys(
-            manager,
-            record[["client"]],
-            token
-          )[["refresh"]]
           if (
             !is.null(current_credential) &&
               !identical(current_credential, credential)

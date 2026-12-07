@@ -1,3 +1,165 @@
+test_that("connection fingerprints validate the current host policy and TLS files", {
+  local_options(shinyOAuth.allowed_hosts = NULL)
+  client <- make_test_client(use_nonce = FALSE)
+  client@redirect_uri <- "https://app.example/callback"
+  ca_file <- withr::local_tempfile()
+  file.create(ca_file)
+  client@mtls_client_ca_file <- ca_file
+
+  expect_identical(
+    connection_client_fingerprint(client),
+    connection_client_fingerprint(client, full_validation = TRUE)
+  )
+  withr::with_options(list(shinyOAuth.allowed_hosts = "other.example"), {
+    expect_error(
+      connection_client_fingerprint(client),
+      "redirect URI not accepted as a host"
+    )
+  })
+
+  unlink(ca_file)
+  expect_error(
+    connection_client_fingerprint(client),
+    "mtls_client_ca_file must point to an existing file"
+  )
+})
+
+test_that("connection fingerprints reserve full validation for admission and advanced clients", {
+  client <- make_test_client(use_nonce = FALSE)
+  key_client <- client
+  key_client@client_assertion_private_key <- openssl::read_key(
+    mtls_pem_fixture("client-key.pem")
+  )
+  validate <- oauth_client_validate
+  full_checks <- 0L
+  local_mocked_bindings(oauth_client_validate = function(self) {
+    full_checks <<- full_checks + 1L
+    validate(self)
+  })
+
+  fingerprint <- connection_client_fingerprint(client, full_validation = TRUE)
+  expect_identical(full_checks, 1L)
+  expect_identical(connection_client_fingerprint(client), fingerprint)
+  expect_identical(full_checks, 1L)
+  expect_type(connection_client_fingerprint(key_client), "character")
+  expect_identical(full_checks, 2L)
+})
+
+test_that("managed authorization checks client policy before and after sealing", {
+  fixture <- manager_test_fixture()
+  fingerprint <- connection_client_fingerprint
+  seal <- connection_credentials_seal
+  calls <- new.env(parent = emptyenv())
+  local_mocked_bindings(
+    connection_client_fingerprint = function(...) {
+      calls[["events"]] <- c(calls[["events"]], "fingerprint")
+      fingerprint(...)
+    },
+    connection_credentials_seal = function(...) {
+      calls[["events"]] <- c(calls[["events"]], "seal")
+      seal(...)
+    }
+  )
+  shiny::testServer(
+    session = manager_test_session(manager_test_cookie(fixture)),
+    function(input, output, session) {
+      controller <- connection_manager_controller(fixture[["manager"]], session)
+    },
+    {
+      hooks <- controller[["hooks"]]("a")
+      calls[["events"]] <- character()
+      context <- hooks[["prepare"]]()
+      expect_identical(calls[["events"]], "fingerprint")
+
+      calls[["events"]] <- character()
+      expect_true(hooks[["validate"]](context))
+      expect_identical(calls[["events"]], "fingerprint")
+
+      calls[["events"]] <- character()
+      expect_true(hooks[["accept"]](
+        manager_test_token(),
+        context,
+        as.numeric(Sys.time())
+      ))
+      expect_identical(
+        calls[["events"]],
+        c("fingerprint", "seal", "fingerprint")
+      )
+    }
+  )
+})
+
+test_that("refresh rejects a policy change during HTTP before sealing credentials", {
+  local_options(shinyOAuth.tls_min_version = NULL)
+  fixture <- manager_test_fixture("shiny")
+  session <- manager_test_session()
+  withr::defer(session[["close"]]())
+
+  shiny::withReactiveDomain(session, shiny::isolate({
+    controller <- connection_manager_controller(fixture[["manager"]], session)
+    id <- manager_test_accept(controller)
+    seal <- connection_credentials_seal
+    seal_called <- FALSE
+    local_mocked_bindings(
+      refresh_token_dispatch = function(...) {
+        options(shinyOAuth.tls_min_version = "1.3")
+        manager_test_token("new", "rotated")
+      },
+      connection_credentials_seal = function(...) {
+        seal_called <<- TRUE
+        seal(...)
+      }
+    )
+
+    expect_error(controller[["refresh"]](id), "Connection refresh failed")
+    expect_identical(getOption("shinyOAuth.tls_min_version"), "1.3")
+    expect_false(seal_called)
+    stored <- controller[["read"]](id)[["stored"]]
+    expect_identical(stored[["status"]], "uncertain")
+    expect_null(stored[["sealed"]])
+  }))
+})
+
+test_that("refresh rejects a policy change in the final account owner check", {
+  local_options(shinyOAuth.tls_min_version = NULL)
+  replacement_sealed <- FALSE
+  now <- as.numeric(Sys.time())
+  login <- list(
+    subject = "account",
+    session_id = "login",
+    generation = "one",
+    authenticated_at = now,
+    expires_at = now + 3600
+  )
+  owner <- oauth_account_owner(function(session) {
+    if (replacement_sealed) options(shinyOAuth.tls_min_version = "1.3")
+    login
+  }, idle_timeout = 600, absolute_timeout = 3600, reauth_after_seconds = 3600)
+  fixture <- manager_test_fixture("account", owner)
+  session <- manager_test_session()
+  withr::defer(session[["close"]]())
+
+  shiny::withReactiveDomain(session, shiny::isolate({
+    controller <- connection_manager_controller(fixture[["manager"]], session)
+    id <- manager_test_accept(controller)
+    seal <- connection_credentials_seal
+    local_mocked_bindings(
+      refresh_token_dispatch = function(...) manager_test_token("new", "rotated"),
+      connection_credentials_seal = function(...) {
+        sealed <- seal(...)
+        replacement_sealed <<- TRUE
+        sealed
+      }
+    )
+
+    expect_error(controller[["refresh"]](id), "Connection refresh failed")
+    expect_identical(getOption("shinyOAuth.tls_min_version"), "1.3")
+    stored <- controller[["read"]](id)[["stored"]]
+    expect_identical(stored[["status"]], "uncertain")
+    expect_null(stored[["sealed"]])
+  }))
+})
+
 test_that("repeated connection reads recheck transport policy and key-file contents", {
   local_options(shinyOAuth.skip_browser_token = TRUE)
   local_options(shinyOAuth.tls_min_version = NULL)

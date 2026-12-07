@@ -8,6 +8,10 @@
 
 * DPoP proofs and access tokens are redacted when printing httr2 requests.
 
+* Managed sign-ins and token refreshes do less repeated work when validating
+  client configuration. Connection reads still check the current redirect host
+  policy and configured TLS files.
+
 # shinyOAuth 0.9.0
 
 * OAuth and OpenID Connect discovery now match advertised token endpoint

@@ -1449,6 +1449,30 @@ validate_distinct_authorization_server_redirect_uris <- function(
   invisible(TRUE)
 }
 
+oauth_client_redirect_host_problem <- function(redirect_uri) {
+  if (!is_ok_host(redirect_uri)) {
+    return(paste0(
+      "OAuthClient: redirect URI not accepted as a host ",
+      "(see `?is_ok_host` for details)"
+    ))
+  }
+  NULL
+}
+
+oauth_client_tls_files_problem <- function(client) {
+  for (field in c(
+    "mtls_client_cert_file",
+    "mtls_client_key_file",
+    "mtls_client_ca_file"
+  )) {
+    path <- S7::prop(client, field)
+    if (is_valid_string(path) && !file.exists(path)) {
+      return(paste0("OAuthClient: ", field, " must point to an existing file"))
+    }
+  }
+  NULL
+}
+
 #' Internal: validate one OAuthClient configuration
 #'
 #' Used by the [OAuthClient] S7 class before the rest of the package builds
@@ -1557,11 +1581,9 @@ oauth_client_validate <- function(self) {
     )
   }
 
-  if (!is_ok_host(self@redirect_uri)) {
-    return(paste0(
-      "OAuthClient: redirect URI not accepted as a host ",
-      "(see `?is_ok_host` for details)"
-    ))
+  host_problem <- oauth_client_redirect_host_problem(self@redirect_uri)
+  if (!is.null(host_problem)) {
+    return(host_problem)
   }
 
   if (
@@ -2958,7 +2980,6 @@ oauth_client_validate <- function(self) {
 
   mtls_client_cert_file <- self@mtls_client_cert_file %||% NA_character_
   mtls_client_key_file <- self@mtls_client_key_file %||% NA_character_
-  mtls_client_ca_file <- self@mtls_client_ca_file %||% NA_character_
   mtls_client_key_password <- self@mtls_client_key_password %||% NA_character_
 
   has_mtls_client_cert <- is_valid_string(mtls_client_cert_file)
@@ -3010,23 +3031,9 @@ oauth_client_validate <- function(self) {
     )
   }
 
-  for (field in list(
-    list(name = "mtls_client_cert_file", value = mtls_client_cert_file),
-    list(name = "mtls_client_key_file", value = mtls_client_key_file),
-    list(name = "mtls_client_ca_file", value = mtls_client_ca_file)
-  )) {
-    if (
-      is_valid_string(field[["value"]]) &&
-        !file.exists(field[["value"]])
-    ) {
-      return(
-        paste0(
-          "OAuthClient: ",
-          field[["name"]],
-          " must point to an existing file"
-        )
-      )
-    }
+  tls_files_problem <- oauth_client_tls_files_problem(self)
+  if (!is.null(tls_files_problem)) {
+    return(tls_files_problem)
   }
 
   if (

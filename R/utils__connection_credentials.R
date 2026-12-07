@@ -30,9 +30,30 @@ connection_credential_key <- function(key) {
   ))
 }
 
-connection_client_fingerprint <- function(client) {
+connection_client_fingerprint <- function(client, full_validation = FALSE) {
   S7::check_is_S7(client, OAuthClient)
-  S7::validate(client)
+  if (
+    full_validation ||
+      !identical(S7::S7_class(client), OAuthClient) ||
+      !identical(S7::S7_class(client@provider), OAuthProvider) ||
+      !is.list(client@state_store) ||
+      !identical(class(client@state_store), c("cache_mem", "cachem")) ||
+      client_uses_smart(client) ||
+      length(client@endpoint_auth) > 0L ||
+      !is.null(client@client_assertion_private_key) ||
+      !is.null(client@dpop_private_key) ||
+      !is.null(client@jarm_decryption_private_key)
+  ) {
+    # Keep full validation for profiles that can have additional live checks,
+    # including custom backends, subclass validators and key material.
+    S7::validate(client)
+  } else {
+    problem <- oauth_client_redirect_host_problem(client@redirect_uri) %||%
+      oauth_client_tls_files_problem(client)
+    if (!is.null(problem)) {
+      err_config(problem)
+    }
+  }
   bases <- if (length(client@resource_bases)) {
     normalize_resource_bases(client@resource_bases)
   } else {
@@ -256,7 +277,8 @@ connection_credentials_seal <- function(
   authenticated_at,
   refresh_scope_narrowed = FALSE,
   targets = token_target_bundle(client, token),
-  authorization_scopes = NULL
+  authorization_scopes = NULL,
+  checked_fingerprint = connection_client_fingerprint(client)
 ) {
   S7::check_is_S7(token, OAuthToken)
   connection_manager_flag(refresh_scope_narrowed, "refresh_scope_narrowed")
@@ -273,7 +295,12 @@ connection_credentials_seal <- function(
     connection_token_fields
   )
   payload <- list(
-    binding = connection_credential_binding(owner, id, client),
+    binding = connection_credential_binding(
+      owner,
+      id,
+      client,
+      checked_fingerprint
+    ),
     authenticated_at = authenticated_at,
     credentials = connection_data_encode(values)
   )
