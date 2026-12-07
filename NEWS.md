@@ -1,16 +1,21 @@
 # shinyOAuth (development version)
 
-* Updated request header validation for httr2 1.4.0's redacted headers.
-  shinyOAuth now requires httr2 1.2.0 or later.
+* Managed sign-ins, connection checks, and token refreshes do less repeated
+  work. In apps where many users have saved connections, checking one user's
+  connections is also faster. Connections still check the current redirect
+  host policy and configured TLS files when read.
+
+* Authenticated API requests now support redacted header values set when
+  building a request with httr2 1.4.0. If a header secret is no longer
+  available, the error tells you to re-create the request. Printing an httr2
+  request now hides DPoP proofs and access tokens. shinyOAuth requires httr2
+  1.2.0 or later.
 
 * Form-encoded token responses and SMART launch queries preserve literal quotes
   in parameter values across supported httr2 versions.
 
-* DPoP proofs and access tokens are redacted when printing httr2 requests.
-
-* Managed sign-ins and token refreshes do less repeated work when validating
-  client configuration. Connection reads still check the current redirect host
-  policy and configured TLS files.
+* `check_oauth21()` and the advanced security guide now point to the published
+  standard for JWT client authentication (RFC 10070).
 
 # shinyOAuth 0.9.0
 
