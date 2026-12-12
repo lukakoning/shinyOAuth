@@ -95,7 +95,8 @@
     fragment. shinyOAuth checks it against the published Request Object.
   - Authorization URLs ending in a path `&` or a query value containing
     `?` now keep the first sign-in parameter separate.
-  - Discovery now rejects grant lists that exclude `authorization_code`.
+  - Discovery now accepts metadata only with HTTP 200 and rejects
+    grant lists that exclude `authorization_code`.
     OAuth discovery also warns when the server omits its PKCE methods.
     PKCE stays enabled. Set `pkce_method = "S256"` if you have confirmed
     support separately.
