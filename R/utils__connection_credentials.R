@@ -404,10 +404,12 @@ connection_credentials_open <- function(
       if (!is.null(authorization_scopes)) {
         validate_scopes(authorization_scopes)
         if (
-          !identical(
-            authorization_scopes,
-            authorization_retained_scopes(client, token, authorization_scopes)
-          )
+          !authorization_scopes_bounded(authorization_scopes, client) ||
+            !identical(sort(authorization_scopes), normalize_scope_tokens(authorization_scopes)) ||
+            !setequal(
+              authorization_scopes,
+              authorization_retained_scopes(client, token, authorization_scopes)
+            )
         ) {
           err_token("Invalid stored authorization scope policy")
         }

@@ -4,7 +4,8 @@
 
   - Replace `oauth_connection()` with `auth$connection()` or the connection
     manager to detect patient changes across sign-ins.
-  - Fixed automatic refresh after signing in again.
+  - Fixed automatic refresh after signing in again. Saved connections now
+    reopen even if permissions change order.
 
 * Managed sign-ins, connection checks, and token refreshes do less repeated
   work. In apps where many users have saved connections, checking one user's
