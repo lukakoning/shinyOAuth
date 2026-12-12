@@ -94,7 +94,13 @@ test_that("clearing a revoked owner preserves the original application query", {
     owners <- f[["manager"]][["state"]][["owners"]]
     owners[["revoke"]](owners[["resolve"]](sub("^[^=]+=", "", cookie)))
     query <- "report=summary&view=a%20b&view=c%2Bd&&"
-    for (marker in c("", "&shinyOAuth_owner_recovery=1", "&shinyOAuth_callback_error=old")) {
+    # The callback wrapper rejects mixed error handles before owner recovery.
+    rejected <- f[["ui"]](manager_test_request(
+      cookie, query = paste0(query, "&shinyOAuth_callback_error=old")
+    ))
+    expect_match(rejected[["headers"]][["Location"]], "^\\?shinyOAuth_callback_error=ce1_[A-Za-z0-9_-]{43}#$")
+    expect_null(rejected[["headers"]][["Set-Cookie"]])
+    for (marker in c("", "&shinyOAuth_owner_recovery=1")) {
       response <- f[["ui"]](manager_test_request(cookie, query = paste0(query, marker)))
       expect_identical(response[["status"]], 303L)
       expect_identical(response[["headers"]][["Location"]], paste0("https://app.example/?", query))
