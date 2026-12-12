@@ -241,7 +241,7 @@ oauth_connections_ui <- function(
             "text/plain",
             "",
             headers = list(
-              Location = sub("[?#].*$", "", uri),
+              Location = connection_entry_location(uri, query),
               "Set-Cookie" = connection_owner_cookie_header(
                 owners[["cookie_name"]],
                 NULL,
@@ -307,6 +307,36 @@ oauth_connections_ui <- function(
 # navigation. The query flag only bounds recovery; it never proves ownership.
 connection_owner_recovery_param <- "shinyOAuth_owner_recovery"
 
+#' Restore an application link after checking or clearing an owner cookie
+#'
+#' Match reserved names after decoding and retain the original bytes for
+#' application fields, including repeated parameters and empty separators.
+#' @param uri Verified application URI.
+#' @param query Original query string.
+#' @return Application URL without callback or recovery fields.
+#' @keywords internal
+#' @noRd
+connection_entry_location <- function(uri, query) {
+  query <- sub("^\\?", "", query)
+  fields <- decode_form_pairs(query, "Owner recovery")
+  marked <- names(fields) %in% c(
+    oauth_module_callback_query_keys, oauth_callback_rejection_param,
+    connection_owner_recovery_param, shiny_request_object_param
+  )
+  # Preserve every application query byte, including repeated parameters.
+  parts <- utils::head(
+    strsplit(paste0(query, "&sentinel"), "&", fixed = TRUE)[[1L]],
+    -1L
+  )
+  marked_parts <- rep(FALSE, length(parts))
+  marked_parts[nzchar(parts)] <- marked
+  clean <- paste(parts[!marked_parts], collapse = "&")
+  paste0(
+    sub("[?#].*$", "", uri),
+    if (nzchar(clean)) paste0("?", clean) else ""
+  )
+}
+
 connection_manager_owner_recovery <- function(req, uri, owner, cookie, origin) {
   query <- sub("^\\?", "", req[["QUERY_STRING"]] %||% "")
   fields <- decode_form_pairs(query, "Owner recovery")
@@ -328,18 +358,7 @@ connection_manager_owner_recovery <- function(req, uri, owner, cookie, origin) {
         "The browser owner recovery request is invalid."
       ))
     }
-    # Preserve every application query byte, including repeated parameters.
-    parts <- utils::head(
-      strsplit(paste0(query, "&sentinel"), "&", fixed = TRUE)[[1L]],
-      -1L
-    )
-    marked_parts <- rep(FALSE, length(parts))
-    marked_parts[nzchar(parts)] <- marked
-    clean <- paste(parts[!marked_parts], collapse = "&")
-    location <- paste0(
-      sub("[?#].*$", "", uri),
-      if (nzchar(clean)) paste0("?", clean) else ""
-    )
+    location <- connection_entry_location(uri, query)
     return(shiny::httpResponse(
       303L,
       "text/plain",
