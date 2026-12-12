@@ -44,6 +44,7 @@ smart_scope_parse <- function(scope, allow_v1_scopes = FALSE) {
   }
   list(
     kind = "resource",
+    v1 = parts[[4L]] %in% c("read", "write", "*"),
     context = parts[[2L]],
     resource = parts[[3L]],
     interactions = strsplit(interactions, "", fixed = TRUE)[[1L]],
