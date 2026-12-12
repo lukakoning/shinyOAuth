@@ -79,6 +79,8 @@
 
 * API requests and provider settings
 
+  - OpenID Connect now sends large `max_age` values in decimal form.
+    OAuth-only providers reject this setting before sign-in.
   - If your app requires signed UserInfo, setup now stops when the app
     and provider have no signing algorithm in common. `oauth_client()`
     also warns if the provider explicitly lacks support for `claims`.

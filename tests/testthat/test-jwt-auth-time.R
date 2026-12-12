@@ -638,3 +638,21 @@ test_that("verify_token_set rejects ID token missing auth_time when max_age requ
     )
   })
 })
+
+test_that("max_age needs OIDC and is decimal in browser forms", {
+  provider <- make_test_provider()
+  expect_error(
+    {
+      provider@extra_auth_params <- list(max_age = 60)
+    },
+    "max_age requires an OpenID Connect provider"
+  )
+  client <- mk_client(list(max_age = 100000))
+  client@authorization_method <- "POST"
+  request <- prepare_authorization_request(client, valid_browser_token())
+  age <- Filter(
+    function(x) identical(x[["name"]], "max_age"),
+    request[["fields"]]
+  )
+  expect_identical(age[[1]][["value"]], "100000")
+})

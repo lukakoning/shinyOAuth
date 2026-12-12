@@ -1429,6 +1429,9 @@ oauth_provider_validate <- function(self) {
   if (!is.null(max_age_info[["error"]])) {
     return(max_age_info[["error"]])
   }
+  if (!is.null(max_age_info[["value"]]) && !provider_uses_oidc(self)) {
+    return("OAuthProvider: max_age requires an OpenID Connect provider")
+  }
 
   default_reserved_auth_keys <- c(
     "response_type",
