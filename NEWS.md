@@ -57,6 +57,8 @@
 
 * API requests and provider settings
 
+  - Corrected the RFC 10070 example to keep the issuer as the audience
+    when using a separate revocation key.
   - OpenID Connect `request_uri` publishers can now include a SHA-256
     fragment. shinyOAuth checks it against the published Request Object.
   - Authorization URLs ending in a path `&` or a query value containing

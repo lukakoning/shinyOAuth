@@ -323,7 +323,8 @@ Apply these settings to client authentication assertions and match them to your
 provider's registration. [RFC 10070, §4](https://www.rfc-editor.org/rfc/rfc10070.html#section-4)
 and [§5 for PAR](https://www.rfc-editor.org/rfc/rfc10070.html#section-5).
 
-PAR, introspection and revocation can each require different authentication:
+PAR, introspection and revocation can each require different authentication.
+This example keeps the issuer as the audience for revocation.
 
 ```{r, eval = FALSE}
 client@endpoint_auth <- list(
@@ -336,15 +337,15 @@ client@endpoint_auth <- list(
   revocation = list(
     token_auth_style = "private_key_jwt",
     client_assertion_private_key = openssl::read_key("keys/revocation-key.pem"),
-    client_assertion_alg = "RS256",
-    client_assertion_audience = "https://id.example.com/revocation"
+    client_assertion_alg = "RS256"
   )
 )
 ```
 
-Unspecified credentials inherit the client settings. Each endpoint has its
-own authentication method and audience. `extra_token_headers` applies only to
-exchange and refresh; `extra_headers` covers other endpoints.
+Unspecified credentials and assertion settings inherit the client defaults.
+For RFC 10070, keep the issuer as the sole audience on every endpoint.
+`extra_token_headers` applies only to exchange and refresh. Use
+`extra_headers` for other endpoints.
 
 ## Certificate binding and platform requirements
 

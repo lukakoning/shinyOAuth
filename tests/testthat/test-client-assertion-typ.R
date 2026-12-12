@@ -204,3 +204,21 @@ test_that("RFC 10070 preset covers aliases and rejects conflicting registration 
     client_assertion_profile = "rfc10070"
   ), "concrete HTTPS issuer")
 })
+
+test_that("a separate revocation key inherits the RFC 10070 audience and type", {
+  client <- make_typed_assertion_client()
+  client@client_assertion_audience <- client@provider@issuer
+  client@client_assertion_typ <- "client-authentication+jwt"
+  client@endpoint_auth <- list(
+    revocation = list(
+      token_auth_style = "private_key_jwt",
+      client_assertion_private_key = openssl::rsa_keygen(2048),
+      client_assertion_alg = "RS256"
+    )
+  )
+  auth <- endpoint_auth_client(client, "revocation")
+  req <- httr2::request(client@provider@revocation_url)
+  jwt <- build_client_assertion(auth, resolve_client_assertion_audience(auth, req))
+  expect_identical(parse_jwt_payload(jwt)[["aud"]], client@provider@issuer)
+  expect_identical(parse_jwt_header(jwt)[["typ"]], "client-authentication+jwt")
+})
