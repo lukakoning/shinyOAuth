@@ -24,7 +24,10 @@ test_that("encrypted credential schemas retain token continuity without live obj
     granted_scopes_verified = FALSE,
     userinfo = list(sub = "synthetic-subject", roles = character()),
     cnf = list(jkt = "synthetic-key-reference"),
-    extra_fields = list(patient = NULL, list = list(1L, FALSE, NULL)),
+    extra_fields = list(
+      patient = NULL, list = list(1L, FALSE, NULL),
+      nested = jsonlite::parse_json('{"obj":{},"arr":[]}', simplifyVector = FALSE)
+    ),
     initial_extra_fields = list(
       patient = "synthetic-patient",
       encounter = "synthetic-encounter"
@@ -153,6 +156,7 @@ test_that("plain-data encoding preserves vector shapes and rejects executable ob
   value <- list(
     null = NULL,
     empty = list(),
+    object = stats::setNames(list(), character()),
     chars = character(),
     numbers = numeric(),
     scalar = "one",

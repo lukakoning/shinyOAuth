@@ -125,6 +125,10 @@ connection_data_encode <- function(value) {
     if (kind == "NULL") {
       return(list(kind = "NULL"))
     }
+    # Older records use the ordinary list node for an empty array.
+    if (kind == "list" && !length(value) && !is.null(labels)) {
+      return(list(kind = "empty_object"))
+    }
     if (kind == "list") {
       return(list(
         kind = kind,
@@ -172,6 +176,10 @@ connection_data_decode <- function(node) {
         !is_valid_string(node[["kind"]])
     ) {
       bad()
+    }
+    if (identical(node[["kind"]], "empty_object")) {
+      if (!identical(names(node), "kind")) bad()
+      return(stats::setNames(list(), character()))
     }
     if (identical(node[["kind"]], "NULL")) {
       if (!identical(names(node), "kind")) {
