@@ -22,6 +22,8 @@
 
 * Sign-in and connections
 
+  - The token examples now use the connection's `$refresh()` method so the
+    module keeps the latest refresh token when the provider rotates it.
   - The sign-in expiry grace period now also applies when a synchronous
     refresh blocks Shiny past the deadline.
   - If a provider returns a malformed replacement refresh token, shinyOAuth
