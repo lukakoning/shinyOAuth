@@ -202,3 +202,18 @@ test_that("PAR and JAR outer requests share authorization query composition", {
   expect_equal(sum(names(fields) == "client_id"), 1L)
   expect_identical(fields[["request"]], "signed-object")
 })
+
+test_that("appending authorization parameters respects path and query punctuation", {
+  client <- make_test_client()
+  for (suffix in c("/auth&", "/auth?next=/view?", "/auth?", "/auth?view=1&")) {
+    client@provider@auth_url <- paste0("https://example.com", suffix)
+    url <- prepare_call(client, valid_browser_token())
+    parsed <- httr2::url_parse(url)
+    expect_true(startsWith(url, client@provider@auth_url))
+    expect_identical(url_raw_path(url), sub("[?].*$", "", suffix))
+    expect_identical(parsed[["query"]][["response_type"]], "code")
+    if (grepl("next=", suffix, fixed = TRUE)) {
+      expect_identical(parsed[["query"]][["next"]], "/view?")
+    }
+  }
+})
