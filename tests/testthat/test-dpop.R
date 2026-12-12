@@ -804,7 +804,26 @@ test_that("DPoP nonce challenges require the RFC status and error shape", {
       'Bearer realm="example", ',
       'DPoP realm="a,b", error="use_dpop_nonce"'
     )
+  ), "resource"))
+  expect_false(resp_is_dpop_nonce_challenge(response(
+    400, body = '{"error":["use_dpop_nonce"]}'
   )))
+  missing_nonce <- httr2::response(
+    url = "https://example.com/resource", status = 401L,
+    headers = list("www-authenticate" = 'DPoP error="use_dpop_nonce"')
+  )
+  expect_false(resp_is_dpop_nonce_challenge(missing_nonce, "resource"))
+  expect_false(resp_is_dpop_nonce_challenge(response(
+    401, authenticate = 'DPoP error="use_dpop_nonce"'
+  )))
+  for (challenge in c(
+    'DPoP error="other", error="use_dpop_nonce"',
+    'DPoP error="other", DPoP error="use_dpop_nonce"'
+  )) {
+    expect_false(resp_is_dpop_nonce_challenge(response(
+      401, authenticate = challenge
+    ), "resource"))
+  }
 
   for (status in c(200, 500)) {
     expect_false(shinyOAuth:::resp_is_dpop_nonce_challenge(response(
@@ -816,11 +835,11 @@ test_that("DPoP nonce challenges require the RFC status and error shape", {
   expect_false(shinyOAuth:::resp_is_dpop_nonce_challenge(response(
     401,
     authenticate = 'Bearer error="use_dpop_nonce", DPoP algs="ES256"'
-  )))
+  ), "resource"))
   expect_false(shinyOAuth:::resp_is_dpop_nonce_challenge(response(
     401,
     authenticate = 'DPoP error_description="use_dpop_nonce"'
-  )))
+  ), "resource"))
   expect_false(shinyOAuth:::resp_is_dpop_nonce_challenge(response(
     400,
     body = '{"error":"server_error"}',
@@ -1695,7 +1714,7 @@ test_that("req_with_dpop_retry preserves the caller idempotency setting", {
       .package = "shinyOAuth"
     )
 
-    shinyOAuth:::req_with_dpop_retry(req, cli, idempotent = idempotent)
+    shinyOAuth:::req_with_dpop_retry(req, cli, access_token = "resource-token", idempotent = idempotent)
 
     list(
       idempotent = state[["idempotent"]],
@@ -2709,4 +2728,24 @@ test_that("transient DPoP response nonces update every retry and the cache", {
     "fresh-2"
   )
   expect_null(dpop_nonce_cache_get(client, url, request_kind = "token"))
+})
+
+test_that("a token endpoint nonce error never replays a resource POST", {
+  client <- make_test_client()
+  client@dpop_private_key <- openssl::ec_keygen()
+  local_mocked_bindings(req_with_retry = function(req, ...) {
+    count <<- count + 1L
+    httr2::response(req[["url"]], status = 400L,
+      headers = list("content-type" = "application/json", "dpop-nonce" = "next"),
+      body = charToRaw(reply)
+    )
+  })
+  for (reply in c('{"error":"use_dpop_nonce"}', '{"error":["use_dpop_nonce"]}')) {
+    count <- 0L
+    perform_resource_req(
+      "example", "https://example.com/resource", method = "POST",
+      client = client, token_type = "DPoP", idempotent = FALSE
+    )
+    expect_identical(count, 1L)
+  }
 })

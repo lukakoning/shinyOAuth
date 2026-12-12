@@ -981,6 +981,7 @@ parse_http_auth_challenges <- function(value) {
       separators[[count]] <- i
     }
   }
+  if (quoted) return(list())
   separators <- separators[seq_len(count)]
   # Slice each part once instead of copying a growing vector per character.
   parts <- trimws(substring(
@@ -1045,8 +1046,8 @@ parse_http_auth_challenges <- function(value) {
         perl = TRUE
       )
       fields <- regmatches(part, param_match)[[1]]
-      if (length(fields) == 0L) {
-        next
+      if (length(fields) == 0L || tolower(fields[[2]]) %in% names(params)) {
+        return(list(scheme = challenge[["scheme"]], params = list()))
       }
       param_value <- if (nzchar(fields[[3]])) {
         gsub("\\\\(.)", "\\1", fields[[3]], perl = TRUE)
@@ -1064,18 +1065,21 @@ parse_http_auth_challenges <- function(value) {
 #' Used after DPoP-protected requests return 4xx challenges.
 #'
 #' @param resp httr2 response object.
+#' @param request_kind `"token"` for authorization server requests or
+#'   `"resource"` for protected resources.
 #' @return `TRUE` when the response challenges the caller to send a fresh DPoP
 #'   nonce; otherwise `FALSE`.
 #' @keywords internal
 #' @noRd
-resp_is_dpop_nonce_challenge <- function(resp) {
+resp_is_dpop_nonce_challenge <- function(resp, request_kind = "token") {
   nonce <- resp_get_dpop_nonce(resp)
   if (!is_valid_string(nonce)) {
     return(FALSE)
   }
 
   status <- try(httr2::resp_status(resp), silent = TRUE)
-  if (inherits(status, "try-error") || !status %in% c(400L, 401L)) {
+  expected <- if (identical(request_kind, "resource")) 401L else 400L
+  if (!identical(status, expected)) {
     return(FALSE)
   }
 
@@ -1083,11 +1087,11 @@ resp_is_dpop_nonce_challenge <- function(resp) {
     body <- try(
       jsonlite::parse_json(
         httr2::resp_body_string(resp),
-        simplifyVector = TRUE
+        simplifyVector = FALSE
       ),
       silent = TRUE
     )
-    if (is.list(body)) {
+    if (is.list(body) && !anyDuplicated(names(body))) {
       err <- body[["error"]] %||% NA_character_
       if (
         is.character(err) &&
@@ -1107,15 +1111,12 @@ resp_is_dpop_nonce_challenge <- function(resp) {
   if (inherits(www_authenticate, "try-error")) {
     return(FALSE)
   }
-  challenges <- parse_http_auth_challenges(www_authenticate)
-  any(vapply(
-    challenges,
-    function(challenge) {
-      identical(tolower(challenge[["scheme"]]), "dpop") &&
-        identical(challenge[["params"]][["error"]] %||% NULL, "use_dpop_nonce")
-    },
-    logical(1)
-  ))
+  challenges <- Filter(
+    function(x) identical(tolower(x[["scheme"]]), "dpop"),
+    parse_http_auth_challenges(www_authenticate)
+  )
+  length(challenges) == 1L &&
+    identical(challenges[[1L]][["params"]][["error"]], "use_dpop_nonce")
 }
 
 #' Retry a DPoP-protected request once with a fresh nonce
@@ -1209,7 +1210,7 @@ req_with_dpop_retry <- function(
     dpop_nonce_cache_set(client, url, nonce, request_kind = request_kind)
   }
 
-  if (!resp_is_dpop_nonce_challenge(resp)) {
+  if (!resp_is_dpop_nonce_challenge(resp, request_kind)) {
     return(finish(resp))
   }
 
