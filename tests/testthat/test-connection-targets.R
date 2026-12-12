@@ -1611,7 +1611,7 @@ test_that("sealed replacement limits select the primary independently of overlap
   url <- prepare_call_internal(
     client,
     browser,
-    .requested_scopes = c("read", "write"),
+    .requested_scopes = token_target_authorization_scopes(client, limits),
     .target_limits = limits
   )
   query <- httr2::url_parse(url)[["query"]]
