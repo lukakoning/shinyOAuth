@@ -61,7 +61,7 @@ test_that("refresh_token success updates tokens and preserves when not rotated",
   expect_true(S7::S7_inherits(rotated, paired_token))
   expect_identical(rotated@refresh_token, "new_rt")
 
-  # Case B: no rotation -> provider omits refresh_token or empty -> keep old
+  # Case B: no rotation -> provider omits refresh_token -> keep old
   local_mocked_bindings(
     req_with_retry = function(req, ...) {
       httr2::response(

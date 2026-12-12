@@ -1310,6 +1310,13 @@ refresh_token_impl <- function(
               ) ==
                 0L
           )
+          # A malformed success cannot tell us whether rotation occurred.
+          if (
+            "refresh_token" %in% names(tok) &&
+              !is_valid_string(tok[["refresh_token"]])
+          ) {
+            err_parse("Replacement refresh_token must be a non-empty string")
+          }
           tok[["scope"]] <- normalize_provider_response_scope(
             oauth_client@provider,
             tok[["scope"]]

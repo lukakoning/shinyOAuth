@@ -171,3 +171,28 @@ for (async in c(FALSE, TRUE)) {
     )
   }
 }
+
+test_that("a malformed replacement never makes the old credential retryable", {
+  client <- make_test_client(use_nonce = FALSE)
+  previous <- OAuthToken(access_token = "old", refresh_token = "rt")
+  local_mocked_bindings(
+    req_with_retry = function(...) {
+      httr2::response(
+        url = client@provider@token_url,
+        status = 200L,
+        headers = list("content-type" = "application/json"),
+        body = charToRaw(paste0(
+          '{"access_token":"new","token_type":"Bearer","refresh_token":',
+          field,
+          "}"
+        ))
+      )
+    }
+  )
+  for (field in c("null", "true", "123", '""', "[]", "{}")) {
+    error <- tryCatch(refresh_token(client, previous), error = identity)
+    expect_s3_class(error, "shinyOAuth_parse_error")
+    expect_identical(error[["refresh_credential_outcome"]], "possibly_consumed")
+    expect_false(refresh_credential_retryable(error))
+  }
+})
