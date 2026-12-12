@@ -232,6 +232,30 @@ select_candidate_jwks <- function(
   keys
 }
 
+#' Collect the RSA signature policies sharing a provider key set
+#'
+#' A key without an algorithm must have the same default across operations.
+#' Each verifier still enforces its own allowed algorithms.
+#' @param client OAuth client using the key set.
+#' @param current Algorithms for the current verification operation.
+#' @return RSA signature algorithms enabled by the client.
+#' @keywords internal
+#' @noRd
+client_rsa_signature_algorithms <- function(client, current = character()) {
+  provider <- client@provider
+  algorithms <- c(
+    current,
+    if (provider@id_token_validation || provider@use_nonce) provider@allowed_algs,
+    if (is_valid_string(provider@userinfo_url)) {
+      provider@userinfo_allowed_algs %||% provider@allowed_algs
+    },
+    if (isTRUE(client@response_mode %in% c("jwt", "query.jwt", "form_post.jwt"))) {
+      resolve_authorization_response_signing_alg(client)
+    }
+  )
+  intersect(toupper(algorithms), c("RS256", "RS384", "RS512"))
+}
+
 # Resolve explicit RSA algorithm declarations across aliases of public material.
 bind_jwks_rsa_algorithms <- function(keys) {
   identities <- rep(NA_character_, length(keys))
