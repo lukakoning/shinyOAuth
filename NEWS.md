@@ -47,8 +47,9 @@
     GET and POST callbacks need.
   - Checking saved connections is faster in apps with many users. Fixed
     occasional delays when revoking tokens at logout.
-  - Shiny now updates each API's status when its token expires. Previously,
-    an expired token could still appear active while the user was signed in.
+  - Shiny now updates connection status when the primary token or an
+    individual API token expires. Previously, an expired token could
+    still appear active while the user was signed in.
   - The connection manager and single-client module now schedule proactive
     refresh before expiry even when the next poll would be too late.
     With proactive refresh enabled, `refresh_lead_seconds` must be positive.

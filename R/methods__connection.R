@@ -134,7 +134,8 @@ connection_record_summary <- function(record, id) {
     connection_id = id,
     client_label = record[["client"]]@label,
     status = if (
-      !is.null(record[["target"]]) && is.null(record[["token"]]) &&
+      !is.null(record[["target"]]) &&
+        is.null(record[["token"]]) &&
         identical(record[["status"]], "active")
     ) {
       "not_acquired"
@@ -183,12 +184,15 @@ connection_record_status <- function(record, observe_expiry = FALSE) {
   if (remaining <= 0) {
     return("expired")
   }
-  # The primary login can outlive an individual target. Only reactive status
-  # readers need this timer. Expiry itself never dispatches a refresh.
-  if (observe_expiry && !is.null(record[["target"]]) && is.finite(remaining)) {
+  # A login can outlive any access token, including the primary token.
+  # Only reactive status readers need this timer. It never dispatches a refresh.
+  if (observe_expiry && is.finite(remaining)) {
     domain <- shiny::getDefaultReactiveDomain()
     if (!is.null(domain)) {
-      shiny::invalidateLater(shiny_timer_delay_ms(remaining, minimum_ms = 1), domain)
+      shiny::invalidateLater(
+        shiny_timer_delay_ms(remaining, minimum_ms = 1),
+        domain
+      )
     }
   }
   granted <- token@granted_scopes
