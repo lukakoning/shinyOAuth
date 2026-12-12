@@ -30,7 +30,8 @@
 #'   `request_object_mode = "request_uri"`. It must accept
 #'   `request_object`, `request_handle_id`, `expires_at`, and `oauth_client`
 #'   arguments and return an absolute HTTPS request-object URL that the
-#'   provider can fetch.
+#'   provider can fetch. For OpenID Connect, an optional fragment must be the
+#'   unpadded base64url SHA-256 digest of the published Request Object.
 #' @return A length-1 string containing the authorization URL to send the user
 #'   to. When PAR is used, the returned string also carries
 #'   `shinyOAuth.par_request_uri`, `shinyOAuth.par_expires_in`, and
@@ -1120,12 +1121,20 @@ build_auth_url <- function(
         )
       }
 
+      endpoint <- request_uri
+      if (provider_uses_oidc(oauth_client@provider) && has_uri_fragment(request_uri)) {
+        endpoint <- sub("#.*$", "", request_uri)
+        digest <- base64url_encode(openssl::sha256(charToRaw(request_object)))
+        if (!identical(request_uri, paste0(endpoint, "#", digest))) {
+          err_config("Published request_uri fragment does not match the Request Object digest")
+        }
+      }
       validate_endpoint(
-        request_uri,
+        endpoint,
         getOption("shinyOAuth.allowed_hosts", default = NULL)
       )
       require_https_request_uri(
-        request_uri,
+        endpoint,
         subject = "request_uri_publisher() result"
       )
       warn_if_request_uri_is_long(request_uri)

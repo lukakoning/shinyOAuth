@@ -56,6 +56,8 @@
 
 * API requests and provider settings
 
+  - OpenID Connect `request_uri` publishers can now include a SHA-256
+    fragment. shinyOAuth checks it against the published Request Object.
   - Authorization URLs ending in a path `&` or a query value containing
     `?` now keep the first sign-in parameter separate.
   - Discovery now rejects grant lists that exclude `authorization_code`.
