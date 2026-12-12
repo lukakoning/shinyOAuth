@@ -2169,6 +2169,66 @@ test_that("handle_callback enforces strict DPoP token_type after exchange", {
   )
 })
 
+test_that("token nonces follow alternating foreground and worker refreshes", {
+  skip_if_not_installed("webfakes")
+  local_daemons(1)
+  counter <- new.env(parent = emptyenv())
+  counter[["n"]] <- 0L
+  app <- webfakes::new_app()
+  app[["post"]]("/token", function(req, res) {
+    counter[["n"]] <- counter[["n"]] + 1L
+    n <- counter[["n"]]
+    res[["set_header"]]("DPoP-Nonce", paste0("next-", n))
+    if (n == 6L) {
+      res[["set_status"]](400)
+      return(res[["send_json"]](list(error = "use_dpop_nonce"), auto_unbox = TRUE))
+    }
+    res[["send_json"]](list(
+      access_token = req[["get_header"]]("dpop"), token_type = "DPoP",
+      refresh_token = paste0("refresh-", n), expires_in = 60
+    ), auto_unbox = TRUE)
+  })
+  server <- webfakes::local_app_process(app)
+  provider <- make_test_provider()
+  provider@token_url <- server[["url"]]("/token")
+  client <- make_dpop_test_client(provider,
+    dpop_private_key = openssl::write_pem(openssl::ec_keygen()))
+  token <- OAuthToken(access_token = "old", token_type = "DPoP", refresh_token = "initial")
+  for (i in seq_len(6L)) {
+    if (i %in% c(3L, 5L, 6L)) {
+      result <- NULL
+      promises::then(refresh_token(client, token, async = TRUE),
+        function(value) result <<- value, function(e) result <<- e)
+      poll_for_async(function() !is.null(result), timeout = 20)
+      if (inherits(result, "error")) stop(result)
+      token <- result
+    } else {
+      token <- refresh_token(client, token)
+    }
+    expect_identical(decode_dpop_payload(token@access_token)[["nonce"]],
+      if (i > 1L) paste0("next-", if (i == 6L) 6L else i - 1L))
+  }
+  expect_identical(dpop_nonce_cache_get(client, provider@token_url), "next-7")
+  expect_null(dpop_nonce_cache_get(client, provider@token_url, "resource"))
+})
+
+test_that("older DPoP completions cannot replace newer nonces", {
+  client <- make_dpop_test_client(make_test_provider())
+  url <- client@provider@token_url
+  older <- dpop_worker_nonce(client)
+  newer <- dpop_worker_nonce(client)
+  for (state in list(newer, older)) {
+    worker <- client
+    attr(worker, "shinyOAuth.dpop_nonce") <- state
+    dpop_nonce_cache_set(worker, url, paste0("nonce-", state[["order"]]))
+    merge_dpop_worker_nonce(state)
+  }
+  expect_identical(dpop_nonce_cache_get(client, url), newer[["nonce"]])
+  dpop_nonce_cache_set(client, url, "foreground")
+  merge_dpop_worker_nonce(older)
+  expect_identical(dpop_nonce_cache_get(client, url), "foreground")
+})
+
 test_that("refresh_token sends DPoP proof and preserves DPoP token_type", {
   skip_if_not_installed("webfakes")
 

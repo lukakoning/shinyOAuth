@@ -28,6 +28,56 @@ client_has_dpop <- function(client) {
 # age and entry count so long-lived apps do not accumulate unbounded state.
 dpop_nonce_cache <- cachem::cache_mem(max_age = 300, max_n = 256, evict = "lru")
 
+# Order parent writes and worker dispatches independently of wall clocks.
+dpop_nonce_sequence <- new.env(parent = emptyenv())
+dpop_nonce_sequence[["next"]] <- 0
+
+#' Snapshot the token endpoint nonce for a single background operation
+#'
+#' Carry only the nonce scoped to this endpoint, client and proof key. The
+#' worker records changes in the private environment attached to its copy.
+#' @param client Client to dispatch.
+#' @param token Optional token being refreshed.
+#' @return A private environment, or NULL for clients without DPoP.
+#' @keywords internal
+#' @noRd
+dpop_worker_nonce <- function(client, token = NULL) {
+  if (!client_has_dpop(client)) return(NULL)
+  url <- resolve_provider_endpoint_url(
+    client@provider,
+    "token_endpoint",
+    prefer_mtls = client_uses_mtls_endpoint(client, token = token)
+  )
+  key <- dpop_nonce_cache_key(client, url, "token")
+  if (!is_valid_string(key)) return(NULL)
+  state <- new.env(parent = emptyenv())
+  state[["key"]] <- key
+  state[["nonce"]] <- dpop_nonce_cache[["get"]](key, missing = NULL)[["nonce"]]
+  dpop_nonce_sequence[["next"]] <- dpop_nonce_sequence[["next"]] + 1
+  state[["order"]] <- dpop_nonce_sequence[["next"]]
+  state
+}
+
+#' Merge a token nonce observed by an async worker
+#'
+#' An earlier dispatch cannot overwrite a newer response already applied.
+#' @param state Optional nonce state returned by the worker.
+#' @return Invisibly returns NULL.
+#' @keywords internal
+#' @noRd
+merge_dpop_worker_nonce <- function(state) {
+  if (isTRUE(state[["updated"]])) {
+    key <- state[["key"]]
+    entry <- dpop_nonce_cache[["get"]](key, missing = NULL)
+    if (state[["order"]] > (entry[["order"]] %||% 0)) {
+      dpop_nonce_cache[["set"]](key, list(
+        nonce = state[["nonce"]], order = state[["order"]]
+      ))
+    }
+  }
+  invisible(NULL)
+}
+
 #' Resolve the local DPoP nonce resource limit
 #'
 #' RFC 9449 specifies nonce syntax but no maximum length. Operators can raise
@@ -168,12 +218,13 @@ dpop_nonce_cache_get <- function(
   if (!is_valid_string(cache_key)) {
     return(NULL)
   }
-  if (!isTRUE(dpop_nonce_cache[["exists"]](cache_key))) {
-    return(NULL)
+  worker <- attr(client, "shinyOAuth.dpop_nonce", exact = TRUE)
+  entry <- if (identical(worker[["key"]], cache_key)) {
+    worker
+  } else {
+    dpop_nonce_cache[["get"]](cache_key, missing = NULL)
   }
-
-  nonce <- dpop_nonce_cache[["get"]](cache_key)
-  nonce <- normalize_dpop_nonce(nonce)
+  nonce <- normalize_dpop_nonce(entry[["nonce"]])
   if (!is_valid_string(nonce)) {
     return(NULL)
   }
@@ -205,7 +256,16 @@ dpop_nonce_cache_set <- function(
     return(invisible(nonce))
   }
 
-  dpop_nonce_cache[["set"]](cache_key, nonce)
+  worker <- attr(client, "shinyOAuth.dpop_nonce", exact = TRUE)
+  if (identical(worker[["key"]], cache_key)) {
+    worker[["nonce"]] <- nonce
+    worker[["updated"]] <- TRUE
+  } else {
+    dpop_nonce_sequence[["next"]] <- dpop_nonce_sequence[["next"]] + 1
+    dpop_nonce_cache[["set"]](cache_key, list(
+      nonce = nonce, order = dpop_nonce_sequence[["next"]]
+    ))
+  }
   invisible(nonce)
 }
 

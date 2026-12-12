@@ -65,6 +65,8 @@
 
 * API requests and provider settings
 
+  - Background token refreshes now use the latest DPoP nonce, including
+    when an app switches between workers and the main R process.
   - `perform_resource_req()` now signs one DPoP proof per HTTP attempt,
     avoiding extra signing work on each API call.
   - Verification keys now require HTTPS even when fetched during sign-in
