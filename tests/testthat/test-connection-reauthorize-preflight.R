@@ -117,11 +117,10 @@ test_that("successful preflight does not persist a login or contact the provider
 
 test_that("replacement reserves pending and store capacity before disconnect", {
   for (scenario in c("full", "pending", "competing")) {
-    f <- manager_test_fixture()
-    manager <- f[["manager"]]
-    manager[["store"]] <- oauth_connection_store_memory(
+    f <- manager_test_fixture(store = oauth_connection_store_memory(
       max_entries = if (scenario == "full") 1L else 3L
-    )
+    ))
+    manager <- f[["manager"]]
     shiny::testServer(
       oauth_connections_server,
       args = list(id = "health", manager = manager),
