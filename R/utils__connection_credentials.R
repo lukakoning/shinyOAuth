@@ -347,11 +347,18 @@ connection_credentials_seal <- function(
 #' @return Invisibly returns NULL for a valid policy.
 #' @keywords internal
 #' @noRd
-validate_connection_scope_policy <- function(client, token, authorization_scopes) {
+validate_connection_scope_policy <- function(
+  client,
+  token,
+  authorization_scopes
+) {
   validate_scopes(authorization_scopes)
   if (
     !authorization_scopes_bounded(authorization_scopes, client) ||
-      !identical(sort(authorization_scopes), normalize_scope_tokens(authorization_scopes)) ||
+      !identical(
+        sort(authorization_scopes),
+        normalize_scope_tokens(authorization_scopes)
+      ) ||
       !setequal(
         authorization_scopes,
         authorization_retained_scopes(client, token, authorization_scopes)

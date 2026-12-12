@@ -77,8 +77,13 @@ test_that("nested callbacks load executable Shiny assets and complete login", {
     expect_identical(evaluate("location.search"), "")
     browser[["go_to"]](callback)
     for (i in seq_len(150)) {
-      status <- try(evaluate("document.getElementById('status')?.textContent"), silent = TRUE)
-      if (identical(status, "waiting")) break
+      status <- try(
+        evaluate("document.getElementById('status')?.textContent"),
+        silent = TRUE
+      )
+      if (identical(status, "waiting")) {
+        break
+      }
       Sys.sleep(0.1)
     }
     expect_identical(status, "waiting")

@@ -948,7 +948,11 @@ parse_http_auth_challenges <- function(value) {
     return(list())
   }
 
-  parts <- http_field_parts(value, "WWW-Authenticate", "challenge/parameter parts")
+  parts <- http_field_parts(
+    value,
+    "WWW-Authenticate",
+    "challenge/parameter parts"
+  )
   token_pattern <- "[!#$%&'*+.^_`|~0-9A-Za-z-]+"
   challenges <- list()
   current_challenge <- NULL

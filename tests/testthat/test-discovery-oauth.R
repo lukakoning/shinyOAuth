@@ -247,10 +247,16 @@ test_that("discovery flags missing OAuth PKCE evidence and incompatible code gra
   )
   expect_identical(provider@pkce_method, "S256")
   expect_true(provider@use_pkce)
-  expect_silent(oauth_provider_oauth_discover(doc[["issuer"]], pkce_method = "S256"))
+  expect_silent(oauth_provider_oauth_discover(
+    doc[["issuer"]],
+    pkce_method = "S256"
+  ))
   expect_silent(oauth_provider_oidc_discover(doc[["issuer"]]))
   doc[["grant_types_supported"]] <- list("client_credentials")
-  for (discover in list(oauth_provider_oauth_discover, oauth_provider_oidc_discover)) {
+  for (discover in list(
+    oauth_provider_oauth_discover,
+    oauth_provider_oidc_discover
+  )) {
     expect_error(discover(doc[["issuer"]]), "must include authorization_code")
   }
 })

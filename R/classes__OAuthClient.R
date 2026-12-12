@@ -1535,8 +1535,15 @@ oauth_client_validate <- function(self) {
     return("OAuthClient: provider must be an OAuthProvider object")
   }
 
-  if (is_valid_string(self@provider@par_url) && !is.null(self@endpoint_auth[["par"]])) {
-    par <- resolve_endpoint_auth_method(self@provider, "par", self@endpoint_auth[["par"]])
+  if (
+    is_valid_string(self@provider@par_url) &&
+      !is.null(self@endpoint_auth[["par"]])
+  ) {
+    par <- resolve_endpoint_auth_method(
+      self@provider,
+      "par",
+      self@endpoint_auth[["par"]]
+    )
     if (!is.null(par[["problem"]])) {
       return(paste("OAuthClient: PAR", par[["problem"]]))
     }
@@ -3351,10 +3358,13 @@ oauth_client_validate <- function(self) {
     requested <- extract_requested_claim_values(acr)
     if (
       length(requested) &&
-        (isTRUE(acr[["essential"]]) || identical(self@claims_validation, "strict")) &&
+        (isTRUE(acr[["essential"]]) ||
+          identical(self@claims_validation, "strict")) &&
         !any(racr %in% unlist(requested, use.names = FALSE))
     ) {
-      return("OAuthClient: required_acr_values conflicts with the requested acr claim")
+      return(
+        "OAuthClient: required_acr_values conflicts with the requested acr claim"
+      )
     }
     # acr enforcement requires an OIDC-capable provider (issuer + id_token_validation)
     if (!is_valid_string(self@provider@issuer)) {

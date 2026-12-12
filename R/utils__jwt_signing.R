@@ -659,7 +659,9 @@ encode_hmac_jwt_with_header <- function(
 #' @keywords internal
 #' @noRd
 build_authorization_request_object <- function(
-  client, params, issued_at = floor(as.numeric(Sys.time()))
+  client,
+  params,
+  issued_at = floor(as.numeric(Sys.time()))
 ) {
   S7::check_is_S7(client, class = OAuthClient)
 

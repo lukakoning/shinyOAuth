@@ -193,7 +193,11 @@ connection_store_memory_impl <- function(
     id_check(transaction)
     remove_expired(now)
     check_capacity()
-    if (!is.finite(expires_at) || expires_at <= now || !is.null(reservations[[transaction]])) {
+    if (
+      !is.finite(expires_at) ||
+        expires_at <= now ||
+        !is.null(reservations[[transaction]])
+    ) {
       err_token("Invalid replacement reservation")
     }
     reservations[[transaction]] <- expires_at

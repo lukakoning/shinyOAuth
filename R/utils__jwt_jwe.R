@@ -382,18 +382,26 @@ select_candidate_jwks_for_encryption <- function(
   pins = NULL,
   shared_signatures = FALSE
 ) {
-  keys <- bind_jwks_rsa_algorithms(normalize_request_object_encryption_jwks(jwks_or_keys))
+  keys <- bind_jwks_rsa_algorithms(normalize_request_object_encryption_jwks(
+    jwks_or_keys
+  ))
   if (shared_signatures) {
     # Reserve unlabelled material eligible for verification for signatures,
     # including aliases with separate key IDs or usage restrictions.
-    signing <- Filter(function(key) {
-      identical(key[["kty"]], "RSA") && is.null(key[["alg"]])
-    }, select_candidate_jwks(keys))
+    signing <- Filter(
+      function(key) {
+        identical(key[["kty"]], "RSA") && is.null(key[["alg"]])
+      },
+      select_candidate_jwks(keys)
+    )
     if (length(signing)) {
       reserved <- vapply(signing, compute_jwk_thumbprint, character(1))
-      keys <- Filter(function(key) {
-        !is.null(key[["alg"]]) || !compute_jwk_thumbprint(key) %in% reserved
-      }, keys)
+      keys <- Filter(
+        function(key) {
+          !is.null(key[["alg"]]) || !compute_jwk_thumbprint(key) %in% reserved
+        },
+        keys
+      )
     }
   }
 

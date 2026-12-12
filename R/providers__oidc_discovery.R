@@ -325,13 +325,16 @@ oauth_provider_oidc_discover <- function(
 
   # 10) Resolve PKCE method against discovery metadata
   if (
-    .oauth_only && isTRUE(use_pkce) &&
+    .oauth_only &&
+      isTRUE(use_pkce) &&
       is.null(disc[["code_challenge_methods_supported"]]) &&
       is.null(dots[["pkce_method"]])
   ) {
     warn_pkg(
       "OAuth discovery omits code_challenge_methods_supported",
-      c("i" = "PKCE remains enabled. Confirm server support before setting pkce_method = 'S256'."),
+      c(
+        "i" = "PKCE remains enabled. Confirm server support before setting pkce_method = 'S256'."
+      ),
       class = "shinyOAuth_pkce_not_advertised"
     )
   }
@@ -493,7 +496,9 @@ oauth_provider_oidc_discover <- function(
     response_modes_supported = response_modes_supported,
     token_endpoint_auth_signing_alg_values_supported = token_endpoint_auth_signing_alg_values_supported,
     endpoint_auth_metadata = discover_endpoint_auth_metadata(
-      disc, .oauth_only, .revocation_default
+      disc,
+      .oauth_only,
+      .revocation_default
     ),
     dpop_signing_alg_values_supported = dpop_signing_alg_values_supported,
     authorization_response_iss_parameter_supported = authorization_response_iss_parameter_supported,
@@ -851,7 +856,8 @@ oauth_provider_oidc_discover <- function(
     .discover_validate_optional_string_array(disc, field)
   }
   if (
-    "grant_types_supported" %in% names(disc) &&
+    "grant_types_supported" %in%
+      names(disc) &&
       !"authorization_code" %in% disc[["grant_types_supported"]]
   ) {
     err_parse("Discovery grant_types_supported must include authorization_code")

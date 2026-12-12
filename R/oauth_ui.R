@@ -135,7 +135,10 @@ oauth_ui_impl <- function(
     if (!is.null(app_base_path)) {
       relative <- substring(oauth_form_post_redirect_path(configured), nchar(app_base_path) + 1L)
       if (grepl("/", relative, fixed = TRUE)) {
-        nested_paths <- c(nested_paths, oauth_form_post_redirect_path(configured))
+        nested_paths <- c(
+          nested_paths,
+          oauth_form_post_redirect_path(configured)
+        )
       }
     }
     store <- configured@state_store
@@ -248,7 +251,8 @@ oauth_ui_impl <- function(
         if (
           (is_valid_string(uri) && url_raw_path(uri) %in% nested_paths) ||
             length(oauth_module_query_raw_values(
-              req[["QUERY_STRING"]] %||% "", oauth_form_post_handle_param
+              req[["QUERY_STRING"]] %||% "",
+              oauth_form_post_handle_param
             ))
         ) {
           response <- oauth_document_base(response, app_base_path)

@@ -2280,7 +2280,11 @@ test_that("nested GET and POST continuations resolve assets at the public app ba
       expect_match(page[["content"]], paste0('<base href="', base, '">'), fixed = TRUE)
       expect_match(page[["content"]], "shinyOAuth.js", fixed = TRUE)
       reload <- ui(callback_rejection_request("", path = path))
-      expect_match(reload[["content"]], paste0('<base href="', base, '">'), fixed = TRUE)
+      expect_match(
+        reload[["content"]],
+        paste0('<base href="', base, '">'),
+        fixed = TRUE
+      )
     }
   }
   expect_error(oauth_ui(shiny::fluidPage(), app_base_path = "//example.com/"), "directory")

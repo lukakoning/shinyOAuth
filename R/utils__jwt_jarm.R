@@ -256,8 +256,12 @@ verify_jarm_signature <- function(oauth_client, jwt_str, alg, kid = NULL) {
     )
   }
   keys <- filter_jwks_for_alg(
-    keys, alg,
-    client_rsa_signature_algorithms(oauth_client, resolve_authorization_response_signing_alg(oauth_client))
+    keys,
+    alg,
+    client_rsa_signature_algorithms(
+      oauth_client,
+      resolve_authorization_response_signing_alg(oauth_client)
+    )
   )
 
   verified_key <- verify_jwt_with_jwks(jwt_str, keys, alg)
@@ -277,8 +281,12 @@ verify_jarm_signature <- function(oauth_client, jwt_str, alg, kid = NULL) {
         pins = prov@jwks_pins %||% character()
       )
       keys <- filter_jwks_for_alg(
-        keys, alg,
-        client_rsa_signature_algorithms(oauth_client, resolve_authorization_response_signing_alg(oauth_client))
+        keys,
+        alg,
+        client_rsa_signature_algorithms(
+          oauth_client,
+          resolve_authorization_response_signing_alg(oauth_client)
+        )
       )
       verified_key <- verify_jwt_with_jwks(jwt_str, keys, alg)
     }
