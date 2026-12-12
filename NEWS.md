@@ -79,6 +79,8 @@
 
 * API requests and provider settings
 
+  - Invalid types for requested ID token claims such as `sub`, `nonce`
+    and `auth_time` now fail during setup.
   - OpenID Connect now sends large `max_age` values in decimal form.
     OAuth-only providers reject this setting before sign-in.
   - If your app requires signed UserInfo, setup now stops when the app

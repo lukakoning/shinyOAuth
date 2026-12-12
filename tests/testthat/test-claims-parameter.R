@@ -438,3 +438,24 @@ test_that("full spec example from OIDC Core §5.5 encodes correctly", {
     "urn:mace:incommon:iap:silver"
   )
 })
+
+test_that("ID token constraints require valid claim types in R and JSON", {
+  invalid <- list(sub = 12, auth_time = "12", nonce = FALSE, aud = 3)
+  for (name in names(invalid)) {
+    value <- invalid[[name]]
+    for (entry in list(list(value = value), list(values = list(value)))) {
+      claims <- list(id_token = stats::setNames(list(entry), name))
+      json <- as.character(jsonlite::toJSON(claims, auto_unbox = TRUE))
+      expect_error(claims_request_json(claims), name)
+      expect_error(claims_request_json(json), name)
+    }
+  }
+  expect_no_error(claims_request_json(list(
+    id_token = list(
+      sub = list(value = "user"),
+      auth_time = list(values = c(123, 456)),
+      nonce = list(value = "nonce"),
+      custom = list(value = FALSE)
+    )
+  )))
+})
