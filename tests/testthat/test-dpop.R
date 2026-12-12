@@ -3038,3 +3038,29 @@ test_that("strict DPoP binding uses the effective request type for untyped token
     )
   }
 })
+
+test_that("changing authentication on a prepared request replaces the proof", {
+  client <- make_dpop_test_client(make_test_provider())
+  url <- "https://example.com/api"
+  token <- OAuthToken(access_token = "one", token_type = "DPoP")
+  prepared <- resource_req(token, url, client = client, dpop_nonce = "old")
+  sent <- NULL
+  local_mocked_bindings(
+    req_perform_bounded = function(req) {
+      sent <<- httr2::req_get_headers(req, "reveal")
+      names(sent) <<- tolower(names(sent))
+      httr2::response(url = url, status = 200L)
+    }
+  )
+  perform_resource_req("two", prepared)
+  expect_identical(sent[["authorization"]], "Bearer two")
+  expect_null(sent[["dpop"]])
+  perform_resource_req(
+    token,
+    resource_req("two", url),
+    client = client,
+    dpop_nonce = "new"
+  )
+  expect_identical(sent[["authorization"]], "DPoP one")
+  expect_identical(decode_dpop_payload(sent[["dpop"]])[["nonce"]], "new")
+})
