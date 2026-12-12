@@ -1144,6 +1144,7 @@ connection_manager_controller <- function(
       }
     }
     record <- read(id, touch)
+    id <- record[["stored"]][["id"]]
     target <- token_target_name(record[["client"]], target)
     if (!is.null(target) && identical(record[["status"]], "refreshing")) {
       return(acquire(
@@ -1342,7 +1343,10 @@ connection_manager_controller <- function(
             err_token("Connection owner is unavailable")
           }
           client_name <- claim[["client"]]
-          fingerprint <- check_client_fingerprint(client_name, record[["client"]])
+          fingerprint <- check_client_fingerprint(
+            client_name,
+            record[["client"]]
+          )
           if (
             connection_credential_unusable(manager, list(refresh = credential))
           ) {
@@ -1509,6 +1513,7 @@ connection_manager_controller <- function(
     reuse_cached = NULL
   ) {
     record <- read(id)
+    id <- record[["stored"]][["id"]]
     target <- token_target_name(record[["client"]], target)
     if (identical(record[["status"]], "refreshing")) {
       for (key in ls(state[["credential_flights"]], all.names = TRUE)) {
@@ -1686,6 +1691,7 @@ connection_manager_controller <- function(
   disconnect <- function(id, revoke = TRUE) {
     connection_manager_flag(revoke, "revoke")
     record <- read(id, touch = TRUE)[["stored"]]
+    id <- record[["id"]]
     changed <- store[["disconnect"]](owner[["id"]], id, record[["revision"]])
     if (is.null(changed)) {
       err_token("Connection changed before disconnect")
@@ -1712,6 +1718,7 @@ connection_manager_controller <- function(
   reauthorize <- function(id) {
     login_generation()
     record <- read(id, touch = TRUE)
+    id <- record[["stored"]][["id"]]
     client_name <- record[["stored"]][["client"]]
     if (identical(record[["client"]]@smart[["launch"]], "ehr")) {
       err_config("Start a fresh EHR launch to reconnect this authorization")

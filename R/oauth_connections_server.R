@@ -185,6 +185,7 @@ oauth_connections_server <- function(
         connection_id <- rows[[1L]][["stored"]][["id"]]
       }
       record <- shiny::isolate(controller[["read"]](connection_id))
+      connection_id <- record[["stored"]][["id"]]
       if (!is.null(references[[connection_id]])) {
         return(references[[connection_id]][["reference"]])
       }
