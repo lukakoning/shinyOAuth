@@ -948,7 +948,11 @@ build_auth_url <- function(
   # Keep request composition (PAR/JAR included) identical for both browser
   # methods. Only the final serialization changes.
   authorization_url_append <- function(url, params) {
-    authorization_front_channel(oauth_client, url, params)
+    result <- authorization_front_channel(oauth_client, url, params)
+    if (request_object_used) {
+      attr(result, "shinyOAuth.request_expires_at") <- request_expires_at
+    }
+    result
   }
   warn_if_request_uri_is_long <- function(request_uri) {
     request_uri_len <- nchar(enc2utf8(request_uri), type = "bytes")
@@ -1055,13 +1059,14 @@ build_auth_url <- function(
   }
 
   if (isTRUE(request_object_used)) {
+    issued_at <- floor(as.numeric(Sys.time()))
     request_expires_at <- .request_object_expires_at %||%
-      (Sys.time() + (oauth_client@request_object_ttl %||% 45))
+      as.POSIXct(issued_at + oauth_client@request_object_ttl, origin = "1970-01-01")
     request_object <- .request_object %||%
-      build_authorization_request_object(
-        oauth_client,
-        params
-      )
+      build_authorization_request_object(oauth_client, params, issued_at)
+    if (Sys.time() >= request_expires_at) {
+      err_invalid_state("Prepared Request Object expired")
+    }
 
     if (isTRUE(request_uri_used)) {
       if (isTRUE(.defer_publication)) {
@@ -3746,6 +3751,17 @@ finish_prepared_authorization <- function(
           prepared[["build_args"]]
         )
       )
+      # Publication runs application code and can outlive the transaction.
+      payload_verify_issued_at(oauth_client, payload)
+      record <- state_store_get(oauth_client, payload[["state"]])
+      state_reference_verify_record(oauth_client, payload, record)
+    }
+    deadline <- attr(result, "shinyOAuth.request_expires_at", exact = TRUE)
+    if (!is.null(deadline)) {
+      if (Sys.time() >= deadline) {
+        err_invalid_state("Prepared Request Object expired")
+      }
+      attr(result, "shinyOAuth.request_expires_at") <- NULL
     }
     expiry <- attr(result, "shinyOAuth.par_expires_at", exact = TRUE)
     if (!is.null(expiry) && Sys.time() >= expiry) {

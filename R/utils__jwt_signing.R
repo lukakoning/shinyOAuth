@@ -653,11 +653,14 @@ encode_hmac_jwt_with_header <- function(
 #'
 #' @param client OAuth client carrying request-object signing configuration.
 #' @param params Authorization request parameters to embed as claims.
+#' @param issued_at Whole-second issue time shared with the redirect deadline.
 #' @return Compact signed authorization-request object JWT, or a nested compact
 #'   JWE when Request Object encryption is configured.
 #' @keywords internal
 #' @noRd
-build_authorization_request_object <- function(client, params) {
+build_authorization_request_object <- function(
+  client, params, issued_at = floor(as.numeric(Sys.time()))
+) {
   S7::check_is_S7(client, class = OAuthClient)
 
   if (!is.list(params) || !length(params)) {
@@ -698,7 +701,7 @@ build_authorization_request_object <- function(client, params) {
       )
     )
   }
-  now <- floor(as.numeric(Sys.time()))
+  now <- issued_at
   ttl <- as.numeric(client@request_object_ttl %||% 45)
   nbf_skew <- as.numeric(client@request_object_nbf_skew %||% NA_real_)
 
