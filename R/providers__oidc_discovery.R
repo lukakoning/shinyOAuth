@@ -190,7 +190,8 @@ oauth_provider_oidc_discover <- function(
   ...,
   allowed_algs = NULL,
   id_token_profile = c("oidc", "fapi2"),
-  .oauth_only = FALSE
+  .oauth_only = FALSE,
+  .revocation_default = "client_secret_basic"
 ) {
   id_token_profile <- match.arg(id_token_profile)
   default_id_token_algs <- missing(id_token_allowed_algs) &&
@@ -480,7 +481,9 @@ oauth_provider_oidc_discover <- function(
     request_uri_registration_required = request_uri_registration_required,
     response_modes_supported = response_modes_supported,
     token_endpoint_auth_signing_alg_values_supported = token_endpoint_auth_signing_alg_values_supported,
-    endpoint_auth_metadata = discover_endpoint_auth_metadata(disc, .oauth_only),
+    endpoint_auth_metadata = discover_endpoint_auth_metadata(
+      disc, .oauth_only, .revocation_default
+    ),
     dpop_signing_alg_values_supported = dpop_signing_alg_values_supported,
     authorization_response_iss_parameter_supported = authorization_response_iss_parameter_supported,
     mtls_endpoint_aliases = mtls_endpoint_aliases,

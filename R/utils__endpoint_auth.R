@@ -136,13 +136,19 @@ endpoint_auth_metadata_problem <- function(metadata) {
   NULL
 }
 
-discover_endpoint_auth_metadata <- function(disc, oauth_only = FALSE) {
+discover_endpoint_auth_metadata <- function(
+  disc,
+  oauth_only = FALSE,
+  revocation_default = "client_secret_basic"
+) {
   out <- list()
   # OIDC Discovery makes the token endpoint algorithm list optional.
   for (endpoint in c("token", "introspection", "revocation")) {
     methods <- disc[[paste0(endpoint, "_endpoint_auth_methods_supported")]]
-    if (endpoint %in% c("token", "revocation")) {
+    if (endpoint == "token") {
       methods <- methods %||% "client_secret_basic"
+    } else if (endpoint == "revocation") {
+      methods <- methods %||% revocation_default
     }
     methods <- unlist(methods, use.names = FALSE)
     algs <- unlist(
