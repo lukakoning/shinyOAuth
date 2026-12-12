@@ -22,8 +22,10 @@ Cite the run IDs that support your findings and keep audit logs local.
 node tools/r-audit/r-audit.mjs run --agent codex --purpose "Check exact member access" --file tests/run-local.R -- exact-list-access
 ```
 
-See [R execution audit](tools/r-audit/README.md) for setup, shell commands
-and how to inspect a run.
+Let the runner detect session and thread IDs. Share the review label with
+subagents and let each use its own thread ID. Only supply IDs manually if
+you know them. See [R execution audit](tools/r-audit/README.md) for setup
+and [finding runs by session](tools/r-audit/README.md#find-runs-by-session-or-subagent).
 
 ## Where to work
 

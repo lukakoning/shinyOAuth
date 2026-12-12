@@ -89,6 +89,62 @@ The MCP server executes
 with your local account's permissions. Keep the Git-ignored logs local because
 inputs, arguments, or output can contain tokens and other secrets.
 
+## Find runs by session or subagent
+
+Start with `sessions` to see run counts and the latest run for each thread.
+Use `history` to find the run you want, then `show` to inspect its code and logs.
+
+```sh
+node tools/r-audit/r-audit.mjs sessions --agent codex
+node tools/r-audit/r-audit.mjs history --session SESSION_ID
+node tools/r-audit/r-audit.mjs history --thread THREAD_ID
+node tools/r-audit/r-audit.mjs history --parent-thread THREAD_ID
+node tools/r-audit/r-audit.mjs show RUN_ID
+```
+
+In [Codex](https://github.com/openai/codex/blob/main/codex-rs/thread-store/src/types.rs),
+a session groups the main conversation and its subagents. The thread ID
+identifies the individual caller. Use `--parent-thread` to find direct
+children when the caller supplied a parent ID. You can combine these filters
+with `--review` and `--agent`.
+
+The CLI and PATH shim read `CODEX_SESSION_ID`, `CODEX_THREAD_ID` and
+`CODEX_TOOL_CALL_ID` when available. The MCP server reads IDs from each
+[tool request](https://github.com/openai/codex/blob/main/codex-rs/core/src/mcp_tool_call.rs).
+Restart an existing server to pick up changes. In `run.json`, look for
+`session_id`, `thread_id`, `parent_thread_id` and `tool_call_id`. Missing
+IDs stay unset. The older MCP field `session` identifies the server connection,
+shown as `mcp_connection` in history. A shell also has its own `shell_id`.
+When a script calls the PATH shim again, the child records `parent_run_id`.
+
+If automatic detection is unavailable, supply the known IDs together using
+`--session`, `--thread` and `--parent-thread` on `run` or `shell`, or the
+corresponding `run_r` fields. Explicit IDs take precedence over automatic
+detection. Shell overrides apply to every caller in that shell.
+
+### Recover older Codex CLI runs
+
+Recovery is optional. To preview matches, point the command at a local
+directory containing Codex rollout files. For example, in PowerShell use
+
+```powershell
+node tools/r-audit/r-audit.mjs link-codex "$HOME/.codex/sessions/2026/12/12"
+```
+
+Add `--write` to save matches. The command reads only `rollout-*.jsonl`
+files in that directory. It checks the workspace and looks for the exact
+run ID and status in tool output. It skips runs already linked and results
+found in multiple threads. A copied result can still mislead this check.
+History marks these matches with `source=codex-log` and `sessions` counts
+them as `recovered`.
+
+Only IDs are saved in a separate `codex-link.json` beside each matching run.
+The original logs stay unchanged. Delete that file to remove a mistaken link.
+Ordinary runs and history queries never scan Codex transcripts.
+
+To test attribution with temporary logs, run
+`node --test tools/r-audit/identity.test.mjs`.
+
 ## Store logs on another drive
 
 The default audit directory is `.r-audit/` inside the checkout. To put the logs
