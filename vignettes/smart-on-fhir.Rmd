@@ -337,6 +337,11 @@ and signs the assertion. See
 
 The `offline_access` scope requests longer-lived access when supported by the
 server and registration. When a refresh token is issued, the manager can renew access.
+With `identity = "openid"` or `"fhirUser"`, the client requests
+`prompt=consent` for offline access by default. Use
+`offline_access_consent = "preauthorized"` only if the server permits offline
+access without prompting under [OIDC Core §11](https://openid.net/specs/openid-connect-core-1_0.html#OfflineAccess).
+OAuth-only launches omit the prompt.
 
 SMART refresh responses need a positive `expires_in`. If the initial response
 omits it, set `initial_expires_in_fallback` only to a lifetime supplied by the

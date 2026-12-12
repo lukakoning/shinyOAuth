@@ -55,6 +55,10 @@
 #'   claim may be an absolute URL or a supported resource instance reference
 #'   relative to this client's FHIR base, such as `"Practitioner/example"` or
 #'   `"Practitioner/example/_history/2"`. Versioned references retain their version.
+#' @param offline_access_consent For SMART with OpenID Connect, request
+#'   `prompt=consent` when asking for `offline_access` (default). Select
+#'   `"preauthorized"` only when the provider permits offline access without
+#'   prompting. OAuth-only launches do not send an OIDC prompt.
 #' @param allow_v1_scopes Explicit compatibility flag enabling `.read`, `.write` and
 #'   `.*`. Requesting these spellings requires `permission-v1`; requesting v2
 #'   spellings requires `permission-v2`, including when this flag is enabled.
@@ -135,8 +139,10 @@ smart_client <- function(
   label = "FHIR server",
   state_store = cachem::cache_mem(max_age = 300),
   state_key = random_urlsafe(128),
-  state_payload_max_age = 300
+  state_payload_max_age = 300,
+  offline_access_consent = c("prompt", "preauthorized")
 ) {
+  offline_access_consent <- match.arg(offline_access_consent)
   online_access_policy <- match.arg(online_access_policy)
   token_auth_style <- match.arg(token_auth_style)
   launch <- match.arg(launch)
@@ -383,6 +389,9 @@ smart_client <- function(
   if (!is.null(initial_expires_in_fallback)) {
     smart_policy[["initial_expires_in_fallback"]] <- initial_expires_in_fallback
   }
+  if (oidc && "offline_access" %in% scopes) {
+    smart_policy[["offline_access_consent"]] <- offline_access_consent
+  }
   smart_policy[["online_access_policy"]] <- online_access_policy
   S7::props(client) <- list(
     scope_policy = list(
@@ -456,6 +465,7 @@ smart_validate_client <- function(client) {
         c(
           "authorization_method",
           "initial_expires_in_fallback",
+          "offline_access_consent",
           "online_access_policy"
         )
       )),
@@ -482,6 +492,14 @@ smart_validate_client <- function(client) {
       !client_uses_smart_scopes(client)
   ) {
     return("OAuthClient: invalid SMART policy")
+  }
+  consent <- policy[["offline_access_consent"]]
+  if (
+    !is.null(consent) &&
+      (!is_valid_string(consent) || !consent %in% c("prompt", "preauthorized") ||
+        identical(policy[["identity"]], "none"))
+  ) {
+    return("OAuthClient: invalid SMART offline_access_consent")
   }
   online_policy <- policy[["online_access_policy"]] %||% "online_only"
   if (

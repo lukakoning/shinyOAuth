@@ -8,6 +8,8 @@
     reopen even if permissions change order.
   - SMART search filters are preserved across sign-ins and hidden in printed
     output and traces.
+  - For `offline_access` with OpenID Connect, `smart_client()` now requests
+    consent unless you set `offline_access_consent = "preauthorized"`.
 
 * Sign-in and connections
 
@@ -19,7 +21,8 @@
   - Shiny updates connection status as each API token expires. Proactive
     refresh requires a positive `refresh_lead_seconds` (default 60).
   - The first automatic refresh no longer asks for extra permissions added by
-    the provider.
+    the provider. Strict OpenID Connect checks now accept a refresh token even
+    if the returned scopes omit `offline_access`.
 
 * API requests and provider settings
 

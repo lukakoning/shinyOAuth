@@ -110,6 +110,15 @@ test_that("retained refresh consent does not fail strict API scope reconciliatio
     revoke_token = function(...) invisible(NULL)
   )
   browser <- valid_browser_token()
+  client@scope_validation <- "strict"
+  client@provider@extra_auth_params <- list(prompt = "consent")
+  url <- f[["authorize"]](prepare_call(client, browser))
+  expect_identical(parse_query_param(url, "prompt"), "consent")
+  expect_error(
+    handle_callback(client, "code", parse_query_param(url, "state"), browser),
+    "missing requested entries: write"
+  )
+  client@scopes <- c("openid", "read", "offline_access")
   url <- f[["authorize"]](prepare_call(client, browser))
   token <- handle_callback(
     client,
@@ -117,7 +126,7 @@ test_that("retained refresh consent does not fail strict API scope reconciliatio
     parse_query_param(url, "state"),
     browser
   )
-  client@scope_validation <- "strict"
+  expect_setequal(token@granted_scopes, c("openid", "read"))
   client@provider@introspection_url <- "https://issuer.example/introspect"
   for (introspect in c(FALSE, TRUE)) {
     S7::props(client) <- list(
