@@ -2,6 +2,8 @@
 
 * SMART on FHIR
 
+  - After narrowing permissions, automatic refresh now keeps negotiated
+    `offline_access` while a new EHR sign-in still requests `online_access`.
   - Search values ending in `.read`, `.write` or `.*` no longer make
     a SMART v2 scope require v1 permissions.
   - `oauth_connection()` no longer accepts SMART clients. It could leave
