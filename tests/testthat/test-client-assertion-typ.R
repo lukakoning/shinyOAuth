@@ -30,8 +30,7 @@ test_that("typed issuer-audience assertions reach each endpoint and retry", {
   for (style in c("client_secret_jwt", "private_key_jwt")) {
     client <- make_typed_assertion_client(
       style,
-      client_assertion_typ = "client-authentication+jwt",
-      client_assertion_audience = "https://issuer.example"
+      client_assertion_profile = "rfc10070"
     )
     seen <- character()
     local_mocked_bindings(
@@ -183,4 +182,25 @@ test_that("assertion typ validation applies to helper, raw and endpoint configur
       "client_assertion_typ"
     )
   }
+})
+
+test_that("RFC 10070 preset covers aliases and rejects conflicting registration settings", {
+  client <- make_typed_assertion_client(client_assertion_profile = "rfc10070")
+  for (url in c("https://mtls.example/token", "https://mtls.example/par")) {
+    audience <- resolve_client_assertion_audience(client, httr2::request(url))
+    jwt <- build_client_assertion(client, audience)
+    expect_identical(parse_jwt_payload(jwt)[["aud"]], client@provider@issuer)
+    expect_identical(parse_jwt_header(jwt)[["typ"]], "client-authentication+jwt")
+  }
+  expect_error(make_typed_assertion_client(
+    client_assertion_profile = "rfc10070", client_assertion_typ = "JWT"
+  ), "conflicts")
+  expect_error(make_typed_assertion_client(
+    client_assertion_profile = "rfc10070",
+    endpoint_auth = list(par = list(client_assertion_audience = "https://mtls.example/par"))
+  ), "conflicts")
+  expect_error(oauth_client(
+    make_test_provider(), "client", redirect_uri = "https://app.example/callback",
+    client_assertion_profile = "rfc10070"
+  ), "concrete HTTPS issuer")
 })

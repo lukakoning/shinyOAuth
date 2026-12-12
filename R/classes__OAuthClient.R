@@ -918,6 +918,12 @@ OAuthClient <- api_preserve_constructor(
 #'
 #' @inheritParams OAuthClient
 #' @inheritSection OAuthClient Claims requests
+#' @param client_assertion_profile Constructor preset for JWT client authentication.
+#'   `"provider"` preserves the endpoint-specific defaults and overrides.
+#'   `"rfc10070"` sets the sole audience to the trusted, concrete HTTPS issuer
+#'   and the type to `"client-authentication+jwt"` across all endpoints.
+#'   Conflicting explicit settings are rejected. The preset does not select
+#'   an authentication method or apply to JWT authorization grants.
 #' @param ... Deprecated renamed arguments accepted temporarily for backward
 #'   compatibility.
 #'
@@ -998,7 +1004,8 @@ oauth_client <- function(
   } else {
     character()
   },
-  state_transport = c("encrypted", "reference")
+  state_transport = c("encrypted", "reference"),
+  client_assertion_profile = c("provider", "rfc10070")
 ) {
   introspect_elements <- resolve_argument_alias(
     introspection_checks,
@@ -1080,6 +1087,30 @@ oauth_client <- function(
 
   authorization_server_mode <- match.arg(authorization_server_mode)
   state_transport <- match.arg(state_transport)
+  client_assertion_profile <- match.arg(client_assertion_profile)
+  if (client_assertion_profile == "rfc10070") {
+    issuer <- provider@issuer
+    if (!oauth21_https(issuer) || grepl("[?#{}]|%7[bBdD]", issuer)) {
+      err_config("RFC 10070 client authentication requires a concrete HTTPS issuer")
+    }
+    problem <- endpoint_auth_config_problem(endpoint_auth)
+    if (!is.null(problem)) err_config(problem)
+    typ <- "client-authentication+jwt"
+    settings <- list(
+      client_assertion_audience = client_assertion_audience,
+      client_assertion_typ = if (!missing(client_assertion_typ)) client_assertion_typ
+    )
+    for (entry in c(list(settings), endpoint_auth)) {
+      if (
+        !identical(entry[["client_assertion_audience"]] %||% issuer, issuer) ||
+          !identical(entry[["client_assertion_typ"]] %||% typ, typ)
+      ) {
+        err_config("JWT assertion audience or type conflicts with the RFC 10070 preset")
+      }
+    }
+    client_assertion_audience <- issuer
+    client_assertion_typ <- typ
+  }
   response_mode_info <- resolve_auth_response_mode(
     response_mode,
     arg = "response_mode",

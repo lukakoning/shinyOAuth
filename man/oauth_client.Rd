@@ -72,7 +72,8 @@ oauth_client(
     else {
      character()
  },
-  state_transport = c("encrypted", "reference")
+  state_transport = c("encrypted", "reference"),
+  client_assertion_profile = c("provider", "rfc10070")
 )
 }
 \arguments{
@@ -599,6 +600,13 @@ automatically.}
 the opaque identifier (22-128 characters) and retains the encrypted payload
 in \code{state_store}. Both modes enforce the same bindings and single-use
 consumption. Reference mode requires atomic \code{take()} for shared stores.}
+
+\item{client_assertion_profile}{Constructor preset for JWT client authentication.
+\code{"provider"} preserves the endpoint-specific defaults and overrides.
+\code{"rfc10070"} sets the sole audience to the trusted, concrete HTTPS issuer
+and the type to \code{"client-authentication+jwt"} across all endpoints.
+Conflicting explicit settings are rejected. The preset does not select
+an authentication method or apply to JWT authorization grants.}
 }
 \value{
 \link{OAuthClient} object
