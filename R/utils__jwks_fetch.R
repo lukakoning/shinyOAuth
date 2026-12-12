@@ -170,12 +170,12 @@ fetch_authorization_server_metadata <- function(issuer, tls_minimum = NULL) {
       next
     }
 
-    if (httr2::resp_is_error(resp)) {
+    if (httr2::resp_status(resp) != 200L) {
       last_response <- resp
       next
     }
 
-    # Once a metadata endpoint returns 2xx, fail closed on body/JSON
+    # Once a metadata endpoint returns 200, fail closed on body/JSON
     # validation errors. A valid generic OAuth metadata document may omit the
     # optional jwks_uri, however, so continue to OIDC-compatible locations in
     # that one case.

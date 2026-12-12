@@ -698,7 +698,7 @@ oauth_provider_oidc_discover <- function(
   # Security: reject redirect responses to prevent bypassing host validation
   reject_redirect_response(resp, context = "oidc_discovery")
 
-  if (httr2::resp_is_error(resp)) {
+  if (httr2::resp_status(resp) != 200L) {
     err_http(
       c("x" = "Failed to fetch OIDC discovery document"),
       resp,
