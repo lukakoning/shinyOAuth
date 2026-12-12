@@ -53,7 +53,8 @@
   - Some OpenID Connect providers issue a refresh token without repeating
     `offline_access` in the returned scopes. Strict scope checks now accept
     these sign-ins and subsequent refreshes while still rejecting missing
-    API permissions.
+    API permissions. The token targets guide now explains when to request
+    an explicit consent prompt.
 
 * API requests and provider settings
 
