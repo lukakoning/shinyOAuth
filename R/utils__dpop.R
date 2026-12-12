@@ -1060,7 +1060,10 @@ resp_is_dpop_nonce_challenge <- function(resp, request_kind = "token") {
   }
 
   www_authenticate <- try(
-    httr2::resp_header(resp, "www-authenticate"),
+    paste(
+      unlist(httr2::resp_headers(resp, "^www-authenticate$"), use.names = FALSE),
+      collapse = ", "
+    ),
     silent = TRUE
   )
   if (inherits(www_authenticate, "try-error")) {

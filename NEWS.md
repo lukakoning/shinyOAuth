@@ -43,6 +43,8 @@
 
 * API requests and provider settings
 
+  - Fixed missed DPoP nonce retries when an API sent a Bearer challenge
+    on a separate header line before the DPoP challenge.
   - Request Object encryption now respects a signing algorithm declared
     under another key ID for the same RSA key. Providers that share a key
     set should identify separate encryption keys with `use = "enc"`.

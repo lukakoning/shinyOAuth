@@ -808,6 +808,20 @@ test_that("DPoP nonce challenges require the RFC status and error shape", {
   expect_false(resp_is_dpop_nonce_challenge(response(
     400, body = '{"error":["use_dpop_nonce"]}'
   )))
+  for (other in c('Bearer realm="a,b"', 'DPoP error="invalid_token"')) {
+    fields <- list(
+      "www-authenticate" = other,
+      "WWW-Authenticate" = 'DPoP error="use_dpop_nonce"'
+    )
+    for (lines in list(fields, rev(fields))) {
+      split <- httr2::response(
+        status = 401L, headers = c(lines, list("dpop-nonce" = "nonce-1"))
+      )
+      expect_identical(
+        resp_is_dpop_nonce_challenge(split, "resource"), startsWith(other, "Bearer")
+      )
+    }
+  }
   missing_nonce <- httr2::response(
     url = "https://example.com/resource", status = 401L,
     headers = list("www-authenticate" = 'DPoP error="use_dpop_nonce"')
