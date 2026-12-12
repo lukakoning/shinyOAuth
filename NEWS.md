@@ -6,6 +6,8 @@
     manager to detect patient changes across sign-ins.
   - Fixed automatic refresh after signing in again. Saved connections now
     reopen even if permissions change order.
+  - Printed output and traces now hide search filters to protect patient
+    privacy.
 
 * Sign-in and connections
 
@@ -15,14 +17,13 @@
   - The first automatic refresh no longer asks for extra permissions added by
     the provider.
 
-* Authenticated API requests now support redacted header values set when
-  building a request with httr2 1.4.0. If a header secret is no longer
-  available, the error tells you to re-create the request. Printing an httr2
-  request now hides DPoP proofs and access tokens. shinyOAuth requires httr2
-  1.2.0 or later.
+* API requests and provider settings
 
-* Form-encoded token responses and SMART launch queries preserve literal quotes
-  in parameter values across supported httr2 versions.
+  - Fixed a bug that could send a DPoP POST request twice.
+  - Set `resource` only once, in `oauth_client()` or the provider settings.
+  - shinyOAuth requires httr2 1.2.0 or later and supports redacted headers in
+    httr2 1.4.0. Printed requests hide tokens and DPoP proofs. Form-encoded
+    token responses and SMART launch queries preserve literal quotes.
 
 * `check_oauth21()` and the advanced security guide now point to the published
   standard for JWT client authentication (RFC 10070).

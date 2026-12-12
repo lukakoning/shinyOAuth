@@ -92,7 +92,9 @@
 #'   vector of absolute URIs to request audience-restricted tokens for one or
 #'   more protected resources. Each value is sent as a repeated `resource`
 #'   parameter on the authorization request, initial token exchange, and token
-#'   refresh requests. Default is `character(0)`.
+#'   refresh requests. Default is `character(0)`. When configured, remove
+#'   `resource` from provider `extra_auth_params` and `extra_token_params`.
+#'   Defining it in both places raises a configuration error.
 #'
 #' @param claims Optional request for specific OIDC user information, beyond scopes.
 #'   Default `NULL` sends no request. Supply a list with `userinfo` and/or

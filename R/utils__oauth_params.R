@@ -72,6 +72,9 @@ oauth_extra_params_resolution <- function(params, extra) {
     ))
   }
   existing <- tolower(trimws(names(params)))
+  if ("resource" %in% existing && "resource" %in% keys) {
+    return(list(problem = "Extra OAuth parameters cannot override an explicit resource"))
+  }
   for (i in seq_along(extra)) {
     matched <- which(existing == keys[[i]])
     # Keep the canonical protocol spelling of an existing field.
