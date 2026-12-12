@@ -16,7 +16,8 @@
   - Custom state stores need atomic `take` and `set_if_absent` methods for GET
     and POST callbacks.
   - Checking saved connections is faster. Fixed occasional logout delays.
-  - Shiny updates connection status as each API token expires.
+  - Shiny updates connection status as each API token expires. Proactive
+    refresh requires a positive `refresh_lead_seconds` (default 60).
   - The first automatic refresh no longer asks for extra permissions added by
     the provider.
 
