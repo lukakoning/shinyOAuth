@@ -4,12 +4,15 @@ import { once } from "node:events";
 import { accessSync, constants, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { explicitIds } from "./identity.mjs";
 
 const windows = process.platform === "win32";
 const name = windows ? "Rscript.exe" : "Rscript";
 const unixShim = '#!/bin/sh\nexec "$R_AUDIT_NODE" "$R_AUDIT_RUNNER" intercept "$@"\n';
 
-export async function startShell({ agent, review }, logRoot, runner) {
+export async function startShell(options, logRoot, runner) {
+  const { agent, review } = options;
+  const identity = explicitIds(options);
   const pathKey = Object.keys(process.env).find(key => key.toLowerCase() === "path") ?? "PATH";
   const originalPath = process.env[pathKey] ?? "";
   const interpreter = process.env.R_AUDIT_RSCRIPT || originalPath.split(delimiter)
@@ -70,7 +73,13 @@ export async function startShell({ agent, review }, logRoot, runner) {
     R_AUDIT_NODE: process.execPath,
     R_AUDIT_AGENT: agent,
     R_AUDIT_REVIEW: review ?? "",
+    R_AUDIT_SHELL_ID: randomUUID(),
   };
+  if (Object.values(identity).some(Boolean)) {
+    for (const [field, value] of Object.entries(identity)) {
+      env["R_AUDIT_" + field.toUpperCase()] = value ?? "";
+    }
+  }
   console.error("[r-audit] PATH logging is active for " + agent + " in this shell and its child processes.");
   console.error("[r-audit] Log directory: " + logRoot);
   const child = spawn(shell, args, { stdio: "inherit", env });
