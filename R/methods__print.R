@@ -339,7 +339,7 @@ method(format, OAuthToken) <- function(x, ...) {
       id_token = x@id_token,
       expires_at = x@expires_at,
       userinfo = x@userinfo,
-      granted_scopes = x@granted_scopes,
+      granted_scopes = display_scopes(x@granted_scopes),
       granted_scopes_verified = x@granted_scopes_verified,
       id_token_validated = x@id_token_validated,
       extra_fields = x@extra_fields,
@@ -404,7 +404,7 @@ method(format, OAuthClient) <- function(x, ...) {
       compare_callback_issuer = x@compare_callback_issuer,
       authorization_server_mode = x@authorization_server_mode,
       authorization_server_redirect_uris = x@authorization_server_redirect_uris,
-      scopes = x@scopes,
+      scopes = display_scopes(x@scopes),
       claims = if (is.character(x@claims) && is_valid_string(x@claims)) {
         tryCatch(
           jsonlite::parse_json(x@claims, simplifyVector = FALSE),

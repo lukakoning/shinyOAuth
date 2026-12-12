@@ -485,7 +485,7 @@ otel_scope_string <- function(
   }
   otel_join_values(
     otel_scope_tokens(
-      scopes = scopes,
+      scopes = display_scopes(scopes),
       provider = provider,
       ensure_openid = ensure_openid,
       allow_commas = allow_commas

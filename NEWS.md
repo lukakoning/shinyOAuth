@@ -6,6 +6,8 @@
     manager to detect patient changes across sign-ins.
   - Fixed automatic refresh after signing in again. Saved connections now
     reopen even if permissions change order.
+  - Printed output and traces now hide search filters to protect patient
+    privacy.
 
 * Sign-in and connections
 

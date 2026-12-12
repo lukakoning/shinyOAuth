@@ -353,3 +353,10 @@ effective_client_scopes <- function(client, warn = TRUE) {
 
   ensure_openid_scope(client@scopes, client@provider, warn = warn)
 }
+
+# Query constraints can contain patient identifiers. Redact before any
+# provider-specific splitting, since a query value can contain commas.
+display_scopes <- function(scopes) {
+  if (is.null(scopes)) return(NULL)
+  gsub("[?][^[:space:]]*", "?[redacted]", scopes)
+}
