@@ -1783,9 +1783,11 @@ oauth_client_validate <- function(self) {
   } else if (identical(tok_style, "body")) {
     # Manual PKCE providers may accept client_id alone. Discovery must
     # advertise public authentication for that form of the request.
-    method <- resolve_endpoint_auth_method(self@provider, "token", client = self)
-    if (!is.null(method[["problem"]])) {
-      return(paste("OAuthClient: token", method[["problem"]]))
+    if (uses_pkce && !is_valid_string(self@client_secret)) {
+      method <- resolve_endpoint_auth_method(self@provider, "token", client = self)
+      if (!is.null(method[["problem"]])) {
+        return(paste("OAuthClient: token", method[["problem"]]))
+      }
     }
     if (!uses_pkce && !is_valid_string(self@client_secret)) {
       return(

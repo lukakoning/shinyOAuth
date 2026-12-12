@@ -248,9 +248,13 @@ resolve_endpoint_auth_method <- function(
     style
   )
   if (length(methods) && !method %in% methods) {
-    if (!is.null(client) && style == "public" &&
-        !is_valid_string(override[["client_secret"]] %||% client@client_secret)) {
-      return(list(style = style, problem = "public authentication method is not advertised"))
+    # The token request always uses the registered method. Only secondary
+    # endpoints can select another supported method for their own request.
+    if (endpoint == "token" || style == "public") {
+      return(list(
+        style = style,
+        problem = paste(style, "authentication method is not advertised")
+      ))
     }
     if (
       is.null(override[["token_auth_style"]]) &&

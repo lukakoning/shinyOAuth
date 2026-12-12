@@ -275,6 +275,7 @@ oauth21_authorization_settings <- function(client) {
   provider <- client@provider
   mode <- resolve_oauth_client_response_mode(client)
   extra <- mode[["extra_auth_params"]]
+  specific_acr <- client_requests_specific_acr(client)
   scopes <- as_scope_tokens(client@scopes)
   if (provider_uses_oidc(provider) && !"openid" %in% scopes) {
     scopes <- c("openid", scopes)
@@ -294,7 +295,7 @@ oauth21_authorization_settings <- function(client) {
     } else {
       client@claims
     },
-    acr_values = if (length(client@required_acr_values)) {
+    acr_values = if (length(client@required_acr_values) && !specific_acr) {
       paste(client@required_acr_values, collapse = " ")
     }
   ))
@@ -307,7 +308,7 @@ oauth21_authorization_settings <- function(client) {
   if (client_has_dpop(client)) {
     blocked <- c(blocked, "dpop_jkt")
   }
-  if (length(client@required_acr_values)) {
+  if (length(client@required_acr_values) || specific_acr) {
     blocked <- c(blocked, "acr_values")
   }
   unblocked <- tolower(trimws(getOption(
@@ -319,7 +320,8 @@ oauth21_authorization_settings <- function(client) {
     setdiff(blocked, unblocked)
   )
   if (
-    !is.null(mode[["error"]]) ||
+    request_uri_par_conflict(client) ||
+      !is.null(mode[["error"]]) ||
       !is.null(max_age[["error"]]) ||
       !is.null(merged[["problem"]]) ||
       length(conflicts)
