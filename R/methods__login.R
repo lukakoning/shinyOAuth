@@ -3620,6 +3620,17 @@ compare_refresh_id_token_continuity <- function(
     )
   }
   # OIDC Core 12.2 does not require a refreshed ID token to repeat auth_time.
+  # If the original omitted it, the login still cannot postdate issuance of
+  # the original ID token. That token is retained across successive refreshes.
+  if (is.null(original_auth_time) && !is.null(new_payload[["auth_time"]])) {
+    if (
+      !jwt_is_single_finite_number(new_payload[["auth_time"]]) ||
+        !jwt_is_single_finite_number(original_payload[["iat"]]) ||
+        new_payload[["auth_time"]] > original_payload[["iat"]] + leeway
+    ) {
+      err_id_token("Refresh auth_time must not postdate original ID token issuance (OIDC 12.2)")
+    }
+  }
   # When it does repeat the claim, it must identify the original login time.
   if (
     !is.null(new_payload[["auth_time"]]) &&
