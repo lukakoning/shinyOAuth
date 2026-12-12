@@ -43,6 +43,8 @@
 
 * API requests and provider settings
 
+  - When a provider sends several `Cache-Control` headers, shinyOAuth
+    now honors `no-store` and `no-cache` on any line when fetching keys.
   - A managed `$request(refresh = TRUE)` no longer reruns its reactive
     caller just because the request refreshed a token. This could send
     the same write twice.

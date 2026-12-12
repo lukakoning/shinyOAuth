@@ -554,11 +554,15 @@ fetch_jwks <- function(
 # Apply origin freshness to cached public key material (RFC 9111). A full fetch
 # revalidates stale/no-cache entries; no conditional-cache support is required.
 jwks_http_freshness <- function(resp, requested_at, received_at) {
-  directives <- trimws(strsplit(
-    tolower(httr2::resp_header(resp, "cache-control") %||% ""),
-    ",",
-    fixed = TRUE
-  )[[1]])
+  lines <- httr2::resp_headers(resp, "^cache-control$")
+  directives <- http_field_parts(
+    tolower(paste(unlist(lines, use.names = FALSE), collapse = ", ")),
+    "Cache-Control",
+    "directives"
+  )
+  if (is.null(directives)) {
+    return(list(store = FALSE, fresh_until = received_at))
+  }
   names <- trimws(sub("=.*$", "", directives))
   store <- !("no-store" %in% names)
   if (!store || "no-cache" %in% names) {
