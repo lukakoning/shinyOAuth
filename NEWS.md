@@ -22,6 +22,8 @@
 
 * Sign-in and connections
 
+  - Failed token exchanges now clear the completed browser transaction.
+    Repeated sign-in attempts no longer accumulate its cookies.
   - Shared callback routes now honor the provider's opt-in setting for
     identical duplicate issuer fields in signed JARM responses.
   - `get_userinfo()` now applies the same `claims_validation` policy as

@@ -24,7 +24,7 @@ for (async in c(FALSE, TRUE)) {
         .package = "base"
       )
       local_mocked_bindings(
-        handle_callback = function(...) {
+        handle_direct_callback = function(...) {
           now <<- now + 2
           result
         },

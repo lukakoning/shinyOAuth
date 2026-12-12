@@ -1417,6 +1417,29 @@ handle_callback <- function(
     "client",
     "oauth_client"
   )
+  handle_direct_callback(oauth_client, code, payload, browser_token, shiny_session, iss)
+}
+
+#' Validate a direct callback and notify its owner after state consumption
+#' @param oauth_client Client handling the callback.
+#' @param code Authorization code.
+#' @param payload Encrypted state.
+#' @param browser_token Secret identifying the initiating browser.
+#' @param shiny_session Optional audit context.
+#' @param iss Authorization server issuer, if supplied.
+#' @param on_state_validated Optional function called with the verified payload.
+#' @return An OAuthToken for the completed login.
+#' @keywords internal
+#' @noRd
+handle_direct_callback <- function(
+  oauth_client,
+  code,
+  payload,
+  browser_token,
+  shiny_session = NULL,
+  iss = NULL,
+  on_state_validated = NULL
+) {
   jarm_transport <- resolve_jarm_callback_transport(oauth_client)
   if (!is.null(jarm_transport)) {
     err_config(c(
@@ -1509,7 +1532,8 @@ handle_callback <- function(
           trace_id_seeded = is_valid_string(
             callback_hint[["trace_id"]] %||% NA_character_
           ),
-          shiny_session = shiny_session
+          shiny_session = shiny_session,
+          .on_state_validated = on_state_validated
         )
       },
       attributes = otel_client_attributes(
