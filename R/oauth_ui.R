@@ -104,6 +104,17 @@ oauth_ui_impl <- function(
       err_input("`id` must be a single non-empty string.")
     }
   }
+  bridge_clients <- if (is.null(client)) clients else list(client)
+  for (configured in bridge_clients) {
+    store <- configured@state_store
+    if (
+      !inherits(store, "cache_mem") &&
+        !isTRUE(getOption("shinyOAuth.allow_non_atomic_state_store")) &&
+        (!is.function(store[["take"]]) || !is.function(store[["set_if_absent"]]))
+    ) {
+      err_config("OAuth callback store requires atomic take and set_if_absent methods")
+    }
+  }
   if (is.null(request_uri_resolver)) {
     request_uri_resolver <- oauth_form_post_request_uri
   }

@@ -2238,3 +2238,27 @@ test_that("replaying a colliding transaction preserves another browser's pending
     )
   }
 })
+
+test_that("the custom cache example supports one-time GET and POST handoffs", {
+  source(system.file("examples", "custom_cache.R", package = "shinyOAuth"), local = TRUE)
+  expect_true(my_cache[["set_if_absent"]]("example", "old", ttl = 0))
+  expect_true(my_cache[["set_if_absent"]]("example", "new", ttl = 30))
+  expect_false(my_cache[["set_if_absent"]]("example", "duplicate"))
+  expect_identical(my_cache[["take"]]("example"), "new")
+  expect_null(my_cache[["take"]]("example"))
+  for (post in c(FALSE, TRUE)) {
+    client <- if (post) make_form_post_test_client() else make_test_client()
+    client@state_store <- my_cache
+    wrapper <- if (post) oauth_form_post_ui else oauth_ui
+    ui <- wrapper(shiny::fluidPage(), "auth", client)
+    state <- parse_query_param(prepare_call(client, valid_browser_token()), "state")
+    data <- paste0("code=example&state=", state)
+    req <- if (post) make_form_post_req(body = data) else callback_rejection_request(data, path = "/")
+    result <- ui(req)
+    expect_identical(result[["status"]], 303L)
+    handle <- parse_query_param(result[["headers"]][["Location"]], "shinyOAuth_form_post", TRUE)
+    take <- function() oauth_form_post_store_take(client, "auth", handle)
+    expect_identical(take()[["code"]], "example")
+    expect_error(take())
+  }
+})
