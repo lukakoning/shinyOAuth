@@ -54,8 +54,10 @@
 #' `id_token_profile = "fapi2"` instead requires a FAPI signing capability and
 #' restricts negotiation to implemented FAPI algorithms. The permitted algorithms
 #' are the intersection of the profile, `id_token_allowed_algs` and the
-#' advertised algorithms; an empty
-#' intersection is an error. Discovery keeps PKCE `S256` and errors when the
+#' advertised algorithms. With no overlap, the FAPI policy fails at discovery.
+#' Standard OIDC records the problem and [oauth_client()] raises it when
+#' ID token validation or nonce checking is enabled.
+#' Discovery keeps PKCE `S256` and errors when the
 #' provider explicitly excludes it, unless you select `pkce_method = "plain"`.
 #'
 #' @section Advanced metadata:
@@ -101,7 +103,8 @@
 #'  (ES*), Ed25519, and legacy EdDSA. If the discovery document advertises
 #'  supported algorithms, the intersection of advertised and caller-provided
 #'  algorithms is used to avoid runtime mismatches. If there's no overlap,
-#'  discovery fails with a configuration error (no fallback).
+#'  the error occurs at discovery for `"fapi2"` or at client configuration
+#'  for standard OIDC validation or nonce checks. Neither policy falls back.
 #' @param id_token_profile ID-token algorithm policy: `"oidc"` (default)
 #'  requires the standard RS256 discovery capability. `"fapi2"` accepts FAPI 2.0
 #'  signing metadata without RS256 and restricts the negotiated algorithms to
