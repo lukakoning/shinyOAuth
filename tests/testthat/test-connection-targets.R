@@ -2498,13 +2498,21 @@ test_that("an event-bound write runs once on first target acquisition", {
   )
   shiny::testServer(
     oauth_module_server,
-    args = list(id = "auth", client = target_test_client(), auto_redirect = FALSE),
+    args = list(
+      id = "auth",
+      client = target_test_client(),
+      auto_redirect = FALSE
+    ),
     {
       .accept_login_token(target_test_token(), NULL)
       current <- values[["connection"]]()
       shiny::observeEvent(input[["save"]], {
         current[["request"]](
-          "contacts_api", "contact", method = "POST", target = "contacts", refresh = TRUE
+          "contacts_api",
+          "contact",
+          method = "POST",
+          target = "contacts",
+          refresh = TRUE
         )
       })
       session[["setInputs"]](save = 1L)

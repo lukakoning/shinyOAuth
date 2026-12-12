@@ -245,11 +245,15 @@ client_rsa_signature_algorithms <- function(client, current = character()) {
   provider <- client@provider
   algorithms <- c(
     current,
-    if (provider@id_token_validation || provider@use_nonce) provider@allowed_algs,
+    if (provider@id_token_validation || provider@use_nonce) {
+      provider@allowed_algs
+    },
     if (is_valid_string(provider@userinfo_url)) {
       provider@userinfo_allowed_algs %||% provider@allowed_algs
     },
-    if (isTRUE(client@response_mode %in% c("jwt", "query.jwt", "form_post.jwt"))) {
+    if (
+      isTRUE(client@response_mode %in% c("jwt", "query.jwt", "form_post.jwt"))
+    ) {
       resolve_authorization_response_signing_alg(client)
     }
   )

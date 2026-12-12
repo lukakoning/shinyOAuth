@@ -218,7 +218,10 @@ test_that("a separate revocation key inherits the RFC 10070 audience and type", 
   )
   auth <- endpoint_auth_client(client, "revocation")
   req <- httr2::request(client@provider@revocation_url)
-  jwt <- build_client_assertion(auth, resolve_client_assertion_audience(auth, req))
+  jwt <- build_client_assertion(
+    auth,
+    resolve_client_assertion_audience(auth, req)
+  )
   expect_identical(parse_jwt_payload(jwt)[["aud"]], client@provider@issuer)
   expect_identical(parse_jwt_header(jwt)[["typ"]], "client-authentication+jwt")
 })

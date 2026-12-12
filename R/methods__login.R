@@ -1064,7 +1064,10 @@ build_auth_url <- function(
   if (isTRUE(request_object_used)) {
     issued_at <- floor(as.numeric(Sys.time()))
     request_expires_at <- .request_object_expires_at %||%
-      as.POSIXct(issued_at + oauth_client@request_object_ttl, origin = "1970-01-01")
+      as.POSIXct(
+        issued_at + oauth_client@request_object_ttl,
+        origin = "1970-01-01"
+      )
     request_object <- .request_object %||%
       build_authorization_request_object(oauth_client, params, issued_at)
     if (Sys.time() >= request_expires_at) {
@@ -1122,11 +1125,16 @@ build_auth_url <- function(
       }
 
       endpoint <- request_uri
-      if (provider_uses_oidc(oauth_client@provider) && has_uri_fragment(request_uri)) {
+      if (
+        provider_uses_oidc(oauth_client@provider) &&
+          has_uri_fragment(request_uri)
+      ) {
         endpoint <- sub("#.*$", "", request_uri)
         digest <- base64url_encode(openssl::sha256(charToRaw(request_object)))
         if (!identical(request_uri, paste0(endpoint, "#", digest))) {
-          err_config("Published request_uri fragment does not match the Request Object digest")
+          err_config(
+            "Published request_uri fragment does not match the Request Object digest"
+          )
         }
       }
       validate_endpoint(

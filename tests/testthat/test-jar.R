@@ -1872,7 +1872,11 @@ test_that("JAR signing preserves extension names that prefix standard claims", {
       client_assertion_private_key = if (alg == "ES256") openssl::ec_keygen()
     )
     url <- prepare_call(client, valid_browser_token())
-    payload <- parse_jwt_payload(parse_query_param(url, "request", decode = TRUE))
+    payload <- parse_jwt_payload(parse_query_param(
+      url,
+      "request",
+      decode = TRUE
+    ))
     expect_identical(payload[names(extensions)], extensions)
     expect_null(payload[["sub"]])
     expect_identical(payload[["iss"]], client@client_id)
@@ -1883,10 +1887,16 @@ test_that("JAR signing preserves extension names that prefix standard claims", {
 test_that("a Request Object cannot expire during publication or outlive its state", {
   now <- as.POSIXct(floor(as.numeric(Sys.time())) + 0.75, origin = "1970-01-01")
   local_mocked_bindings(Sys.time = function() now, .package = "base")
-  cli <- make_jar_test_client(request_object_mode = "request_uri", request_object_ttl = 1)
+  cli <- make_jar_test_client(
+    request_object_mode = "request_uri",
+    request_object_ttl = 1
+  )
   for (expire in c("object", "state")) {
     publisher <- function(request_object, expires_at, ...) {
-      expect_equal(as.numeric(expires_at), parse_jwt_payload(request_object)[["exp"]])
+      expect_equal(
+        as.numeric(expires_at),
+        parse_jwt_payload(request_object)[["exp"]]
+      )
       if (expire == "object") {
         now <<- expires_at
       } else {
@@ -1895,7 +1905,11 @@ test_that("a Request Object cannot expire during publication or outlive its stat
       "https://app.example/request"
     }
     expect_error(
-      prepare_call(cli, valid_browser_token(), request_uri_publisher = publisher),
+      prepare_call(
+        cli,
+        valid_browser_token(),
+        request_uri_publisher = publisher
+      ),
       class = "shinyOAuth_state_error"
     )
     expect_length(cli@state_store[["keys"]](), 0L)
@@ -1904,12 +1918,22 @@ test_that("a Request Object cannot expire during publication or outlive its stat
 
 test_that("a specific ID token acr claim replaces the voluntary hint", {
   for (mode in c("parameters", "request")) {
-    provider <- make_jar_test_provider(use_nonce = TRUE, id_token_validation = TRUE)
-    make <- function(values) make_jar_test_client(
-      provider = provider, request_object_mode = mode,
-      required_acr_values = c("silver", "bronze"),
-      claims = list(id_token = list(acr = list(essential = TRUE, values = as.list(values))))
+    provider <- make_jar_test_provider(
+      use_nonce = TRUE,
+      id_token_validation = TRUE
     )
+    make <- function(values) {
+      make_jar_test_client(
+        provider = provider,
+        request_object_mode = mode,
+        required_acr_values = c("silver", "bronze"),
+        claims = list(
+          id_token = list(
+            acr = list(essential = TRUE, values = as.list(values))
+          )
+        )
+      )
+    }
     expect_error(make("gold"), "conflicts")
     cli <- make("silver")
     url <- prepare_call(cli, valid_browser_token())
@@ -1917,24 +1941,37 @@ test_that("a specific ID token acr claim replaces the voluntary hint", {
     if (mode == "request") {
       params <- parse_jwt_payload(params[["request"]])
     } else {
-      params[["claims"]] <- jsonlite::parse_json(params[["claims"]], simplifyVector = FALSE)
+      params[["claims"]] <- jsonlite::parse_json(
+        params[["claims"]],
+        simplifyVector = FALSE
+      )
     }
     expect_null(params[["acr_values"]])
-    expect_identical(params[["claims"]][["id_token"]][["acr"]][["values"]], list("silver"))
+    expect_identical(
+      params[["claims"]][["id_token"]][["acr"]][["values"]],
+      list("silver")
+    )
   }
 })
 
 test_that("OIDC request_uri publishers may bind the published object by hash", {
   client <- make_jar_test_client(request_object_mode = "request_uri")
   prepare <- function(base, match) {
-    prepare_call(client, valid_browser_token(), request_uri_publisher = function(request_object, ...) {
-      bytes <- charToRaw(if (match) request_object else "other")
-      paste0(base, "#", base64url_encode(openssl::sha256(bytes)))
-    })
+    prepare_call(
+      client,
+      valid_browser_token(),
+      request_uri_publisher = function(request_object, ...) {
+        bytes <- charToRaw(if (match) request_object else "other")
+        paste0(base, "#", base64url_encode(openssl::sha256(bytes)))
+      }
+    )
   }
   endpoint <- "https://app.example/request"
   url <- prepare(endpoint, TRUE)
-  expect_match(parse_query_param(url, "request_uri", decode = TRUE), "#[a-zA-Z0-9_-]{43}$")
+  expect_match(
+    parse_query_param(url, "request_uri", decode = TRUE),
+    "#[a-zA-Z0-9_-]{43}$"
+  )
   expect_error(prepare(endpoint, FALSE), "digest")
   expect_error(prepare("http://app.example/request", TRUE), "HTTPS|not allowed")
 })

@@ -319,10 +319,13 @@ connection_owner_recovery_param <- "shinyOAuth_owner_recovery"
 connection_entry_location <- function(uri, query) {
   query <- sub("^\\?", "", query)
   fields <- decode_form_pairs(query, "Owner recovery")
-  marked <- names(fields) %in% c(
-    oauth_module_callback_query_keys, oauth_callback_rejection_param,
-    connection_owner_recovery_param, shiny_request_object_param
-  )
+  marked <- names(fields) %in%
+    c(
+      oauth_module_callback_query_keys,
+      oauth_callback_rejection_param,
+      connection_owner_recovery_param,
+      shiny_request_object_param
+    )
   # Preserve every application query byte, including repeated parameters.
   parts <- utils::head(
     strsplit(paste0(query, "&sentinel"), "&", fixed = TRUE)[[1L]],

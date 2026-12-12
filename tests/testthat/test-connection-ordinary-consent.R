@@ -224,7 +224,13 @@ test_that("stored consent policy is authenticated and legacy grants stay bounded
     c("openid", "read", "read")
   )) {
     expect_error(connection_credentials_seal(
-      token, owner, id, client, key, 1000, authorization_scopes = invalid
+      token,
+      owner,
+      id,
+      client,
+      key,
+      1000,
+      authorization_scopes = invalid
     ))
     derived <- connection_credential_key(key)
     payload <- state_decrypt_gcm(sealed, derived)
@@ -367,7 +373,10 @@ test_that("strict ordinary OIDC refresh accepts consent omission but checks API 
     }
   )
   for (initial in list(NULL, "openid read offline_access", "openid read")) {
-    S7::props(client) <- list(introspect = FALSE, introspection_checks = character())
+    S7::props(client) <- list(
+      introspect = FALSE,
+      introspection_checks = character()
+    )
     url <- f[["authorize"]](prepare_call(client, browser))
     token <- handle_callback(
       client,
@@ -415,20 +424,41 @@ test_that("managed policy limits agree at configuration, sealing and recovery", 
   owner <- strrep("a", 32L)
   id <- strrep("b", 32L)
   for (size in c(128L, 129L, 8192L, 8193L)) {
-    scopes <- if (size < 1000L) sprintf("s%03d", seq_len(size)) else strrep("x", size)
+    scopes <- if (size < 1000L) {
+      sprintf("s%03d", seq_len(size))
+    } else {
+      strrep("x", size)
+    }
     client <- oauth_client(
-      make_test_provider(), "app", "", "https://app.example/callback", scopes = scopes
+      make_test_provider(),
+      "app",
+      "",
+      "https://app.example/callback",
+      scopes = scopes
     )
     token <- manager_test_token()
     token@granted_scopes <- scopes
-    seal <- function() connection_credentials_seal(
-      token, owner, id, client, key, 1000, authorization_scopes = scopes
-    )
+    seal <- function() {
+      connection_credentials_seal(
+        token,
+        owner,
+        id,
+        client,
+        key,
+        1000,
+        authorization_scopes = scopes
+      )
+    }
     if (size %in% c(129L, 8193L)) {
       expect_error(seal(), "scope policy")
       expect_error(ordinary_manager_fixture(client), "scope limit")
     } else {
-      expect_identical(connection_credentials_open(seal(), owner, id, client, key)[["authorization_scopes"]], scopes)
+      expect_identical(
+        connection_credentials_open(seal(), owner, id, client, key)[[
+          "authorization_scopes"
+        ]],
+        scopes
+      )
       f <- ordinary_manager_fixture(client)
       shiny::testServer(
         oauth_connections_server,

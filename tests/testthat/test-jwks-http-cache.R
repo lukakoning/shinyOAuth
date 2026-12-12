@@ -27,7 +27,10 @@ test_that("JWKS freshness accounts for directives, dates, age and response delay
     )
   }
   for (directive in c("no-cache", "no-store")) {
-    headers <- list("cache-control" = "max-age=300", "Cache-Control" = directive)
+    headers <- list(
+      "cache-control" = "max-age=300",
+      "Cache-Control" = directive
+    )
     for (fields in list(headers, rev(headers))) {
       expect_identical(
         jwks_http_freshness(response(fields), 1000, 1002),
@@ -36,9 +39,14 @@ test_that("JWKS freshness accounts for directives, dates, age and response delay
     }
   }
   expect_identical(
-    jwks_http_freshness(response(list(
-      "cache-control" = 'custom="a,no-store,b", max-age=300', date = date
-    )), 1000, 1002),
+    jwks_http_freshness(
+      response(list(
+        "cache-control" = 'custom="a,no-store,b", max-age=300',
+        date = date
+      )),
+      1000,
+      1002
+    ),
     list(store = TRUE, fresh_until = 1300)
   )
   expect_false(jwks_http_freshness(
@@ -101,7 +109,10 @@ test_that("JWKS HTTP freshness controls reuse and encrypted JAR key rotation", {
           "content-type" = "application/json",
           date = format(Sys.time(), "%a, %d %b %Y %H:%M:%S GMT", tz = "GMT")
         ),
-        stats::setNames(as.list(directive), rep("cache-control", length(directive)))
+        stats::setNames(
+          as.list(directive),
+          rep("cache-control", length(directive))
+        )
       ),
       body = charToRaw(jsonlite::toJSON(
         list(keys = list(if (rotated) new_jwk else old_jwk)),
@@ -115,7 +126,10 @@ test_that("JWKS HTTP freshness controls reuse and encrypted JAR key rotation", {
     rotated <- FALSE
     if (policy %in% c("no-store", "no-cache")) {
       directive <- "max-age=0"
-      build_authorization_request_object(client, list(response_type = "code", state = "stale"))
+      build_authorization_request_object(
+        client,
+        list(response_type = "code", state = "stale")
+      )
       calls <- 0L
       directive <- c("max-age=300", policy)
     } else {

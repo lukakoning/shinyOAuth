@@ -815,10 +815,12 @@ test_that("DPoP nonce challenges require the RFC status and error shape", {
     )
     for (lines in list(fields, rev(fields))) {
       split <- httr2::response(
-        status = 401L, headers = c(lines, list("dpop-nonce" = "nonce-1"))
+        status = 401L,
+        headers = c(lines, list("dpop-nonce" = "nonce-1"))
       )
       expect_identical(
-        resp_is_dpop_nonce_challenge(split, "resource"), startsWith(other, "Bearer")
+        resp_is_dpop_nonce_challenge(split, "resource"),
+        startsWith(other, "Bearer")
       )
     }
   }

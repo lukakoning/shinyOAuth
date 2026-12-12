@@ -152,14 +152,20 @@ http_field_parts <- function(value, field, parts_label) {
     if (!quoted && identical(ch, ",")) {
       if (count == length(separators)) {
         err_token(
-          paste(field, "response header exceeds the maximum of 256", parts_label)
+          paste(
+            field,
+            "response header exceeds the maximum of 256",
+            parts_label
+          )
         )
       }
       count <- count + 1L
       separators[[count]] <- i
     }
   }
-  if (quoted) return(NULL)
+  if (quoted) {
+    return(NULL)
+  }
   separators <- separators[seq_len(count)]
   # Slice each part once instead of copying a growing vector per character.
   parts <- trimws(substring(

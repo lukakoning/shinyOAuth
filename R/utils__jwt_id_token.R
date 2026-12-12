@@ -227,7 +227,8 @@ validate_id_token <- function(
       }
 
       keys <- filter_jwks_for_alg(
-        keys, alg,
+        keys,
+        alg,
         client_rsa_signature_algorithms(client, allowed_algs)
       )
       keys <- filter_microsoft_jwks_for_token_issuer(
@@ -259,7 +260,8 @@ validate_id_token <- function(
             pins = pins
           )
           keys <- filter_jwks_for_alg(
-            keys, alg,
+            keys,
+            alg,
             client_rsa_signature_algorithms(client, allowed_algs)
           )
           keys <- filter_microsoft_jwks_for_token_issuer(

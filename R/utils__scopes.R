@@ -304,8 +304,12 @@ ensure_openid_scope <- function(scopes, provider, warn = TRUE) {
   if (!provider_uses_oidc(provider)) {
     # Graph UserInfo needs openid even when the app disables ID token checks.
     if (
-      !is.null(provider) && isTRUE(provider@userinfo_required) &&
-        identical(provider@userinfo_url, "https://graph.microsoft.com/oidc/userinfo")
+      !is.null(provider) &&
+        isTRUE(provider@userinfo_required) &&
+        identical(
+          provider@userinfo_url,
+          "https://graph.microsoft.com/oidc/userinfo"
+        )
     ) {
       return(union("openid", as_scope_tokens(scopes)))
     }

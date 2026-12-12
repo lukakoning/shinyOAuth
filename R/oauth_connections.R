@@ -163,9 +163,14 @@ oauth_connections <- function(
   routes <- lapply(clients, function(client) {
     if (
       !token_targets_configured(client) &&
-        !authorization_scopes_bounded(effective_client_scopes(client, warn = FALSE), client)
+        !authorization_scopes_bounded(
+          effective_client_scopes(client, warn = FALSE),
+          client
+        )
     ) {
-      err_config("Requested scopes exceed the managed authorization scope limit")
+      err_config(
+        "Requested scopes exceed the managed authorization scope limit"
+      )
     }
     if (
       identical(callback_policy, "distinct_routes") &&
@@ -676,12 +681,13 @@ connection_manager_controller <- function(
     if (length(state[["pending"]]) >= 1000L) {
       err_token("Pending connection capacity reached")
     }
-    context <- replacement_context %||% make_context(
-      client_name,
-      verified,
-      client = client,
-      fingerprint = fingerprint
-    )
+    context <- replacement_context %||%
+      make_context(
+        client_name,
+        verified,
+        client = client,
+        fingerprint = fingerprint
+      )
     launch_entry <- NULL
     if (identical(client@smart[["launch"]], "ehr")) {
       launch_entry <- launch_queue[[client_name]]
@@ -1762,7 +1768,8 @@ connection_manager_controller <- function(
     if (is.function(store[["reserve"]])) {
       transaction <- context[["transaction"]]
       state[["pending"]][[transaction]][["release"]] <- store[["reserve"]](
-        transaction, context[["expires_at"]]
+        transaction,
+        context[["expires_at"]]
       )
     }
     disconnect(id, revoke = FALSE)
