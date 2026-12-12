@@ -49,6 +49,8 @@
 
 * API requests and provider settings
 
+  - `oauth_provider_apple()` now sends client credentials in the revocation
+    form when Apple omits the authentication method from discovery.
   - With Microsoft ID token validation off, all tenant formats now request
     `openid` for automatic Graph profile retrieval. Disabling profile
     retrieval too leaves the requested API scopes unchanged.
