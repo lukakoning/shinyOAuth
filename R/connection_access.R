@@ -192,6 +192,15 @@ connection_export_token <- function(
     ) {
       connection_access_error("insufficient_scope")
     }
+    # A missing target would trigger acquisition and rotate the shared
+    # credential, even though this client can never export a bearer string.
+    if (
+      export_bearer &&
+        (isTRUE(client@mtls_certificate_bound_access_tokens) ||
+          isTRUE(client@dpop_require_access_token))
+    ) {
+      connection_access_error("unsupported_token_binding")
+    }
     token <- record[["token"]]
     if (is.null(token) && !is.null(record[["target"]])) {
       return(FALSE)
@@ -202,9 +211,7 @@ connection_export_token <- function(
     if (
       export_bearer &&
         (!identical(tolower(token@token_type), "bearer") ||
-          length(token@cnf) ||
-          isTRUE(client@mtls_certificate_bound_access_tokens) ||
-          isTRUE(client@dpop_require_access_token))
+          length(token@cnf))
     ) {
       connection_access_error("unsupported_token_binding")
     }
