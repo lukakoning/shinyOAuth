@@ -75,8 +75,9 @@
 #'   `OAuthToken@cnf[["jkt"]]` metadata. Raw access-token strings default to
 #'   `Bearer` unless you pass `token_type = "DPoP"` explicitly.
 #' @param dpop_nonce Optional DPoP nonce to embed in the proof for this
-#'   request. This is primarily useful after a resource server challenges with
-#'   `DPoP-Nonce`.
+#'   request. If you supply a nonce manually, pass it to [perform_resource_req()]
+#'   when sending a prepared request. Each call replaces existing authentication
+#'   headers and signs a new proof when using DPoP.
 #'
 #' @return An [httr2] request object, accepted by [perform_resource_req()] for
 #'   bounded response handling. A DPoP proof is bound to the method and base URL
@@ -417,6 +418,13 @@ prepare_client_bearer_request <- function(
   if (inherits(req, "httr2_request")) {
     validate_resource_request_policies(req)
     validate_http_request_headers(req)
+    # A previous proof identifies a different token or request. Remove it
+    # even when switching to Bearer, which does not install a new proof.
+    fields <- tolower(names(req[["headers"]]))
+    auth <- fields %in% c("authorization", "dpop")
+    if (any(auth)) {
+      req[["headers"]] <- req[["headers"]][!auth]
+    }
   }
   # httr2 needs a request to inspect secret headers before we validate the URL.
   headers <- normalize_client_bearer_headers(

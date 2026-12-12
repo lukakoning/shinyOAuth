@@ -79,6 +79,8 @@
 
 * API requests and provider settings
 
+  - `perform_resource_req()` now removes the old DPoP proof when you
+    reuse a prepared request with a Bearer token.
   - Strict DPoP confirmation now also applies when you supply `token_type`
     for an `OAuthToken` with no stored type.
   - DPoP token nonces now survive long gaps between refreshes and heavy
