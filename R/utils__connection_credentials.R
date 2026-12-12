@@ -321,6 +321,7 @@ connection_credentials_seal <- function(
     payload[["targets"]] <- token_target_bundle_encode(targets)
   }
   if (!is.null(authorization_scopes)) {
+    validate_connection_scope_policy(client, token, authorization_scopes)
     payload[["authorization_scopes"]] <- connection_data_encode(
       authorization_scopes
     )
@@ -335,6 +336,30 @@ connection_credentials_seal <- function(
     err_token("Connection credential data exceeds the size limit")
   }
   state_encrypt_gcm(payload, connection_credential_key(key))
+}
+
+#' Check the retained authorization policy before storage and after recovery
+#'
+#' The same scope limits and grant evidence apply in both directions.
+#' @param client OAuth client for this grant.
+#' @param token Token carrying the granted scopes.
+#' @param authorization_scopes Retained authorization policy.
+#' @return Invisibly returns NULL for a valid policy.
+#' @keywords internal
+#' @noRd
+validate_connection_scope_policy <- function(client, token, authorization_scopes) {
+  validate_scopes(authorization_scopes)
+  if (
+    !authorization_scopes_bounded(authorization_scopes, client) ||
+      !identical(sort(authorization_scopes), normalize_scope_tokens(authorization_scopes)) ||
+      !setequal(
+        authorization_scopes,
+        authorization_retained_scopes(client, token, authorization_scopes)
+      )
+  ) {
+    err_token("Invalid stored authorization scope policy")
+  }
+  invisible(NULL)
 }
 
 connection_credentials_open <- function(
@@ -410,17 +435,7 @@ connection_credentials_open <- function(
       }
       token <- do.call(OAuthToken, fields)
       if (!is.null(authorization_scopes)) {
-        validate_scopes(authorization_scopes)
-        if (
-          !authorization_scopes_bounded(authorization_scopes, client) ||
-            !identical(sort(authorization_scopes), normalize_scope_tokens(authorization_scopes)) ||
-            !setequal(
-              authorization_scopes,
-              authorization_retained_scopes(client, token, authorization_scopes)
-            )
-        ) {
-          err_token("Invalid stored authorization scope policy")
-        }
+        validate_connection_scope_policy(client, token, authorization_scopes)
       }
       if (!is.null(targets)) {
         validate_token_target_bundle_budget(client, token, targets)

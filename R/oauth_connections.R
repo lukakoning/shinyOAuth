@@ -162,6 +162,12 @@ oauth_connections <- function(
   )
   routes <- lapply(clients, function(client) {
     if (
+      !token_targets_configured(client) &&
+        !authorization_scopes_bounded(effective_client_scopes(client, warn = FALSE), client)
+    ) {
+      err_config("Requested scopes exceed the managed authorization scope limit")
+    }
+    if (
       identical(callback_policy, "distinct_routes") &&
         length(clients) > 1L &&
         !identical(client@authorization_server_mode, "multi_redirect_uri")
