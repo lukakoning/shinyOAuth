@@ -2977,3 +2977,26 @@ test_that("token nonces survive resource turnover and repeated proof challenges"
   expect_identical(error[["refresh_credential_outcome"]], "not_consumed")
   expect_identical(dpop_nonce_cache_get(client, url), "next-2")
 })
+
+test_that("strict DPoP binding uses the effective request type for untyped tokens", {
+  client <- make_dpop_test_client(
+    make_test_provider(),
+    dpop_require_observed_cnf = TRUE
+  )
+  for (token in list(
+    "access",
+    OAuthToken(access_token = "access"),
+    OAuthToken(access_token = "access", token_type = "DPoP")
+  )) {
+    expect_error(
+      resource_req(
+        token,
+        "https://example.com/api",
+        client = client,
+        token_type = "DPoP"
+      ),
+      "Expected observable token",
+      class = "shinyOAuth_input_error"
+    )
+  }
+})

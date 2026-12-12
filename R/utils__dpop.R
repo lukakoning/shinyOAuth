@@ -423,7 +423,9 @@ validate_observed_dpop_cnf_required <- function(
   if (S7::S7_inherits(token, class = OAuthToken)) {
     cnf <- token@cnf
     access_token <- token@access_token
-    token_type <- token@token_type %||% token_type
+    if (is_valid_string(token@token_type)) {
+      token_type <- token@token_type
+    }
   }
 
   if (!S7::S7_inherits(oauth_client, class = OAuthClient)) {

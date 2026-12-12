@@ -79,6 +79,8 @@
 
 * API requests and provider settings
 
+  - Strict DPoP confirmation now also applies when you supply `token_type`
+    for an `OAuthToken` with no stored type.
   - DPoP token nonces now survive long gaps between refreshes and heavy
     API use. A second valid nonce challenge leaves the refresh token usable.
   - `jwks_host_allow_only` now accepts IPv6 URLs such as
