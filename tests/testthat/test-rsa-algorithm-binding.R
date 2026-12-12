@@ -104,6 +104,39 @@ test_that("cached JWKS with conflicting RSA aliases are evicted before reuse", {
   expect_length(refreshed[["keys"]], 1L)
 })
 
+test_that("inherited JARM modes bind the same verification algorithms", {
+  key <- openssl::rsa_keygen(2048)
+  keys <- list(private_key_public_jwk(key))
+  provider <- rsa_binding_provider(id_token_validation = TRUE)
+  provider@allowed_algs <- "RS384"
+  explicit <- rsa_binding_client(provider, key, response_mode = "query.jwt")
+  provider@extra_auth_params <- list(response_mode = "query.jwt")
+  inherited <- rsa_binding_client(provider, key)
+  for (client in list(explicit, inherited)) {
+    algorithms <- client_rsa_signature_algorithms(client)
+    expect_setequal(algorithms, c("RS256", "RS384"))
+    expect_length(filter_jwks_for_alg(keys, "RS256", algorithms), 1L)
+    expect_length(filter_jwks_for_alg(keys, "RS384", algorithms), 0L)
+  }
+})
+
+test_that("JARM decryption keys must be distinct from RSA signing keys", {
+  key <- openssl::rsa_keygen(2048)
+  provider <- rsa_binding_provider()
+  make <- function(recipient) {
+    rsa_binding_client(provider, key, response_mode = "query.jwt",
+      jarm_encrypted_response_alg = "RSA-OAEP", jarm_decryption_private_key = recipient)
+  }
+  expect_error(make(openssl::write_pem(key)), "same RSA key material")
+  client <- make(openssl::rsa_keygen(2048))
+  expect_type(build_client_assertion(client, provider@token_url), "character")
+  attr(client, "jarm_decryption_private_key") <- key
+  expect_error(build_client_assertion(client, provider@token_url), "same RSA key material")
+  encrypted <- jwe_compact_encrypt("inner", key[["pubkey"]],
+    "RSA-OAEP", "A128CBC-HS256", cty = "JWT")
+  expect_error(validate_jarm_response(client, encrypted), "same RSA key material")
+})
+
 test_that("RSA outgoing profiles bind material across object and PEM aliases", {
   key <- openssl::rsa_keygen(2048)
   provider <- rsa_binding_provider()

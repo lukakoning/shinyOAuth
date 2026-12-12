@@ -1,4 +1,4 @@
-# Bind outgoing RSA signing profiles by normalized public material, independently
+# Bind RSA signing and decryption profiles by normalized public material, independently
 # of PEM spelling, key objects and kid values. Inspect active profiles and repeat
 # the check at signing time so restored clients and changed key files fail closed.
 client_rsa_algorithm_problem <- function(client, key = NULL, alg = NULL, profile = "operation") {
@@ -21,6 +21,9 @@ client_rsa_algorithm_problem <- function(client, key = NULL, alg = NULL, profile
   }
   if (!is.null(client@dpop_private_key)) {
     add(client@dpop_private_key, client@dpop_signing_alg, "DPoP")
+  }
+  if (is_valid_string(client@jarm_encrypted_response_alg)) {
+    add(client@jarm_decryption_private_key, client@jarm_encrypted_response_alg, "JARM decryption")
   }
   for (endpoint in c("par", "introspection", "revocation")) {
     url <- switch(endpoint,
@@ -67,7 +70,7 @@ client_rsa_algorithm_problem <- function(client, key = NULL, alg = NULL, profile
       }
       bound_alg <- if ("RS256" %in% compatible) "RS256" else compatible[[1L]]
     }
-    if (!bound_alg %in% c("RS256", "RS384", "RS512")) {
+    if (!bound_alg %in% c("RS256", "RS384", "RS512", "RSA-OAEP")) {
       # Impossible key/algorithm pairs are reported by their profile's existing
       # compatibility validator; they cannot create a usable second binding.
       next
@@ -76,7 +79,7 @@ client_rsa_algorithm_problem <- function(client, key = NULL, alg = NULL, profile
     previous <- bindings[[tp]]
     if (!is.null(previous) && !identical(previous[["alg"]], bound_alg)) {
       return(paste0(
-        "OAuthClient: the same RSA key material must use exactly one algorithm across signing profiles: ",
+        "OAuthClient: the same RSA key material must use exactly one algorithm across signing and decryption profiles: ",
         previous[["profile"]], " uses ", previous[["alg"]], "; ",
         entry[["profile"]], " uses ", bound_alg,
         ". Configure matching algorithms or distinct keys."
