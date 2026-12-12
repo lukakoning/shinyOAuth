@@ -2940,3 +2940,40 @@ test_that("a token endpoint nonce error never replays a resource POST", {
     expect_identical(count, 1L)
   }
 })
+
+test_that("token nonces survive resource turnover and repeated proof challenges", {
+  client <- make_dpop_test_client(make_test_provider())
+  url <- client@provider@token_url
+  token <- OAuthToken(
+    access_token = "old",
+    token_type = "DPoP",
+    refresh_token = "initial"
+  )
+  calls <- 0L
+  local_mocked_bindings(
+    dpop_nonce_cache = cachem::cache_mem(max_n = 1),
+    req_perform_bounded = function(req) {
+      calls <<- calls + 1L
+      httr2::response(
+        url = req[["url"]],
+        status = 400L,
+        headers = list(
+          "content-type" = "application/json",
+          "dpop-nonce" = paste0("next-", calls)
+        ),
+        body = charToRaw('{"error":"use_dpop_nonce"}')
+      )
+    }
+  )
+  expect_equal(dpop_token_nonce_cache[["info"]]()[["max_age"]], Inf)
+  dpop_nonce_cache_set(client, url, "supplied")
+  dpop_nonce_cache_set(client, url, "resource", "resource")
+  dpop_nonce_cache_set(client, paste0(url, "/other"), "other", "resource")
+  expect_identical(dpop_nonce_cache_get(client, url), "supplied")
+  expect_identical(dpop_worker_nonce(client)[["nonce"]], "supplied")
+  error <- tryCatch(refresh_token(client, token), error = identity)
+  expect_identical(calls, 2L)
+  expect_identical(error[["oauth_error"]], "use_dpop_nonce")
+  expect_identical(error[["refresh_credential_outcome"]], "not_consumed")
+  expect_identical(dpop_nonce_cache_get(client, url), "next-2")
+})
