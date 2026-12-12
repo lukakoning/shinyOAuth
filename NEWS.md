@@ -18,6 +18,8 @@
 
 * Sign-in and connections
 
+  - With `use_nonce = FALSE`, sign-in now rejects a validated ID token
+    that includes a nonce the app never sent.
   - Passing a named character value for the default API now reuses
     its token. An unnecessary second token request could make a saved
     connection unavailable.
