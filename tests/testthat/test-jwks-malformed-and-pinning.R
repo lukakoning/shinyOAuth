@@ -1,5 +1,6 @@
 test_that("fetch_jwks does not cache on invalid JSON", {
   skip_if_not_installed("webfakes")
+  local_options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
   skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
 
   app <- webfakes::new_app()
@@ -37,6 +38,7 @@ test_that("fetch_jwks does not cache on invalid JSON", {
 
 test_that("fetched key_ops arrays restrict signature and encryption selection", {
   skip_if_not_installed("webfakes")
+  local_options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
   skip_on_cran()
 
   rsa <- openssl::rsa_keygen(bits = 2048)
@@ -102,6 +104,7 @@ test_that("fetched key_ops arrays restrict signature and encryption selection", 
 
 test_that("fetch_jwks rejects duplicate discovery jwks_uri members", {
   skip_if_not_installed("webfakes")
+  local_options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
   skip_on_cran()
 
   app <- webfakes::new_app()
@@ -138,6 +141,7 @@ test_that("fetch_jwks rejects duplicate discovery jwks_uri members", {
 
 test_that("fetch_jwks does not fall through after malformed metadata", {
   skip_if_not_installed("webfakes")
+  local_options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
   skip_on_cran()
 
   app <- webfakes::new_app()
@@ -191,6 +195,7 @@ test_that("fetch_jwks does not fall through after malformed metadata", {
 
 test_that("generic JWKS discovery continues when OAuth metadata omits jwks_uri", {
   skip_if_not_installed("webfakes")
+  local_options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
   skip_on_cran()
 
   app <- webfakes::new_app()
@@ -227,6 +232,7 @@ test_that("generic JWKS discovery continues when OAuth metadata omits jwks_uri",
 
 test_that("fetch_jwks rejects duplicate JWKS top-level members", {
   skip_if_not_installed("webfakes")
+  local_options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
   skip_on_cran()
 
   app <- webfakes::new_app()
@@ -322,6 +328,7 @@ test_that("validate_jwks_host_matches_issuer enforces policy only when configure
 
 test_that("fetch_jwks evicts poisoned cache on pin mismatch even if refetch fails", {
   skip_if_not_installed("webfakes")
+  local_options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
   skip_on_cran() # webfakes subprocess can timeout on slow CRAN machines
 
   # Good JWKS the server will return

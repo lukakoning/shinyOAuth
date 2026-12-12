@@ -212,6 +212,7 @@ test_that("different host policies produce separate cache entries preventing cro
 })
 
 test_that("fetch_jwks stores jwks_uri_host in cache entry", {
+  local_options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
   skip_if_not_installed("webfakes")
   skip_on_cran()
 
@@ -253,6 +254,7 @@ test_that("fetch_jwks stores jwks_uri_host in cache entry", {
 })
 
 test_that("fetch_jwks supports RFC 8414 metadata URLs for issuer paths", {
+  local_options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
   skip_if_not_installed("webfakes")
   skip_on_cran()
 
@@ -293,6 +295,7 @@ test_that("fetch_jwks supports RFC 8414 metadata URLs for issuer paths", {
 })
 
 test_that("fetch_jwks honors explicit provider jwks_uri override", {
+  local_options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
   skip_if_not_installed("webfakes")
   skip_on_cran()
 
@@ -392,6 +395,7 @@ test_that("oidc discovery preserves jwks_uri for runtime verification", {
 })
 
 test_that("fetch_jwks rejects discovery issuer mismatch by default", {
+  local_options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
   skip_if_not_installed("webfakes")
   skip_on_cran()
 
@@ -430,6 +434,7 @@ test_that("fetch_jwks rejects discovery issuer mismatch by default", {
 })
 
 test_that("fetch_jwks honors provider issuer_match policy", {
+  local_options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
   skip_if_not_installed("webfakes")
   skip_on_cran()
 
@@ -476,6 +481,7 @@ test_that("fetch_jwks honors provider issuer_match policy", {
 })
 
 test_that("fetch_jwks does not reuse cached entry after global host allowlist tightens", {
+  local_options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
   skip_if_not_installed("webfakes")
   skip_on_cran()
 
