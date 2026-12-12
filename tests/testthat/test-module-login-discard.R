@@ -109,7 +109,7 @@ for (async in c(FALSE, TRUE)) {
           .package = "base"
         )
         local_mocked_bindings(
-          handle_callback = function(...) {
+          handle_direct_callback = function(...) {
             if (stage == "deadline") {
               now <<- now + 2
             }

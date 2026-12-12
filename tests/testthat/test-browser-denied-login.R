@@ -111,7 +111,15 @@ test_that("completed denied logins do not exhaust browser cookie headers", {
       settle()
       # Without retiring verified errors, 100 markers exceed Node's 16 KiB
       # header limit. Use the public login, HTTP bridge and callback paths.
-      for (attempt in seq_len(100L)) {
+      exchanges <- 0L
+      local_mocked_bindings(
+        swap_code_for_token_set = function(...) {
+          exchanges <<- exchanges + 1L
+          stop("Exchange failed")
+        },
+        .package = "shinyOAuth"
+      )
+      for (attempt in seq_len(104L)) {
         expect_true(values[["request_login"]]())
         settle()
         expect_length(redirects, attempt)
@@ -122,10 +130,9 @@ test_that("completed denied logins do not exhaust browser cookie headers", {
         callback <- ui(list(
           REQUEST_METHOD = "GET",
           PATH_INFO = "/app",
-          QUERY_STRING = httr2::url_query_build(list(
-            error = "access_denied",
-            state = state,
-            iss = provider@issuer
+          QUERY_STRING = httr2::url_query_build(c(
+            if (attempt <= 100L) list(error = "access_denied") else list(code = "ok"),
+            list(state = state, iss = provider@issuer)
           )),
           HTTP_HOST = paste0("127.0.0.1:", ports[[1L]]),
           "rook.url_scheme" = "https"
@@ -137,7 +144,10 @@ test_that("completed denied logins do not exhaust browser cookie headers", {
           current_uri = paste0(origin, "/app", continuation)
         )
         settle()
-        expect_identical(values[["error"]], "access_denied")
+        expect_identical(
+          values[["error"]],
+          if (attempt <= 100L) "access_denied" else "token_exchange_error"
+        )
         expect_null(client@state_store[["get"]](
           state_cache_key(logical_state),
           missing = NULL
@@ -147,7 +157,8 @@ test_that("completed denied logins do not exhaust browser cookie headers", {
           initial_cookie_bytes + 512L
         )
       }
-      expect_identical(clears, 100L)
+      expect_identical(exchanges, 4L)
+      expect_identical(clears, 104L)
       expect_identical(evaluate("fetch('/cookie').then(r => r.status)"), 200L)
     }
   )

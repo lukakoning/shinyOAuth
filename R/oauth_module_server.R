@@ -3879,6 +3879,26 @@ oauth_module_server_impl <- function(
         return(invisible(NULL))
       }
 
+      binding <- values[["browser_token"]]
+      generation <- browser_ack[["generation"]]
+      consumed <- FALSE
+      on_state_validated <- function(payload) {
+        if (.auth_operation_can_apply(login_operation, "login")) {
+          consumed <<- TRUE
+          .retain_reauthorization_policy(payload)
+        }
+      }
+      clear_failed_binding <- function() {
+        # An exchange error ends this transaction only. A later login may
+        # already be waiting for its own browser acknowledgment.
+        if (
+          consumed &&
+            identical(browser_ack[["generation"]], generation) &&
+            identical(values[["browser_token"]], binding)
+        ) {
+          .clear_browser_token()
+        }
+      }
       login_operation <- .begin_auth_operation(
         "login",
         source_token = values[["token"]],
@@ -4218,11 +4238,7 @@ oauth_module_server_impl <- function(
                             }
                           )
                         }
-                        if (
-                          .auth_operation_can_apply(login_operation, "login")
-                        ) {
-                          .retain_reauthorization_policy(pre_payload)
-                        }
+                        on_state_validated(pre_payload)
                         # Build a serialization-safe client for the worker.
                         # The state_store is already consumed on the main thread, so
                         # prepare_client_for_worker() replaces it with a lightweight
@@ -4335,19 +4351,16 @@ oauth_module_server_impl <- function(
                     decrypted_payload = decrypted_payload,
                     state_store_values = state_store_values,
                     .transaction_context = managed_context[["json"]],
-                    .on_state_validated = function(payload) {
-                      if (.auth_operation_can_apply(login_operation, "login")) {
-                        .retain_reauthorization_policy(payload)
-                      }
-                    }
+                    .on_state_validated = on_state_validated
                   )
                 } else {
-                  handle_callback(
-                    client = client,
+                  handle_direct_callback(
+                    oauth_client = client,
                     code = code,
-                    state = state,
-                    browser_token = values[["browser_token"]],
-                    iss = iss
+                    payload = state,
+                    browser_token = binding,
+                    iss = iss,
+                    on_state_validated = on_state_validated
                   )
                 }
               }
@@ -4445,6 +4458,7 @@ oauth_module_server_impl <- function(
                       .finish_auth_operation(login_operation, "login")
                       return(invisible(NULL))
                     }
+                    clear_failed_binding()
                     .set_error(
                       oauth_module_callback_failure_error_code(e),
                       e,
@@ -4530,6 +4544,7 @@ oauth_module_server_impl <- function(
             .finish_auth_operation(login_operation, "login")
             return(invisible(NULL))
           }
+          clear_failed_binding()
           .set_error(
             oauth_module_callback_failure_error_code(e),
             e,
