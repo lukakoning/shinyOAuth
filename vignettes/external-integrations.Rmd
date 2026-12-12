@@ -91,7 +91,11 @@ server <- function(input, output, session) {
           connection[["access_token"]](required_scopes = "records.read")
         ) |>
         httr2::req_perform()
-      httr2::resp_body_json(response)
+      httr2::resp_check_content_type(response, "application/json", valid_suffix = "json")
+      jsonlite::parse_json(
+        httr2::resp_body_string(response, "UTF-8"),
+        simplifyVector = FALSE
+      )
     }, shinyOAuth_access_error = function(error) {
       showNotification("Authorization unavailable. Try again or sign in again.")
       req(FALSE)

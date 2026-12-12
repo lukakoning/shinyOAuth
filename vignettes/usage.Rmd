@@ -171,7 +171,11 @@ output[["repositories"]] <- renderTable({
       query = list(per_page = 10)
     )
     httr2::resp_check_status(response)
-    httr2::resp_body_json(response, simplifyVector = TRUE)
+    httr2::resp_check_content_type(response, "application/json", valid_suffix = "json")
+    jsonlite::parse_json(
+      httr2::resp_body_string(response, "UTF-8"),
+      simplifyVector = TRUE
+    )
   }, error = function(e) NULL)
 
   validate(need(!is.null(repos), "Could not load repositories. Try again later."))

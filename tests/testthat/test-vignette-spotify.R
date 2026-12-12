@@ -237,3 +237,23 @@ test_that("Spotify dashboard loads and transforms data in a fresh R process", {
   expect_true(result[["ui"]])
   expect_identical(result[["track"]], "Track")
 })
+
+test_that("Spotify example reads the response itself as JSON", {
+  env <- spotify_dashboard_helpers()
+  path <- withr::local_tempfile()
+  writeLines('{"items":[]}', path)
+  body <- path
+  env[["perform_resource_req"]] <- function(...) {
+    httr2::response(
+      status = 200L,
+      headers = list("content-type" = "application/json"),
+      body = charToRaw(body)
+    )
+  }
+  for (helper in c("spotify_get", "spotify_get_maybe_empty")) {
+    body <- path
+    expect_error(env[[helper]]("token", "/example"))
+    body <- '{"items":[]}'
+    expect_identical(env[[helper]]("token", "/example")[["items"]], list())
+  }
+})

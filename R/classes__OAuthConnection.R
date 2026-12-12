@@ -60,7 +60,11 @@
 #'     response <- httr2::request("https://api.example/v1/records") |>
 #'       httr2::req_auth_bearer_token(connection[["access_token"]]("read")) |>
 #'       httr2::req_perform()
-#'     httr2::resp_body_json(response)
+#'     httr2::resp_check_content_type(response, "application/json", valid_suffix = "json")
+#'     jsonlite::parse_json(
+#'       httr2::resp_body_string(response, "UTF-8"),
+#'       simplifyVector = FALSE
+#'     )
 #'   })
 #' }
 #' }
