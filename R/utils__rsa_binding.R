@@ -23,7 +23,11 @@ client_rsa_algorithm_problem <- function(client, key = NULL, alg = NULL, profile
     add(client@dpop_private_key, client@dpop_signing_alg, "DPoP")
   }
   if (is_valid_string(client@jarm_encrypted_response_alg)) {
-    add(client@jarm_decryption_private_key, client@jarm_encrypted_response_alg, "JARM decryption")
+    add(
+      client@jarm_decryption_private_key,
+      client@jarm_encrypted_response_alg,
+      "JARM decryption"
+    )
   }
   for (endpoint in c("par", "introspection", "revocation")) {
     url <- switch(endpoint,
@@ -80,8 +84,13 @@ client_rsa_algorithm_problem <- function(client, key = NULL, alg = NULL, profile
     if (!is.null(previous) && !identical(previous[["alg"]], bound_alg)) {
       return(paste0(
         "OAuthClient: the same RSA key material must use exactly one algorithm across signing and decryption profiles: ",
-        previous[["profile"]], " uses ", previous[["alg"]], "; ",
-        entry[["profile"]], " uses ", bound_alg,
+        previous[["profile"]],
+        " uses ",
+        previous[["alg"]],
+        "; ",
+        entry[["profile"]],
+        " uses ",
+        bound_alg,
         ". Configure matching algorithms or distinct keys."
       ))
     }

@@ -603,33 +603,73 @@ test_that("PAR uses the token authentication methods from OAuth and OIDC discove
     oauth_provider_oidc_discover,
     oauth_provider_oauth_discover
   )) {
-    for (methods in list("none", "client_secret_post", c("none", "client_secret_post"))) {
+    for (methods in list(
+      "none",
+      "client_secret_post",
+      c("none", "client_secret_post")
+    )) {
       doc[["token_endpoint_auth_methods_supported"]] <- as.list(methods)
-      for (style in if ("client_secret_post" %in% methods) list(NULL, "body") else list(NULL)) {
+      for (style in if ("client_secret_post" %in% methods) {
+        list(NULL, "body")
+      } else {
+        list(NULL)
+      }) {
         provider <- discover(issuer, token_auth_style = style)
         make_public <- function(par = list()) {
-          oauth_client(provider, "app", "", redirect_uri = "https://app.example/callback",
-            endpoint_auth = par)
+          oauth_client(
+            provider,
+            "app",
+            "",
+            redirect_uri = "https://app.example/callback",
+            endpoint_auth = par
+          )
         }
-        par_secret <- list(par = list(token_auth_style = "body", client_secret = "par-secret"))
+        par_secret <- list(
+          par = list(token_auth_style = "body", client_secret = "par-secret")
+        )
         if (!"none" %in% methods) {
-          expect_error(make_public(), "public authentication method is not advertised")
-          expect_error(make_public(par_secret), "public authentication method is not advertised")
+          expect_error(
+            make_public(),
+            "public authentication method is not advertised"
+          )
+          expect_error(
+            make_public(par_secret),
+            "public authentication method is not advertised"
+          )
           next
         }
         client <- make_public()
         for (endpoint in c("token", "par")) {
           auth <- endpoint_auth_client(client, endpoint)
-          fields <- apply_direct_client_auth(httr2::request(issuer), list(), auth, endpoint)[["params"]]
+          fields <- apply_direct_client_auth(
+            httr2::request(issuer),
+            list(),
+            auth,
+            endpoint
+          )[["params"]]
           expect_identical(fields, list(client_id = "app"))
-          expect_identical(oauth21_endpoint_settings(client, provider, endpoint)[["style"]], "public")
+          expect_identical(
+            oauth21_endpoint_settings(client, provider, endpoint)[["style"]],
+            "public"
+          )
         }
         if ("client_secret_post" %in% methods) {
           client <- make_public(par_secret)
           auth <- endpoint_auth_client(client, "par")
-          fields <- apply_direct_client_auth(httr2::request(issuer), list(), auth, "par")[["params"]]
-          expect_identical(fields, list(client_id = "app", client_secret = "par-secret"))
-          expect_identical(oauth21_endpoint_settings(client, provider, "par")[["style"]], "body")
+          fields <- apply_direct_client_auth(
+            httr2::request(issuer),
+            list(),
+            auth,
+            "par"
+          )[["params"]]
+          expect_identical(
+            fields,
+            list(client_id = "app", client_secret = "par-secret")
+          )
+          expect_identical(
+            oauth21_endpoint_settings(client, provider, "par")[["style"]],
+            "body"
+          )
           expect_identical(effective_client_auth_style(client), "public")
         }
       }

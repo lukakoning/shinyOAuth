@@ -6,22 +6,31 @@ withr::local_options(
 test_that("only HTTP 200 supplies a new discovery document", {
   issuer <- "https://issuer.example"
   doc <- list(
-    issuer = issuer, authorization_endpoint = paste0(issuer, "/auth"),
-    token_endpoint = paste0(issuer, "/token"), jwks_uri = paste0(issuer, "/keys"),
-    response_types_supported = list("code"), subject_types_supported = list("public"),
+    issuer = issuer,
+    authorization_endpoint = paste0(issuer, "/auth"),
+    token_endpoint = paste0(issuer, "/token"),
+    jwks_uri = paste0(issuer, "/keys"),
+    response_types_supported = list("code"),
+    subject_types_supported = list("public"),
     id_token_signing_alg_values_supported = list("RS256"),
     code_challenge_methods_supported = list("S256")
   )
   local_mocked_bindings(req_with_retry = function(req, ...) {
     calls <<- calls + 1L
-    httr2::response(url = req[["url"]], status_code = if (calls > 1L && fallback) 200L else status,
+    httr2::response(
+      url = req[["url"]],
+      status_code = if (calls > 1L && fallback) 200L else status,
       headers = list("content-type" = "application/json"),
-      body = charToRaw(jsonlite::toJSON(doc, auto_unbox = TRUE)))
+      body = charToRaw(jsonlite::toJSON(doc, auto_unbox = TRUE))
+    )
   })
   fallback <- FALSE
   for (status in c(200L, 202L, 206L)) {
-    for (discover in list(oauth_provider_oidc_discover, oauth_provider_oauth_discover,
-      fetch_authorization_server_metadata)) {
+    for (discover in list(
+      oauth_provider_oidc_discover,
+      oauth_provider_oauth_discover,
+      fetch_authorization_server_metadata
+    )) {
       calls <- 0L
       if (status == 200L) {
         expect_no_error(discover(issuer))

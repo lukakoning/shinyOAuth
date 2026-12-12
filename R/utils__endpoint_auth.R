@@ -219,7 +219,11 @@ effective_client_auth_style <- function(client, override = list()) {
     override[["token_auth_style"]] %||% client@provider@token_auth_style
   )
   secret <- override[["client_secret"]] %||% client@client_secret
-  if (style == "body" && isTRUE(client@provider@use_pkce) && !is_valid_string(secret)) {
+  if (
+    style == "body" &&
+      isTRUE(client@provider@use_pkce) &&
+      !is_valid_string(secret)
+  ) {
     return("public")
   }
   style
@@ -236,7 +240,9 @@ resolve_endpoint_auth_method <- function(
   metadata_endpoint <- if (endpoint == "par") "token" else endpoint
   methods <- provider@endpoint_auth_metadata[[metadata_endpoint]][["methods"]]
   style <- if (is.null(client)) {
-    normalize_token_auth_style(override[["token_auth_style"]] %||% provider@token_auth_style)
+    normalize_token_auth_style(
+      override[["token_auth_style"]] %||% provider@token_auth_style
+    )
   } else {
     effective_client_auth_style(client, override)
   }
