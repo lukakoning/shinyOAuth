@@ -1,5 +1,27 @@
 # shinyOAuth (development version)
 
+* SMART on FHIR
+
+  - Replace `oauth_connection()` with `auth$connection()` or the connection
+    manager to detect patient changes across sign-ins.
+
+* Managed sign-ins, connection checks, and token refreshes do less repeated
+  work. In apps where many users have saved connections, checking one user's
+  connections is also faster. Connections still check the current redirect
+  host policy and configured TLS files when read.
+
+* Authenticated API requests now support redacted header values set when
+  building a request with httr2 1.4.0. If a header secret is no longer
+  available, the error tells you to re-create the request. Printing an httr2
+  request now hides DPoP proofs and access tokens. shinyOAuth requires httr2
+  1.2.0 or later.
+
+* Form-encoded token responses and SMART launch queries preserve literal quotes
+  in parameter values across supported httr2 versions.
+
+* `check_oauth21()` and the advanced security guide now point to the published
+  standard for JWT client authentication (RFC 10070).
+
 # shinyOAuth 0.9.1
 
 * Compatibility with current and upcoming httr2 releases:

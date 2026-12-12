@@ -6,14 +6,15 @@
 #' refresh or logout and restricts requests to the configured APIs.
 #' This optional wrapper expires with its Shiny session; it does not implement
 #' refresh itself or retain credentials across redirects.
-#' Clients with `token_targets` must use the module's `connection()` factory,
-#' which retains the authorization's permission limits alongside its tokens.
+#' SMART clients and clients with `token_targets` must use the module's `connection()` factory,
+#' which binds the reference to one login and retains its permission limits.
+#' A reactive token alone cannot distinguish a fresh SMART launch from refresh.
 #'
 #' The module's `auth$connection()` factory also supports token acquisition and
 #' refresh for external packages. This wrapper adapts an existing reactive token.
 #'
 #' @param client An [OAuthClient] with non-empty `resource_bases`, created by
-#'   [oauth_client()] or [smart_client()].
+#'   [oauth_client()].
 #' @param token_reactive A Shiny reactive expression returning the current [OAuthToken]
 #'   or `NULL`, usually `shiny::reactive(auth[["token"]])`. It must come from the
 #'   module using `client`. This association is supplied by the caller;
@@ -62,6 +63,11 @@ oauth_connection <- function(
   session = shiny::getDefaultReactiveDomain()
 ) {
   S7::check_is_S7(client, OAuthClient)
+  if (client_uses_smart(client)) {
+    err_config(
+      "SMART clients require the module's connection() factory to distinguish login contexts"
+    )
+  }
   if (token_targets_configured(client)) {
     err_config(
       "Clients with token_targets require the module's connection() factory to retain permission limits"

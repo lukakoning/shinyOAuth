@@ -193,6 +193,9 @@ supplied, carries the EHR's patient-identification requirement for the clinical 
 
 The output checks both connection ID and context revision, so changing the
 authorization or accepted patient context removes the previous result.
+For a single `oauth_module_server()` login, use `auth[["connection"]]()`.
+The reactive-token adapter `oauth_connection()` cannot identify successive
+SMART launches and rejects SMART clients.
 
 ## Search with the same connection
 
