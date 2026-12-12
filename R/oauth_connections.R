@@ -986,6 +986,29 @@ connection_manager_controller <- function(
       clients
     )
   }
+  #' Apply current shared refresh deadlines to a cached lifecycle summary
+  #'
+  #' Cooldowns can change without changes to the record itself.
+  #' @param entry Cached record with credential digests.
+  #' @return Lifecycle summary with the earliest permitted automatic refresh.
+  #' @keywords internal
+  #' @noRd
+  paced_summary <- function(entry) {
+    summary <- entry[["summary"]]
+    credential <- entry[["keys"]][["refresh"]]
+    if (is_valid_string(credential)) {
+      target <- token_target_name(client_for(
+        summary[["stored"]][["client"]],
+        check = FALSE
+      ))
+      key <- paste0(credential, if (!is.null(target)) paste0(":", target))
+      summary[["refresh_not_before"]] <- max(
+        next_refresh[[key]] %||% 0,
+        next_refresh[[paste0("retry-after:", credential)]] %||% 0
+      )
+    }
+    summary
+  }
   poll <- function() {
     guard()
     prune_records()
@@ -1031,7 +1054,7 @@ connection_manager_controller <- function(
               logical(1)
             ))
         ) {
-          return(cached[["summary"]])
+          return(paced_summary(cached))
         }
         stored <- store[["read"]](owner[["id"]], id)
         if (is.null(stored)) {
@@ -1076,7 +1099,7 @@ connection_manager_controller <- function(
             tracked[["secondary_access"]]
           }
         )
-        summary
+        paced_summary(cache[[id]])
       })
     )
   }

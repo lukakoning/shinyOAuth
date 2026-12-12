@@ -309,7 +309,11 @@ oauth_connections_server <- function(
             isTRUE(record[["refreshable"]]) &&
             is.finite(record[["refresh_at"]])
         ) {
-          remaining <- record[["refresh_at"]] - lead - now
+          remaining <- max(
+            record[["refresh_at"]] - lead,
+            record[["refresh_not_before"]] %||% 0
+          ) -
+            now
           if (remaining > 0) {
             if (refresh_proactively) {
               wake_ms <- min(

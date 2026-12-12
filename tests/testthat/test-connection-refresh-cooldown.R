@@ -1,3 +1,58 @@
+for (async in c(FALSE, TRUE)) {
+  test_that(
+    paste("short replacement tokens wake at the cooldown deadline", async),
+    {
+      clock <- new.env(parent = emptyenv())
+      clock[["now"]] <- Sys.time()
+      local_mocked_bindings(
+        Sys.time = function() clock[["now"]],
+        .package = "base"
+      )
+      f <- manager_test_fixture()
+      calls <- 0L
+      local_mocked_bindings(refresh_token_dispatch = function(...) {
+        calls <<- calls + 1L
+        fresh <- manager_test_token(
+          paste0("renewed", calls),
+          paste0("rotated", calls)
+        )
+        fresh@expires_at <- as.numeric(clock[["now"]]) + 6
+        if (async) promises::promise_resolve(fresh) else fresh
+      })
+      shiny::testServer(
+        oauth_connections_server,
+        args = list(
+          id = "health",
+          manager = f[["manager"]],
+          async = async,
+          refresh_proactively = TRUE
+        ),
+        session = manager_test_session(manager_test_cookie(f)),
+        {
+          token <- manager_test_token()
+          token@expires_at <- as.numeric(clock[["now"]]) + 6
+          id <- manager_test_accept(controller, token = token)
+          session[["flushReact"]]()
+          for (elapsed in 0:9) {
+            if (elapsed > 0) {
+              clock[["now"]] <- clock[["now"]] + 1
+              session[["elapse"]](1000)
+            }
+            if (async) {
+              poll_for_async(
+                function() controller[["read"]](id)[["status"]] != "refreshing",
+                session
+              )
+            }
+            expect_true(connection(id)[["is_usable"]]())
+            expect_equal(calls, 1 + elapsed %/% 3)
+          }
+        }
+      )
+    }
+  )
+}
+
 test_that("automatic retry cooldown follows shared credentials across records and owners", {
   clock <- new.env(parent = emptyenv())
   clock[["now"]] <- Sys.time()
