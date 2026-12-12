@@ -44,9 +44,10 @@
     occasional delays when revoking tokens at logout.
   - Shiny now updates each API's status when its token expires. Previously,
     an expired token could still appear active while the user was signed in.
-  - Fixed a timing issue that could let tokens expire before proactive
-    refresh started. With proactive refresh enabled, `refresh_lead_seconds`
-    must now be positive. The default remains 60 seconds.
+  - The connection manager and single-client module now schedule proactive
+    refresh before expiry even when the next poll would be too late.
+    With proactive refresh enabled, `refresh_lead_seconds` must be positive.
+    The default remains 60 seconds.
   - Providers can grant more permissions than your app asks for. The first
     automatic refresh no longer requests those extra permissions.
   - Some OpenID Connect providers issue a refresh token without repeating

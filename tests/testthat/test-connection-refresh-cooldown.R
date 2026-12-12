@@ -133,3 +133,47 @@ test_that("queued automatic refreshes recheck the cooldown after asynchronous fa
     }
   )
 })
+
+test_that("proactive manager refresh wakes at the deadline before the next poll", {
+  clock <- new.env(parent = emptyenv())
+  clock[["now"]] <- Sys.time()
+  local_mocked_bindings(Sys.time = function() clock[["now"]], .package = "base")
+  f <- manager_test_fixture()
+  cookie <- manager_test_cookie(f)
+  calls <- 0L
+  local_mocked_bindings(refresh_token_dispatch = function(...) {
+    calls <<- calls + 1L
+    manager_test_token("renewed", "rotated")
+  })
+  args <- list(
+    id = "health",
+    manager = f[["manager"]],
+    refresh_proactively = TRUE,
+    refresh_lead_seconds = 0
+  )
+  expect_error(
+    shiny::testServer(
+      oauth_connections_server,
+      args = args,
+      session = manager_test_session(cookie),
+      {}
+    ),
+    "refresh timing"
+  )
+  args[["refresh_lead_seconds"]] <- 5
+  shiny::testServer(
+    oauth_connections_server,
+    args = args,
+    session = manager_test_session(cookie),
+    {
+      token <- manager_test_token()
+      token@expires_at <- as.numeric(clock[["now"]]) + 6
+      manager_test_accept(controller, token = token)
+      session[["flushReact"]]()
+      expect_identical(calls, 0L)
+      clock[["now"]] <- clock[["now"]] + 1
+      session[["elapse"]](1000)
+      expect_identical(calls, 1L)
+    }
+  )
+})
