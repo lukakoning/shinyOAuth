@@ -51,6 +51,10 @@
 
 * API requests and provider settings
 
+  - Discovery now rejects grant lists that exclude `authorization_code`.
+    OAuth discovery also warns when the server omits its PKCE methods.
+    PKCE stays enabled. Set `pkce_method = "S256"` if you have confirmed
+    support separately.
   - Signing an authorization request now preserves extension names such
     as `su` and `au`. Asymmetric signatures could rename or drop them.
   - `oauth_provider_apple()` now sends client credentials in the revocation
