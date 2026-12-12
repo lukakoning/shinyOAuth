@@ -135,7 +135,7 @@ oauth_registry_http_handler <- function(
   callback <- identical(method, "GET") &&
     any(vapply(
       clients,
-      function(client) oauth_get_query_is_callback(query, client),
+      function(client) oauth_get_query_is_callback(query, client, request_uri_resolver(req)),
       logical(1)
     ))
   if (!callback && !identical(method, "POST")) {

@@ -165,7 +165,9 @@ oauth_ui_impl <- function(
     if (
       is.null(registry) &&
         identical(req[["REQUEST_METHOD"]], "GET") &&
-        oauth_get_query_is_callback(req[["QUERY_STRING"]] %||% "", client)
+        oauth_get_query_is_callback(
+          req[["QUERY_STRING"]] %||% "", client, request_uri_resolver(req)
+        )
     ) {
       if (is.null(client)) {
         return(oauth_get_setup_error(
@@ -230,7 +232,7 @@ oauth_ui_impl <- function(
   oauth_callback_rejection_wrap(ui, rejection_cache)
 }
 
-oauth_get_query_is_callback <- function(query, client = NULL) {
+oauth_get_query_is_callback <- function(query, client = NULL, uri = NULL) {
   keys <- setdiff(
     oauth_module_callback_query_keys,
     c(oauth_form_post_handle_param, oauth_form_post_id_param)
@@ -243,7 +245,15 @@ oauth_get_query_is_callback <- function(query, client = NULL) {
     oauth_module_query_has_raw_jarm_response(query) ||
     (!is.null(client) &&
       !is.null(resolve_jarm_callback_transport(client)) &&
-      length(oauth_module_query_raw_values(query, "response")) > 0L)
+      length(oauth_module_query_raw_values(query, "response")) > 0L &&
+      oauth_query_response_reserved(client, uri))
+}
+
+# A compact response or other OAuth fields are always callback material.
+# Reserve an ordinary response value only on the registered JARM route.
+oauth_query_response_reserved <- function(client, uri) {
+  route <- tryCatch(oauth_callback_route(uri), error = function(...) NULL)
+  is.null(route) || identical(route, oauth_callback_route(client@redirect_uri))
 }
 
 # Apply the callback query budget to every request at the HTTP boundary: route
