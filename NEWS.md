@@ -65,6 +65,8 @@
 
 * API requests and provider settings
 
+  - `perform_resource_req()` now signs one DPoP proof per HTTP attempt,
+    avoiding extra signing work on each API call.
   - Verification keys now require HTTPS even when fetched during sign-in
     or read from a cache. For local HTTP testing, set
     `options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)`.

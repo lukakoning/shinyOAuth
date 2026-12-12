@@ -43,6 +43,9 @@ decode_dpop_payload <- function(proof) {
 }
 
 dpop_test_prepared_proof <- function(req) {
+  # Mocks above the HTTP attempt loop still need to run its preparation hook.
+  prepare <- req[["shinyOAuth_prepare_attempt"]]
+  if (is.function(prepare)) req <- prepare(req, 1L)
   proof <- test_request_headers(req)[["dpop"]]
   expect_type(proof, "character")
   expect_length(proof, 1L)
@@ -1705,6 +1708,7 @@ test_that("req_with_dpop_retry preserves the caller idempotency setting", {
       },
       req_with_retry = function(req, idempotent = TRUE) {
         state[["count"]] <- state[["count"]] + 1L
+        req <- req[["shinyOAuth_prepare_attempt"]](req, 1L)
         state[["idempotent"]] <- c(state[["idempotent"]], idempotent)
 
         if (state[["count"]] == 1L) {
@@ -2744,6 +2748,37 @@ test_that("transient DPoP response nonces update every retry and the cache", {
     "fresh-2"
   )
   expect_null(dpop_nonce_cache_get(client, url, request_kind = "token"))
+})
+
+test_that("direct resource requests sign once per HTTP attempt", {
+  client <- make_dpop_test_client(make_test_provider())
+  url <- "https://example.com/resource"
+  sign <- build_dpop_proof
+  signatures <- 0L
+  proofs <- list()
+  local_mocked_bindings(
+    build_dpop_proof = function(...) {
+      signatures <<- signatures + 1L
+      sign(...)
+    },
+    req_perform_bounded = function(req) {
+      proofs[[length(proofs) + 1L]] <<- decode_dpop_payload(dpop_test_prepared_proof(req))
+      if (length(proofs) == 2L) {
+        return(httr2::response(url, status_code = 401L, headers = list(
+          "www-authenticate" = 'DPoP error="use_dpop_nonce"', "DPoP-Nonce" = "again"
+        )))
+      }
+      httr2::response(url, status_code = 200L)
+    }
+  )
+  perform_resource_req("example", url, client = client, token_type = "DPoP")
+  expect_identical(signatures, 1L)
+  perform_resource_req("example", url, method = "POST", client = client, token_type = "DPoP")
+  expect_identical(signatures, 3L)
+  expect_length(unique(vapply(proofs, function(p) p[["jti"]], character(1))), 3L)
+  expect_identical(proofs[[3L]][["nonce"]], "again")
+  built <- resource_req("example", url, client = client, token_type = "DPoP")
+  expect_true(is_valid_string(test_request_headers(built)[["dpop"]]))
 })
 
 test_that("duplicate DPoP nonce fields never update the cache or repeat a POST", {

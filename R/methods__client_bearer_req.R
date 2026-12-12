@@ -117,7 +117,7 @@ resource_req <- function(
     "client",
     "oauth_client"
   )
-  prepare_client_bearer_request(
+  prepared <- prepare_client_bearer_request(
     token = token,
     url = url,
     method = method,
@@ -127,9 +127,16 @@ resource_req <- function(
     check_url = check_url,
     oauth_client = oauth_client,
     token_type = token_type,
-    dpop_nonce = dpop_nonce,
     resource_hosts = resource_hosts
-  )[["req"]]
+  )
+  info <- prepared[["token_info"]]
+  req <- prepared[["req"]]
+  if (is_dpop_token_type(info[["token_type"]])) {
+    req <- req_add_dpop_proof(
+      req, oauth_client, access_token = info[["access_token"]], nonce = dpop_nonce
+    )
+  }
+  req
 }
 
 #' @title
@@ -269,7 +276,6 @@ perform_resource_req <- function(
     check_url = check_url,
     oauth_client = oauth_client,
     token_type = token_type,
-    dpop_nonce = dpop_nonce,
     resource_hosts = resource_hosts
   )
 
@@ -389,7 +395,6 @@ perform_client_bearer_req <- function(
 #' @param check_url Whether URL validation should run.
 #' @param oauth_client Optional [OAuthClient].
 #' @param token_type Optional token-type override.
-#' @param dpop_nonce Optional DPoP nonce to include in the proof.
 #' @return A named list with `req` and `token_info` entries.
 #' @keywords internal
 #' @noRd
@@ -404,7 +409,6 @@ prepare_client_bearer_request <- function(
   check_url = TRUE,
   oauth_client = NULL,
   token_type = NULL,
-  dpop_nonce = NULL,
   resource_hosts = NULL
 ) {
   if (inherits(req, "httr2_request")) {
@@ -468,8 +472,7 @@ prepare_client_bearer_request <- function(
     token = token,
     access_token = token_info[["access_token"]],
     token_type = token_info[["token_type"]],
-    oauth_client = oauth_client,
-    dpop_nonce = dpop_nonce
+    oauth_client = oauth_client
   )
 
   req <- finalize_client_bearer_request(
@@ -824,7 +827,6 @@ validate_client_bearer_url <- function(
 #' @param access_token Scalar access-token string.
 #' @param token_type Effective token type, either `Bearer` or `DPoP`.
 #' @param oauth_client Optional [OAuthClient] used for DPoP and mTLS behavior.
-#' @param dpop_nonce Optional DPoP nonce to include in the proof.
 #' @return An httr2 request object with access-token authentication attached.
 #'
 #' @keywords internal
@@ -836,8 +838,7 @@ build_client_bearer_authorized_request <- function(
   token,
   access_token,
   token_type,
-  oauth_client = NULL,
-  dpop_nonce = NULL
+  oauth_client = NULL
 ) {
   if (!is_valid_access_token(access_token)) {
     err_input("access_token contains invalid characters")
@@ -861,11 +862,6 @@ build_client_bearer_authorized_request <- function(
     return(
       req |>
         httr2::req_headers_redacted(Authorization = paste("DPoP", access_token)) |>
-        req_add_dpop_proof(
-          oauth_client,
-          access_token = access_token,
-          nonce = dpop_nonce
-        ) |>
         add_req_defaults(client = oauth_client)
     )
   }

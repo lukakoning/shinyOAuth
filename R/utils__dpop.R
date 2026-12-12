@@ -837,6 +837,26 @@ build_dpop_proof <- function(
   proof
 }
 
+#' Enforce the DPoP redirect policy before signing or entering the retry loop
+#'
+#' A proof applies only to its original target.
+#' @param req An httr2 request.
+#' @return The request with redirects disabled.
+#' @keywords internal
+#' @noRd
+dpop_no_redirect <- function(req) {
+  follow <- req[["options"]][["followlocation"]] %||% allow_redirect()
+  if (
+    !identical(follow, FALSE) && !identical(follow, 0L) && !identical(follow, 0)
+  ) {
+    err_input(c(
+      "DPoP requests cannot follow HTTP redirects because each target requires a new proof",
+      "i" = "Use follow_redirect = FALSE for resource requests and disable shinyOAuth.allow_redirect for provider requests."
+    ))
+  }
+  httr2::req_options(req, followlocation = FALSE)
+}
+
 #' Add a DPoP proof header to a request
 #'
 #' Used by outbound request builders when DPoP is enabled.
@@ -858,16 +878,7 @@ req_add_dpop_proof <- function(
     return(req)
   }
 
-  follow <- req[["options"]][["followlocation"]] %||% allow_redirect()
-  if (
-    !identical(follow, FALSE) && !identical(follow, 0L) && !identical(follow, 0)
-  ) {
-    err_input(c(
-      "DPoP requests cannot follow HTTP redirects because each target requires a new proof",
-      "i" = "Use follow_redirect = FALSE for resource requests and disable shinyOAuth.allow_redirect for provider requests."
-    ))
-  }
-  req <- httr2::req_options(req, followlocation = FALSE)
+  req <- dpop_no_redirect(req)
 
   method <- resolve_client_bearer_method(req = req)
   url <- httr2::req_get_url(req)
@@ -1123,6 +1134,7 @@ req_with_dpop_retry <- function(
     return(finish(req_with_retry(req, idempotent = idempotent)))
   }
 
+  req <- dpop_no_redirect(req)
   url <- req[["url"]] %||% NA_character_
   request_kind <- if (is_valid_string(access_token)) "resource" else "token"
   prior_prepare_attempt <- req[["shinyOAuth_prepare_attempt"]] %||% NULL
@@ -1145,34 +1157,19 @@ req_with_dpop_retry <- function(
     if (is.function(prior_response_observer)) prior_response_observer(resp)
   }
 
-  build_prepare_attempt <- function() {
-    function(attempt_req, attempt) {
-      if (is.function(prior_prepare_attempt)) {
-        attempt_req <- prior_prepare_attempt(attempt_req, attempt)
-      }
-
-      req_add_dpop_proof(
-        attempt_req,
-        client,
-        access_token = access_token,
-        nonce = current_nonce
-      )
+  req[["shinyOAuth_prepare_attempt"]] <- function(attempt_req, attempt) {
+    if (is.function(prior_prepare_attempt)) {
+      attempt_req <- prior_prepare_attempt(attempt_req, attempt)
     }
+    req_add_dpop_proof(
+      attempt_req,
+      client,
+      access_token = access_token,
+      nonce = current_nonce
+    )
   }
 
-  req_with_proof <- req_add_dpop_proof(
-    req,
-    client,
-    access_token = access_token,
-    nonce = nonce
-  )
-  req_with_proof[["shinyOAuth_prepare_attempt"]] <- build_prepare_attempt()
-
-  resp <- req_with_retry(
-    req_with_proof,
-    idempotent = idempotent
-  )
-
+  resp <- req_with_retry(req, idempotent = idempotent)
   nonce <- resp_get_dpop_nonce(resp)
   if (is_valid_string(nonce)) {
     dpop_nonce_cache_set(client, url, nonce, request_kind = request_kind)
@@ -1196,15 +1193,7 @@ req_with_dpop_retry <- function(
 
   current_nonce <- nonce
   started_at <- as.numeric(Sys.time())
-  retry_req <- req_add_dpop_proof(
-    req,
-    client,
-    access_token = access_token,
-    nonce = nonce
-  )
-  retry_req[["shinyOAuth_prepare_attempt"]] <- build_prepare_attempt()
-
-  resp <- req_with_retry(retry_req, idempotent = idempotent)
+  resp <- req_with_retry(req, idempotent = idempotent)
 
   next_nonce <- resp_get_dpop_nonce(resp)
   if (is_valid_string(next_nonce)) {
