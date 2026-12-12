@@ -1549,7 +1549,7 @@ test_that("document base insertion invalidates old HTML length and validators", 
       "X-Frame-Options" = "DENY"
     )
   )
-  updated <- connection_manager_document_base(response, "https://app.example/")
+  updated <- oauth_document_base(response, "https://app.example/")
   expect_null(updated[["headers"]][["Content-Length"]])
   expect_null(updated[["headers"]][["ETag"]])
   expect_null(updated[["headers"]][["Content-MD5"]])

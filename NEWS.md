@@ -11,6 +11,8 @@
 
 * Sign-in and connections
 
+  - Nested callbacks now load Shiny correctly. For apps under `/portal/`, set
+    `app_base_path = "/portal/"` in `oauth_ui()` or `oauth_form_post_ui()`.
   - Custom state stores need atomic `take` and `set_if_absent` methods for GET
     and POST callbacks.
   - Checking saved connections is faster. Fixed occasional logout delays.

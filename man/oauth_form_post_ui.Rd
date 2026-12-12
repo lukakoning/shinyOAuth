@@ -10,7 +10,8 @@ oauth_form_post_ui(
   client = NULL,
   callback_path = NULL,
   request_uri_resolver = NULL,
-  clients = NULL
+  clients = NULL,
+  app_base_path = "/"
 )
 }
 \arguments{
@@ -38,6 +39,9 @@ request. Continuation URLs preserve only registered application parameters.}
 \item{clients}{Optional client registry as in \code{\link[=oauth_ui]{oauth_ui()}}. With a registry,
 omit \code{id}, \code{client}, and \code{callback_path}; each client's redirect URI sets
 its route, and both query and form-post clients are supported.}
+
+\item{app_base_path}{Public application directory for relative assets on
+nested callback pages. See \code{\link[=oauth_ui]{oauth_ui()}} for mounted applications.}
 }
 \value{
 A Shiny UI function for \code{\link[shiny:shinyApp]{shiny::shinyApp()}}.

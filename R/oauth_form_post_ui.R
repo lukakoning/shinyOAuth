@@ -81,13 +81,16 @@
 #' @param clients Optional client registry as in [oauth_ui()]. With a registry,
 #'   omit `id`, `client`, and `callback_path`; each client's redirect URI sets
 #'   its route, and both query and form-post clients are supported.
+#' @param app_base_path Public application directory for relative assets on
+#'   nested callback pages. See [oauth_ui()] for mounted applications.
 oauth_form_post_ui <- function(
   base_ui,
   id = NULL,
   client = NULL,
   callback_path = NULL,
   request_uri_resolver = NULL,
-  clients = NULL
+  clients = NULL,
+  app_base_path = "/"
 ) {
   if (!is.null(clients)) {
     if (!is.null(id) || !is.null(client) || !is.null(callback_path)) {
@@ -96,6 +99,7 @@ oauth_form_post_ui <- function(
     return(oauth_ui(
       base_ui,
       clients = clients,
+      app_base_path = app_base_path,
       request_uri_resolver = request_uri_resolver
     ))
   }
@@ -169,6 +173,7 @@ oauth_form_post_ui <- function(
     ui,
     id = id,
     client = client,
+    app_base_path = app_base_path,
     request_uri_resolver = request_uri_resolver
   )
 }

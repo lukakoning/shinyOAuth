@@ -9,7 +9,8 @@ oauth_ui(
   id = NULL,
   client = NULL,
   request_uri_resolver = NULL,
-  clients = NULL
+  clients = NULL,
+  app_base_path = "/"
 )
 }
 \arguments{
@@ -25,6 +26,10 @@ see \code{\link[=oauth_form_post_ui]{oauth_form_post_ui()}} for proxy requiremen
 
 \item{clients}{Optional named list of \link{OAuthClient} objects keyed by module
 ID, mutually exclusive with \code{id} and \code{client}.}
+
+\item{app_base_path}{Public directory of the Shiny application, with leading
+and trailing slashes. Set this to the public mount prefix (e.g. \code{"/portal/"})
+behind a proxy. Nested callback pages use this base for relative assets.}
 }
 \value{
 A UI function to use as the \code{ui} argument to \code{\link[shiny:shinyApp]{shiny::shinyApp()}}.

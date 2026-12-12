@@ -56,6 +56,9 @@
 #'   see [oauth_form_post_ui()] for proxy requirements.
 #' @param clients Optional named list of [OAuthClient] objects keyed by module
 #'   ID, mutually exclusive with `id` and `client`.
+#' @param app_base_path Public directory of the Shiny application, with leading
+#'   and trailing slashes. Set this to the public mount prefix (e.g. `"/portal/"`)
+#'   behind a proxy. Nested callback pages use this base for relative assets.
 #' @return A UI function to use as the `ui` argument to [shiny::shinyApp()].
 #' @seealso [oauth_module_server()], [oauth_form_post_ui()], [use_shinyOAuth()]
 #' @export
@@ -74,9 +77,13 @@ oauth_ui <- function(
   id = NULL,
   client = NULL,
   request_uri_resolver = NULL,
-  clients = NULL
+  clients = NULL,
+  app_base_path = "/"
 ) {
-  oauth_ui_impl(base_ui, id, client, request_uri_resolver, clients)
+  oauth_ui_impl(
+    base_ui, id, client, request_uri_resolver, clients,
+    app_base_path = app_base_path
+  )
 }
 
 # Private extension point: only the manager can supply a pending-state router.
@@ -88,7 +95,8 @@ oauth_ui_impl <- function(
   clients = NULL,
   allow_shared_issuer = FALSE,
   select_client = NULL,
-  rejection_cache = NULL
+  rejection_cache = NULL,
+  app_base_path = NULL
 ) {
   registry <- if (!is.null(clients)) {
     if (!is.null(id) || !is.null(client)) {
@@ -105,7 +113,29 @@ oauth_ui_impl <- function(
     }
   }
   bridge_clients <- if (is.null(client)) clients else list(client)
+  # The manager supplies its own document base after owner verification.
+  if (!is.null(app_base_path)) {
+    if (
+      !is_valid_string(app_base_path) ||
+        !startsWith(app_base_path, "/") || startsWith(app_base_path, "//") ||
+        !endsWith(app_base_path, "/") || grepl("[?#[:space:][:cntrl:]]", app_base_path)
+    ) {
+      err_config("app_base_path must be an absolute application directory path")
+    }
+    resource_binding_path(app_base_path)
+  }
+  needs_base <- FALSE
   for (configured in bridge_clients) {
+    if (
+      !is.null(app_base_path) &&
+        !startsWith(oauth_form_post_redirect_path(configured), app_base_path)
+    ) {
+      err_config("All callbacks must be inside app_base_path")
+    }
+    if (!is.null(app_base_path)) {
+      relative <- substring(oauth_form_post_redirect_path(configured), nchar(app_base_path) + 1L)
+      needs_base <- needs_base || grepl("/", relative, fixed = TRUE)
+    }
     store <- configured@state_store
     if (
       !inherits(store, "cache_mem") &&
@@ -207,6 +237,16 @@ oauth_ui_impl <- function(
       !is.null(response) &&
         grepl("^text/html", response[["content_type"]], ignore.case = TRUE)
     ) {
+      # Keep the browser on the registered route for module verification.
+      # Only the configured application directory may supply the asset base.
+      if (
+        needs_base &&
+          length(oauth_module_query_raw_values(
+            req[["QUERY_STRING"]] %||% "", oauth_form_post_handle_param
+          ))
+      ) {
+        response <- oauth_document_base(response, app_base_path)
+      }
       headers <- response[["headers"]]
       headers <- headers[
         !tolower(names(headers)) %in%
