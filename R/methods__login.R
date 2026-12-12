@@ -405,6 +405,29 @@ prepare_call_internal <- function(
 
 ## 1.2 Request construction helpers --------------------------------------------
 
+#' Check whether a client requests specific ID token authentication contexts
+#'
+#' A specific claim reserves the acr_values hint even without an allowlist.
+#' @param client OAuth client.
+#' @return Whether the claim requests one or more values.
+#' @keywords internal
+#' @noRd
+client_requests_specific_acr <- function(client) {
+  acr <- extract_target_claims(client@claims, "id_token")[["acr"]]
+  length(extract_requested_claim_values(acr)) > 0L
+}
+
+#' Check for a published Request Object that conflicts with required PAR
+#'
+#' A client-published request URI cannot be pushed to a PAR endpoint.
+#' @param client OAuth client.
+#' @return Whether the authorization request cannot be sent.
+#' @keywords internal
+#' @noRd
+request_uri_par_conflict <- function(client) {
+  identical(client@request_object_mode, "request_uri") && isTRUE(client@provider@par_required)
+}
+
 #' Build authorization request parameters
 #'
 #' Creates the parameter set sent to the provider's authorization endpoint for
@@ -538,8 +561,7 @@ build_authorization_params <- function(
 
   # OIDC Core allows acr_values as a voluntary hint to the provider.
   racr <- oauth_client@required_acr_values %||% character(0)
-  acr <- extract_target_claims(oauth_client@claims, "id_token")[["acr"]]
-  specific_acr <- length(extract_requested_claim_values(acr)) > 0L
+  specific_acr <- client_requests_specific_acr(oauth_client)
   if (length(racr) > 0 && !specific_acr) {
     params[["acr_values"]] <- paste(racr, collapse = " ")
   }
@@ -995,10 +1017,7 @@ build_auth_url <- function(
     length(request_mode) == 1L &&
     !is.na(request_mode) &&
     identical(request_mode, "request_uri")
-  if (
-    isTRUE(request_uri_used) &&
-      isTRUE(oauth_client@provider@par_required)
-  ) {
+  if (request_uri_par_conflict(oauth_client)) {
     err_config(
       paste(
         "build_auth_url: request_object_mode = 'request_uri' cannot",
