@@ -385,6 +385,7 @@ select_candidate_jwks_for_encryption <- function(
   keys <- bind_jwks_rsa_algorithms(normalize_request_object_encryption_jwks(
     jwks_or_keys
   ))
+  keys <- Filter(function(key) jwk_is_compatible_with_jwe_alg(key, alg), keys)
   if (shared_signatures) {
     # Reserve unlabelled material eligible for verification for signatures,
     # including aliases with separate key IDs or usage restrictions.
@@ -476,13 +477,6 @@ select_candidate_jwks_for_encryption <- function(
       keys
     )
   }
-
-  keys <- Filter(
-    function(key) {
-      jwk_is_compatible_with_jwe_alg(key, alg)
-    },
-    keys
-  )
 
   Filter(
     function(key) {
