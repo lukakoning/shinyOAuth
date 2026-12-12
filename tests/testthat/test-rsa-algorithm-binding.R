@@ -159,3 +159,28 @@ test_that("RSA binding is rechecked when each signing operation runs", {
   expect_error(build_authorization_request_object(client, list(client_id = client@client_id)),
     "same RSA key material")
 })
+
+test_that("JAR encryption respects RSA aliases before use, kid and pin filtering", {
+  signing <- alias <- private_key_public_jwk(openssl::rsa_keygen(2048))
+  signing[["kid"]] <- "signing"
+  signing[["use"]] <- "sig"
+  alias[["kid"]] <- "alias"
+  alias[["use"]] <- "enc"
+  other <- private_key_public_jwk(openssl::rsa_keygen(2048))
+  other[["kid"]] <- "recipient"
+  other[["use"]] <- "enc"
+  for (alg in list("RS256", NULL)) {
+    signing[["alg"]] <- alg
+    keys <- list(signing, alias, other)
+    for (order in list(keys, rev(keys))) {
+      expect_length(select_candidate_jwks_for_encryption(
+        order, "RSA-OAEP", kid = "alias", pins = compute_jwk_thumbprint(alias),
+        shared_signatures = is.null(alg)
+      ), 0L)
+      candidates <- select_candidate_jwks_for_encryption(
+        order, "RSA-OAEP", shared_signatures = TRUE
+      )
+      expect_identical(candidates, list(other))
+    }
+  }
+})

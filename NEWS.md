@@ -43,6 +43,9 @@
 
 * API requests and provider settings
 
+  - Request Object encryption now respects a signing algorithm declared
+    under another key ID for the same RSA key. Providers that share a key
+    set should identify separate encryption keys with `use = "enc"`.
   - When a provider sends several `Cache-Control` headers, shinyOAuth
     now honors `no-store` and `no-cache` on any line when fetching keys.
   - A managed `$request(refresh = TRUE)` no longer reruns its reactive
