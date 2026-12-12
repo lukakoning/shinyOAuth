@@ -793,7 +793,7 @@ test_that("perform_resource_req accepts prebuilt DPoP httr2 requests", {
   expect_identical(seen[["idempotent"]], FALSE)
   expect_identical(seen[["nonce"]], "resource-nonce-1")
   expect_identical(seen[["authorization"]], "DPoP at-1")
-  expect_true(isTRUE(seen[["has_dpop"]]))
+  expect_false(seen[["has_dpop"]]) # Signed later by the HTTP attempt hook.
   expect_identical(seen[["method"]], "POST")
   expect_identical(seen[["url"]], "https://resource.example.com/api")
   expect_identical(seen[["x_from_req"]], "1")
@@ -811,13 +811,8 @@ test_that("perform_resource_req preserves original DPoP request body query and o
   seen[["htm"]] <- NULL
 
   local_mocked_bindings(
-    req_with_dpop_retry = function(
-      req,
-      client,
-      access_token = NULL,
-      idempotent = TRUE,
-      nonce = NULL
-    ) {
+    req_with_retry = function(req, idempotent = TRUE) {
+      req <- req[["shinyOAuth_prepare_attempt"]](req, 1L)
       dry <- httr2::req_dry_run(req, quiet = TRUE)
       proof_parts <- strsplit(
         test_request_headers(req)[["dpop"]],
@@ -840,9 +835,6 @@ test_that("perform_resource_req preserves original DPoP request body query and o
         headers = list("content-type" = "application/json"),
         body = charToRaw("{}")
       )
-    },
-    req_with_retry = function(...) {
-      fail("Bearer retry helper should not be called for DPoP")
     },
     .package = "shinyOAuth"
   )
