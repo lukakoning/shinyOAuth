@@ -1534,6 +1534,13 @@ oauth_client_validate <- function(self) {
     return("OAuthClient: provider must be an OAuthProvider object")
   }
 
+  if (is_valid_string(self@provider@par_url) && !is.null(self@endpoint_auth[["par"]])) {
+    par <- resolve_endpoint_auth_method(self@provider, "par", self@endpoint_auth[["par"]])
+    if (!is.null(par[["problem"]])) {
+      return(paste("OAuthClient: PAR", par[["problem"]]))
+    }
+  }
+
   # Require a non-empty client_id
   if (!is_valid_string(self@client_id)) {
     return("OAuthClient: client_id must be a non-empty string")
