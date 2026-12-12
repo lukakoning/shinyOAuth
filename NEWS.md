@@ -43,6 +43,9 @@
 
 * API requests and provider settings
 
+  - A managed `$request(refresh = TRUE)` no longer reruns its reactive
+    caller just because the request refreshed a token. This could send
+    the same write twice.
   - `oauth_provider_oidc()` now joins endpoint paths with one slash.
     A missing slash could send a request to the wrong host or tenant.
   - When a client requires tokens tied to a key (DPoP) or certificate (mTLS),
