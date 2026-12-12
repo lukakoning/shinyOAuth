@@ -52,6 +52,7 @@
     still appear active while the user was signed in.
   - The connection manager and single-client module now schedule proactive
     refresh before expiry even when the next poll would be too late.
+    The manager also wakes as soon as it can renew a short-lived replacement.
     With proactive refresh enabled, `refresh_lead_seconds` must be positive.
     The default remains 60 seconds.
   - Providers can grant more permissions than your app asks for. The first
