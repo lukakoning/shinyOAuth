@@ -20,6 +20,7 @@
 * API requests and provider settings
 
   - Fixed a bug that could send a DPoP POST request twice.
+  - Set `resource` only once, in `oauth_client()` or the provider settings.
   - shinyOAuth requires httr2 1.2.0 or later and supports redacted headers in
     httr2 1.4.0. Printed requests hide tokens and DPoP proofs. Form-encoded
     token responses and SMART launch queries preserve literal quotes.

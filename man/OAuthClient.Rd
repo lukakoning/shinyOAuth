@@ -334,7 +334,9 @@ refresh-consent scopes explicitly.}
 vector of absolute URIs to request audience-restricted tokens for one or
 more protected resources. Each value is sent as a repeated \code{resource}
 parameter on the authorization request, initial token exchange, and token
-refresh requests. Default is \code{character(0)}.}
+refresh requests. Default is \code{character(0)}. When configured, remove
+\code{resource} from provider \code{extra_auth_params} and \code{extra_token_params}.
+Defining it in both places raises a configuration error.}
 
 \item{claims}{Optional request for specific OIDC user information, beyond scopes.
 Default \code{NULL} sends no request. Supply a list with \code{userinfo} and/or
