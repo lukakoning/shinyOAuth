@@ -49,6 +49,9 @@
 
 * API requests and provider settings
 
+  - With Microsoft ID token validation off, all tenant formats now request
+    `openid` for automatic Graph profile retrieval. Disabling profile
+    retrieval too leaves the requested API scopes unchanged.
   - When using pushed authorization requests (PAR), `oauth_client()` now
     rejects authentication overrides that conflict with provider discovery.
   - Fixed missed DPoP nonce retries when an API sent a Bearer challenge
