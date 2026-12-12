@@ -266,7 +266,10 @@ OAuthConnection <- R6::R6Class(
     is_usable = function(target = NULL) {
       target <- token_target_name(private[[".client"]], target)
       tryCatch(
-        connection_record_status(token_target_select(private[["record"]](), target)) %in%
+        connection_record_status(
+          token_target_select(private[["record"]](), target),
+          observe_expiry = TRUE
+        ) %in%
           c("active", "limited"),
         error = function(...) FALSE
       )
@@ -568,7 +571,7 @@ OAuthConnection <- R6::R6Class(
             ) {
               "not_acquired"
             } else {
-              connection_record_status(selected)
+              connection_record_status(selected, observe_expiry = TRUE)
             },
             granted_scopes = if (is.null(token)) {
               character()

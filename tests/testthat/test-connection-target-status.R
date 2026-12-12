@@ -64,3 +64,69 @@ test_that("target status reads track each token without acquiring or refreshing"
     }
   )
 })
+
+test_that("time alone invalidates cached secondary status for both connection factories", {
+  local_options(shinyOAuth.skip_browser_token = TRUE)
+  now <- Sys.time()
+  local_mocked_bindings(Sys.time = function() now, .package = "base")
+  provider <- make_test_provider()
+  provider@token_target_mode <- "rfc8707"
+  client <- oauth_client(
+    provider, "app", "secret", redirect_uri = "https://app.example/callback",
+    scopes = c("read", "write", "extra"),
+    token_targets = list(
+      primary = list(resource = "urn:primary", scopes = c("read", "write")),
+      secondary = list(resource = "urn:secondary", scopes = "extra")
+    ), token_target_default = "primary"
+  )
+  calls <- 0L
+  local_mocked_bindings(req_with_retry = function(req, ...) {
+    calls <<- calls + 1L
+    httr2::response(req[["url"]], status = 200L,
+      headers = list("content-type" = "application/json"),
+      body = charToRaw(jsonlite::toJSON(list(
+        access_token = paste0("secondary-", calls), token_type = "Bearer",
+        expires_in = 100, scope = "extra"
+      ), auto_unbox = TRUE))
+    )
+  })
+  check <- function(current, session) {
+    force(current)
+    before <- calls
+    expect_true(current[["refresh"]](target = "secondary"))
+    summary <- shiny::reactive(current[["summary"]]("secondary")[["status"]])
+    usable <- shiny::reactive(current[["is_usable"]]("secondary"))
+    targets <- shiny::reactive(current[["targets"]]()[["secondary"]][["status"]])
+    expect_identical(summary(), "active")
+    expect_true(usable())
+    expect_identical(targets(), "active")
+    now <<- now + 101
+    session[["elapse"]](101000)
+    expect_identical(summary(), "expired")
+    expect_false(usable())
+    expect_identical(targets(), "expired")
+    expect_identical(calls, before + 1L)
+    expect_true(current[["refresh"]](target = "secondary"))
+    expect_identical(summary(), "active")
+    expect_true(usable())
+    expect_identical(targets(), "active")
+  }
+  shiny::testServer(
+    oauth_module_server,
+    args = list(id = "auth", client = client, auto_redirect = FALSE),
+    {
+      .accept_login_token(manager_test_token(), NULL)
+      check(values[["connection"]](), session)
+    }
+  )
+  fixture <- ordinary_manager_fixture(client)
+  shiny::testServer(
+    oauth_connections_server,
+    args = list(id = "health", manager = fixture[["manager"]]),
+    session = manager_test_session(manager_test_cookie(fixture)),
+    {
+      id <- manager_test_accept(controller)
+      check(connection(id), session)
+    }
+  )
+})
