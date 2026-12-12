@@ -22,17 +22,37 @@ test_that("the first three multiple-authorization chunks assemble a complete app
   ))
   env <- new.env(parent = asNamespace("shinyOAuth"))
   env[["library"]] <- function(...) invisible(NULL)
-  env[["runApp"]] <- function(appDir, ...) appDir
   # Supply the Shiny symbols normally attached by the first chunk's library().
   for (name in getNamespaceExports("shiny")) {
     env[[name]] <- getExportedValue("shiny", name)
   }
-  env[["runApp"]] <- function(appDir, ...) appDir
   app <- NULL
   for (chunk in chunks) {
     app <- eval(chunk, envir = env)
   }
   expect_s3_class(app, "shiny.appobj")
+  expect_equal(app[["options"]][["port"]], 8100)
   expect_true(is.function(env[["server"]]))
   expect_setequal(names(env[["clients"]]), c("a", "b"))
+})
+
+test_that("the usage guide loads as an app.R directory", {
+  path <- test_path("..", "..", "vignettes", "usage.Rmd")
+  skip_if_not(file.exists(path), "Vignette source unavailable")
+  lines <- readLines(path, warn = FALSE)
+  start <- match("## Minimal Shiny module example", lines)
+  start <- start + which(startsWith(lines[-seq_len(start)], "```{r"))[[1L]]
+  end <- start + which(lines[-seq_len(start)] == "```")[[1L]]
+  code <- lines[seq.int(start + 1L, end - 1L)]
+  expect_false("runApp" %in% all.names(parse(text = code)))
+  dir <- withr::local_tempdir()
+  writeLines(code, file.path(dir, "app.R"))
+  withr::local_envvar(c(
+    GITHUB_OAUTH_CLIENT_ID = "fixture",
+    GITHUB_OAUTH_CLIENT_SECRET = "fixture-secret"
+  ))
+  app <- shiny::as.shiny.appobj(dir)
+  expect_s3_class(app, "shiny.appobj")
+  expect_equal(app[["options"]][["port"]], 8100)
+  expect_false(app[["options"]][["launch.browser"]])
 })
