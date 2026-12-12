@@ -20,6 +20,8 @@
 
 * Sign-in and connections
 
+  - With `reauth_after_seconds`, OpenID Connect still requires a fresh
+    login after a denied sign-in or a refresh failure at the deadline.
   - `oauth_client()` now rejects malformed query values in `redirect_uri`
     before starting a sign-in that could never match the callback.
   - With `use_nonce = FALSE`, sign-in now rejects a validated ID token

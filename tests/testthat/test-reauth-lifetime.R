@@ -282,3 +282,86 @@ test_that("transaction max_age requires a validated ID token", {
     "ID token required"
   )
 })
+
+test_that("a verified denial preserves forced login in a new session", {
+  withr::local_options(list(shinyOAuth.skip_browser_token = FALSE))
+  cli <- make_test_client(use_nonce = TRUE)
+  args <- list(
+    id = "auth",
+    client = cli,
+    auto_redirect = FALSE,
+    reauth_after_seconds = 60
+  )
+  state <- browser <- NULL
+  shiny::testServer(oauth_module_server, args = args, {
+    values[["auth_started_at"]] <- as.numeric(Sys.time()) - 70
+    values[["token"]] <- OAuthToken(
+      access_token = "old",
+      expires_at = as.numeric(Sys.time()) + 600
+    )
+    session[["flushReact"]]()
+    url <- NULL
+    promises::then(values[["build_auth_url"]](), function(x) url <<- x)
+    browser <<- browser_ack[["token"]]
+    session[["setInputs"]](
+      shinyOAuth_sid = browser,
+      shinyOAuth_cookie_ack = list(requestId = browser_ack[["id"]])
+    )
+    poll_for_async(function() !is.null(url), session)
+    expect_identical(parse_query_param(url, "max_age"), "0")
+    state <<- parse_query_param(url, "state")
+  })
+  shiny::testServer(oauth_module_server, args = args, {
+    session[["flushReact"]]()
+    session[["setInputs"]](shinyOAuth_sid = browser)
+    values[[".process_query"]](paste0("?error=access_denied&state=", state))
+    expect_identical(values[["error"]], "access_denied")
+    url <- NULL
+    promises::then(values[["build_auth_url"]](), function(x) url <<- x)
+    session[["setInputs"]](
+      shinyOAuth_sid = browser_ack[["token"]],
+      shinyOAuth_cookie_ack = list(requestId = browser_ack[["id"]])
+    )
+    poll_for_async(function() !is.null(url), session)
+    expect_identical(parse_query_param(url, "max_age"), "0")
+  })
+})
+
+test_that("refresh failure across the login deadline still forces OIDC login", {
+  withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
+  cli <- make_test_client(use_nonce = TRUE)
+  shiny::testServer(
+    oauth_module_server,
+    args = list(
+      id = "auth",
+      client = cli,
+      auto_redirect = FALSE,
+      reauth_after_seconds = 60
+    ),
+    {
+      .accept_login_token(
+        OAuthToken(
+          access_token = "old",
+          refresh_token = "rt",
+          expires_at = as.numeric(Sys.time()) + 600
+        ),
+        NULL
+      )
+      session[["flushReact"]]()
+      current <- values[["connection"]]()
+      local_mocked_bindings(
+        refresh_token_dispatch = function(...) {
+          values[["auth_started_at"]] <- as.numeric(Sys.time()) - 70
+          stop("provider unavailable")
+        },
+        .package = "shinyOAuth"
+      )
+      expect_error(current[["refresh"]]())
+      expect_null(values[["token"]])
+      expect_identical(
+        parse_query_param(values[["build_auth_url"]](), "max_age"),
+        "0"
+      )
+    }
+  )
+})
