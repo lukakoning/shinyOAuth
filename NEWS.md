@@ -7,10 +7,11 @@
   - Fixed automatic refresh after signing in again. Saved connections now
     reopen even if permissions change order.
 
-* Managed sign-ins, connection checks, and token refreshes do less repeated
-  work. In apps where many users have saved connections, checking one user's
-  connections is also faster. Connections still check the current redirect
-  host policy and configured TLS files when read.
+* Sign-in and connections
+
+  - Checking saved connections is faster.
+  - The first automatic refresh no longer asks for extra permissions added by
+    the provider.
 
 * Authenticated API requests now support redacted header values set when
   building a request with httr2 1.4.0. If a header secret is no longer

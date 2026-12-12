@@ -40,6 +40,26 @@ authorization_retained_scopes <- function(client, token, requested) {
   )
 }
 
+# Even on the first ordinary refresh, provider-added permissions are evidence
+# only. If all scopes are provider defaults, omit scope and bound the response
+# by that evidence, just as on a replacement login.
+automatic_refresh_policy <- function(client, token, narrowed, requested) {
+  smart <- client_uses_smart_scopes(client)
+  if (smart && !narrowed) {
+    return(NULL)
+  }
+  extra <- authorization_extra_scopes(client, token)
+  if (!narrowed && !length(extra)) {
+    return(NULL)
+  }
+  scopes <- if (smart) {
+    smart_automatic_refresh_scopes(client, token, requested)
+  } else {
+    setdiff(token@granted_scopes, extra)
+  }
+  list(scopes = scopes, extra = extra)
+}
+
 # Launch hints retained for a future login need not be in the actual grant.
 # Only send one on refresh if the provider included it in its scope evidence.
 smart_automatic_refresh_scopes <- function(client, token, requested) {
