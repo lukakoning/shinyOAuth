@@ -1970,6 +1970,14 @@ oauth_module_server_impl <- function(
     # @return No return value; may redirect the browser and set
     #   `values[["auto_redirected"]]`.
     .initiate_login <- function(cookie_acknowledged = FALSE) {
+      generation <- auth_operations[["login_generation"]]
+      if (
+        !is.null(.managed) &&
+          !identical(generation, .managed[["login_generation"]]())
+      ) {
+        values[["pending_login"]] <- FALSE
+        return(invisible(FALSE))
+      }
       if (!cookie_acknowledged) {
         return(.with_fresh_browser_token(function() .initiate_login(TRUE)))
       }
@@ -1980,6 +1988,8 @@ oauth_module_server_impl <- function(
         if (
           !isTRUE(auth_operations[["session_active"]]) ||
             !identical(epoch, auth_operations[["epoch"]]) ||
+            (!is.null(.managed) &&
+              !identical(generation, .managed[["login_generation"]]())) ||
             .is_authenticated_now()
         ) {
           return(invisible(FALSE))
@@ -2007,6 +2017,11 @@ oauth_module_server_impl <- function(
       }
 
       .advance_auth_epoch()
+      if (!is.null(.managed)) {
+        auth_operations[["login_generation"]] <- .managed[[
+          "login_generation"
+        ]]()
+      }
       values[["pending_login"]] <- TRUE
       if (isTRUE(allow_skip_browser_token()) && !.has_browser_token()) {
         .set_browser_token()

@@ -333,12 +333,17 @@ connection_manager_subscribe <- function(manager, owner) {
     # module that first subscribes; the last subscriber releases it below.
     entry[["signal"]] <- shiny::withReactiveDomain(NULL, shiny::reactiveVal(0))
     entry[["subscribers"]] <- 0L
+    entry[["login_generation"]] <- 0
     signals[[owner]] <- entry
   }
   entry[["subscribers"]] <- entry[["subscribers"]] + 1L
   subscribed <- TRUE
   list(
     changed = entry[["signal"]],
+    login_generation = function() entry[["login_generation"]],
+    cancel_logins = function() {
+      entry[["login_generation"]] <- entry[["login_generation"]] + 1
+    },
     release = function() {
       if (subscribed) {
         subscribed <<- FALSE
@@ -571,7 +576,21 @@ connection_manager_controller <- function(
   }
   launch_queue <- new.env(parent = emptyenv())
   reauthorization_queue <- new.env(parent = emptyenv())
+  # Other sessions for this owner may disconnect while this session waits
+  # for the browser. Discard its queued parameters before the next login.
+  queued_generation <- subscription[["login_generation"]]()
+  login_generation <- function() {
+    current <- subscription[["login_generation"]]()
+    if (!identical(queued_generation, current)) {
+      for (queue in list(launch_queue, reauthorization_queue)) {
+        rm(list = ls(queue, all.names = TRUE), envir = queue)
+      }
+      queued_generation <<- current
+    }
+    current
+  }
   resume_launch <- function(id) {
+    login_generation()
     verified <- guard(touch = TRUE)
     if (!is_valid_string(id) || !grepl("^[A-Za-z0-9_-]{32}$", id)) {
       err_input("Invalid SMART continuation")
@@ -630,6 +649,7 @@ connection_manager_controller <- function(
     context
   }
   prepare <- function(client_name) {
+    login_generation()
     verified <- guard(touch = TRUE)
     client <- client_for(client_name, check = FALSE)
     fingerprint <- check_client_fingerprint(client_name, client)
@@ -1655,16 +1675,13 @@ connection_manager_controller <- function(
     cleanup_records(list(changed[["previous"]]), revoke)[[1L]]
   }
   cancel_owner_pending <- function() {
+    subscription[["cancel_logins"]]()
+    login_generation()
     for (id in ls(state[["launches"]], all.names = TRUE)) {
       if (identical(state[["launches"]][[id]][["owner"]], owner[["id"]])) {
         rm(list = id, envir = state[["launches"]])
       }
     }
-    rm(list = ls(launch_queue, all.names = TRUE), envir = launch_queue)
-    rm(
-      list = ls(reauthorization_queue, all.names = TRUE),
-      envir = reauthorization_queue
-    )
     for (id in ls(state[["pending"]], all.names = TRUE)) {
       pending <- state[["pending"]][[id]]
       if (identical(pending[["initiating_owner"]], owner[["id"]])) {
@@ -1673,6 +1690,7 @@ connection_manager_controller <- function(
     }
   }
   reauthorize <- function(id) {
+    login_generation()
     record <- read(id, touch = TRUE)
     client_name <- record[["stored"]][["client"]]
     if (identical(record[["client"]]@smart[["launch"]], "ehr")) {
@@ -1771,6 +1789,7 @@ connection_manager_controller <- function(
   hooks <- function(client_name) {
     client_for(client_name)
     list(
+      login_generation = login_generation,
       prepare = function() prepare(client_name),
       prepared = if (identical(manager[["callback_policy"]], "shared_routes")) {
         function(prepared, context) {
