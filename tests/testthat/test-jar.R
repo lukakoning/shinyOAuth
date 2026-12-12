@@ -1826,7 +1826,7 @@ test_that("max_age uses its canonical name across authorization transports", {
       }
       client <- make_jar_test_client(
         provider = make_jar_test_provider(
-          extra_auth_params = stats::setNames(list("300"), spelling),
+          extra_auth_params = stats::setNames(list("100000"), spelling),
           par_url = if (uses_par) "https://example.com/par" else NA_character_
         ),
         request_object_mode = mode
@@ -1853,12 +1853,17 @@ test_that("max_age uses its canonical name across authorization transports", {
         names(fields)[tolower(trimws(names(fields))) == "max_age"],
         "max_age"
       )
-      expect_equal(as.numeric(fields[["max_age"]]), 300)
+      if (mode == "parameters") {
+        expect_identical(fields[["max_age"]], "100000")
+      } else {
+        expect_true(is.numeric(fields[["max_age"]]))
+        expect_equal(fields[["max_age"]], 100000)
+      }
       state <- shinyOAuth:::state_decrypt_gcm(
         fields[["state"]],
         key = client@state_key
       )
-      expect_equal(state[["max_age"]], 300)
+      expect_equal(state[["max_age"]], 100000)
     }
   }
 })

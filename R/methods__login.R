@@ -1220,6 +1220,17 @@ build_auth_url <- function(
     ))
   }
 
+  # Request Objects above carry a JSON number. Plain OAuth fields need
+  # decimal seconds, independent of R's scipen and OutDec settings.
+  if (!is.null(params[["max_age"]])) {
+    params[["max_age"]] <- format(
+      params[["max_age"]],
+      scientific = FALSE,
+      trim = TRUE,
+      decimal.mark = ".",
+      digits = 15
+    )
+  }
   if (isTRUE(par_used)) {
     par_started_at <- as.numeric(Sys.time())
     par_resp <- push_authorization_request(
