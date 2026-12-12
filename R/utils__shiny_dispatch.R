@@ -206,6 +206,7 @@ async_dispatch <- function(expr, args, .timeout = NULL, otel_context = NULL) {
     }
     list(
       .shinyOAuth_async_wrapped = TRUE,
+      dpop_state = .(if (!is.null(args[["dpop_state"]])) quote(dpop_state)),
       value = .async_value,
       warnings = .async_warnings,
       messages = .async_messages
@@ -276,6 +277,7 @@ replay_async_conditions <- function(result) {
     is.list(result) &&
       isTRUE(result[[".shinyOAuth_async_wrapped"]])
   ) {
+    merge_dpop_worker_nonce(result[["dpop_state"]])
     if (!isFALSE(getOption("shinyOAuth.replay_async_conditions", TRUE))) {
       for (m in result[["messages"]]) {
         message(m)

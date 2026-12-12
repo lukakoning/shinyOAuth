@@ -2042,6 +2042,9 @@ dispatch_token_async <- function(
       expr = quote({
         .ns <- asNamespace("shinyOAuth")
         .fn <- get(function_name, envir = .ns, inherits = FALSE)
+        if (!is.null(dpop_state)) {
+          attr(call_args[["oauth_client"]], "shinyOAuth.dpop_nonce") <- dpop_state
+        }
         .ns[["with_trace_id"]](captured_trace_id, {
           .ns[["with_async_options"]](captured_async_options, {
             .ns[["with_async_session_context"]](captured_shiny_session, {
@@ -2062,6 +2065,9 @@ dispatch_token_async <- function(
       args = list(
         function_name = function_name,
         call_args = call_args,
+        dpop_state = if (function_name == "refresh_token_impl") {
+          dpop_worker_nonce(client, call_args[["token"]])
+        },
         captured_trace_id = captured_trace_id,
         captured_async_options = captured_async_options,
         captured_shiny_session = captured_shiny_session

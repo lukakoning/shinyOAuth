@@ -4251,6 +4251,9 @@ oauth_module_server_impl <- function(
                           async_dispatch(
                             expr = quote({
                               .ns <- asNamespace("shinyOAuth")
+                              if (!is.null(dpop_state)) {
+                                attr(client_for_worker, "shinyOAuth.dpop_nonce") <- dpop_state
+                              }
                               # Restore shinyOAuth.* options in the async worker
                               .ns[["with_trace_id"]](captured_trace_id, {
                                 .ns[["with_async_options"]](
@@ -4281,6 +4284,7 @@ oauth_module_server_impl <- function(
                               captured_async_options = captured_async_options,
                               captured_shiny_session = captured_shiny_session,
                               client_for_worker = client_for_worker,
+                              dpop_state = dpop_worker_nonce(client),
                               code = code,
                               state = state,
                               captured_browser_token = captured_browser_token,
