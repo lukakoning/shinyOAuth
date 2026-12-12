@@ -256,26 +256,18 @@ resolve_endpoint_auth_method <- function(
   if (length(methods) && !method %in% methods) {
     # The token request always uses the registered method. Only secondary
     # endpoints can select another supported method for their own request.
-    if (endpoint == "token" || style == "public") {
-      return(list(
-        style = style,
-        problem = paste(style, "authentication method is not advertised")
-      ))
-    }
-    if (
+    can_use_secret <- endpoint != "token" &&
       is.null(override[["token_auth_style"]]) &&
-        "client_secret_basic" %in% methods
-    ) {
+      (is.null(client) ||
+        is_valid_string(override[["client_secret"]] %||% client@client_secret))
+    if (can_use_secret && "client_secret_basic" %in% methods) {
       style <- "header"
-    } else if (
-      is.null(override[["token_auth_style"]]) &&
-        "client_secret_post" %in% methods
-    ) {
+    } else if (can_use_secret && "client_secret_post" %in% methods) {
       style <- "body"
     } else {
       return(list(
         style = style,
-        problem = "authentication method is not advertised"
+        problem = paste(style, "authentication method is not advertised")
       ))
     }
   }
