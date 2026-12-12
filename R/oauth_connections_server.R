@@ -12,9 +12,11 @@
 #'   transport. Owner checks and store mutations stay in the original R process.
 #' @param refresh_proactively Refresh before expiry when a refresh credential is
 #'   available. Otherwise the manager attempts refresh at expiry.
-#' @param refresh_lead_seconds Non-negative number of seconds before expiry used
-#'   for proactive refresh. Background checks never extend owner inactivity limits.
-#' @param refresh_check_interval_ms Positive polling interval in milliseconds, at
+#' @param refresh_lead_seconds Seconds before expiry to attempt proactive refresh.
+#'   Must be positive when proactive refresh is enabled. The manager checks
+#'   earlier than the next poll if a refresh is due sooner. Background checks
+#'   never extend owner inactivity limits.
+#' @param refresh_check_interval_ms Maximum polling interval in milliseconds, at
 #'   least 100. Safely retryable automatic refresh failures wait at least 30 seconds
 #'   across all connections sharing the same refresh credential and registration;
 #'   an uncertain refresh requires reconnecting.
@@ -121,6 +123,7 @@ oauth_connections_server <- function(
       length(refresh_lead_seconds) != 1L ||
       !is.finite(refresh_lead_seconds) ||
       refresh_lead_seconds < 0 ||
+      (refresh_proactively && refresh_lead_seconds == 0) ||
       !is.numeric(refresh_check_interval_ms) ||
       length(refresh_check_interval_ms) != 1L ||
       !is.finite(refresh_check_interval_ms) ||
@@ -261,7 +264,7 @@ oauth_connections_server <- function(
     })
     shiny::observe({
       controller[["changed"]]()
-      shiny::invalidateLater(refresh_check_interval_ms, session)
+      wake_ms <- refresh_check_interval_ms
       rows <- tryCatch(controller[["poll"]](), error = function(...) NULL)
       if (!is.null(rows)) {
         retained <- vapply(
@@ -303,9 +306,18 @@ oauth_connections_server <- function(
         if (
           identical(record[["status"]], "active") &&
             isTRUE(record[["refreshable"]]) &&
-            !is.na(record[["refresh_at"]]) &&
-            record[["refresh_at"]] <= now + lead
+            is.finite(record[["refresh_at"]])
         ) {
+          remaining <- record[["refresh_at"]] - lead - now
+          if (remaining > 0) {
+            if (refresh_proactively) {
+              wake_ms <- min(
+                wake_ms,
+                shiny_timer_delay_ms(remaining, minimum_ms = 1)
+              )
+            }
+            next
+          }
           result <- tryCatch(
             controller[["refresh"]](
               record[["stored"]][["id"]],
@@ -319,6 +331,7 @@ oauth_connections_server <- function(
           }
         }
       }
+      shiny::invalidateLater(wake_ms, session)
     })
     list(
       connect = function(client_name) {
