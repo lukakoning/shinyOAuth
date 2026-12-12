@@ -207,7 +207,10 @@ client_bearer_req <- function(
 #' @description
 #' Send an authenticated API request on the user's behalf and return an
 #' [httr2] response. Pass the token from login and the API URL, then read the
-#' response with [httr2::resp_body_json()] or another httr2 response helper.
+#' response after checking its status and content type. For JSON, parse the
+#' response as literal text with
+#' `jsonlite::parse_json(httr2::resp_body_string(response), simplifyVector = FALSE)`.
+#' This prevents malformed responses from being interpreted as paths or URLs.
 #'
 #' @details
 #' The package applies its URL policy, timeouts and redirect defaults. It supports

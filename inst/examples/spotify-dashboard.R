@@ -112,7 +112,11 @@ spotify_get <- function(token, path, query = list()) {
     stop(msg, call. = FALSE)
   }
 
-  httr2::resp_body_json(resp, simplifyVector = FALSE)
+  httr2::resp_check_content_type(resp, "application/json", valid_suffix = "json")
+  jsonlite::parse_json(
+    httr2::resp_body_string(resp, "UTF-8"),
+    simplifyVector = FALSE
+  )
 }
 
 # Specialized helper for endpoints that may return 204 (e.g., currently-playing)
@@ -131,7 +135,11 @@ spotify_get_maybe_empty <- function(token, path, query = list()) {
     stop(msg, call. = FALSE)
   }
 
-  httr2::resp_body_json(resp, simplifyVector = FALSE)
+  httr2::resp_check_content_type(resp, "application/json", valid_suffix = "json")
+  jsonlite::parse_json(
+    httr2::resp_body_string(resp, "UTF-8"),
+    simplifyVector = FALSE
+  )
 }
 
 # Fetch top tracks and artists (short_term: last 4 weeks)

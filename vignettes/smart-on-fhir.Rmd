@@ -155,7 +155,11 @@ server <- function(input, output, session) {
     data <- tryCatch({
       response <- smart_patient(connection)
       httr2::resp_check_status(response)
-      httr2::resp_body_json(response, simplifyVector = FALSE)
+      httr2::resp_check_content_type(response, "application/json", valid_suffix = "json")
+      jsonlite::parse_json(
+        httr2::resp_body_string(response, "UTF-8"),
+        simplifyVector = FALSE
+      )
     }, error = function(e) NULL)
     list(connection_id = connection[["id"]], revision = context[["revision"]], data = data)
   })
@@ -216,7 +220,11 @@ observeEvent(input[["search"]], {
       configure = function(req) httr2::req_headers(req, Accept = "application/fhir+json")
     )
     httr2::resp_check_status(response)
-    bundle <- httr2::resp_body_json(response, simplifyVector = FALSE)
+    httr2::resp_check_content_type(response, "application/json", valid_suffix = "json")
+    bundle <- jsonlite::parse_json(
+      httr2::resp_body_string(response, "UTF-8"),
+      simplifyVector = FALSE
+    )
     # Process bundle[["entry"]] here, associating data with this ID and revision.
     showNotification("Observation search completed.")
   }, error = function(e) {
