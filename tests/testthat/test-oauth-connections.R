@@ -257,11 +257,15 @@ test_that("connection requests preserve DPoP binding and redact transport failur
   token <- connection_test_token(scopes = "read")
   token@token_type <- "DPoP"
   record <- list(client = client, token = token)
+  sent <- NULL
   local_mocked_bindings(
-    req_with_dpop_retry = function(req, ...) req,
+    req_perform_bounded = function(req) {
+      sent <<- req
+      httr2::response(url = req[["url"]], status_code = 200L)
+    },
     .package = "shinyOAuth"
   )
-  req <- connection_record_request(
+  connection_record_request(
     record,
     "api",
     "records",
@@ -270,11 +274,11 @@ test_that("connection requests preserve DPoP binding and redact transport failur
     "read"
   )
   expect_identical(
-    test_request_headers(req)[["authorization"]],
+    test_request_headers(sent)[["authorization"]],
     "DPoP synthetic-access"
   )
-  expect_true(nzchar(test_request_headers(req)[["dpop"]]))
-  expect_false(req[["options"]][["followlocation"]])
+  expect_true(is_valid_string(test_request_headers(sent)[["dpop"]]))
+  expect_false(sent[["options"]][["followlocation"]])
   local_mocked_bindings(
     perform_resource_req = function(...) {
       stop("synthetic-patient synthetic-access")

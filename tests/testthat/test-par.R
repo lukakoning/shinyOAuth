@@ -237,7 +237,7 @@ test_that("PAR attaches DPoP proof and retries once on nonce challenge", {
   retry_count <- 0L
 
   local_mocked_bindings(
-    req_with_retry = function(req, ...) {
+    req_perform_bounded = function(req) {
       retry_count <<- retry_count + 1L
       proof <- test_request_headers(req)[["dpop"]]
       proofs <<- c(proofs, proof %||% NA_character_)
@@ -270,7 +270,7 @@ test_that("PAR attaches DPoP proof and retries once on nonce challenge", {
 
   expect_match(auth_url, "request_uri=")
   expect_identical(retry_count, 2L)
-  expect_true(all(vapply(proofs, nzchar, logical(1))))
+  expect_true(all(vapply(proofs, is_valid_string, logical(1))))
 
   first_payload <- jsonlite::fromJSON(
     shinyOAuth:::base64url_decode(strsplit(proofs[[1]], ".", fixed = TRUE)[[
