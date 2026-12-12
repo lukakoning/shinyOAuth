@@ -1169,7 +1169,7 @@ connection_manager_controller <- function(
         record[["token"]]
       )
       scopes <- if (client_uses_smart_scopes(record[["client"]])) {
-        authorization_retained_scopes(
+        smart_automatic_refresh_scopes(
           record[["client"]],
           record[["token"]],
           record[["authorization_scopes"]]
