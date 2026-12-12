@@ -1923,3 +1923,18 @@ test_that("a specific ID token acr claim replaces the voluntary hint", {
     expect_identical(params[["claims"]][["id_token"]][["acr"]][["values"]], list("silver"))
   }
 })
+
+test_that("OIDC request_uri publishers may bind the published object by hash", {
+  client <- make_jar_test_client(request_object_mode = "request_uri")
+  prepare <- function(base, match) {
+    prepare_call(client, valid_browser_token(), request_uri_publisher = function(request_object, ...) {
+      bytes <- charToRaw(if (match) request_object else "other")
+      paste0(base, "#", base64url_encode(openssl::sha256(bytes)))
+    })
+  }
+  endpoint <- "https://app.example/request"
+  url <- prepare(endpoint, TRUE)
+  expect_match(parse_query_param(url, "request_uri", decode = TRUE), "#[a-zA-Z0-9_-]{43}$")
+  expect_error(prepare(endpoint, FALSE), "digest")
+  expect_error(prepare("http://app.example/request", TRUE), "HTTPS|not allowed")
+})
