@@ -55,7 +55,8 @@ expiry when a refresh token is available. Default \code{FALSE}. The module
 schedules refresh at approximately \code{expires_at - refresh_lead_seconds}.}
 
 \item{refresh_lead_seconds}{Number of seconds before expiry to attempt
-proactive refresh (default: 60). An already running refresh, including one
+proactive refresh (default 60). Supply a positive lead when proactive
+refresh is enabled. An already running refresh, including one
 requested on demand, has this many seconds plus 5 after access-token expiry
 to finish before the module clears the authorization. This grace period
 never extends \code{reauth_after_seconds}.}

@@ -598,7 +598,8 @@ module_proactive_refresh <- function(
       if (remaining > 0) {
         wake <- shiny_timer_delay_ms(
           remaining,
-          buffer_seconds = stats::runif(1, 0, 1)
+          buffer_seconds = stats::runif(1, 0, min(1, lead / 2)),
+          minimum_ms = 1
         )
       } else {
         next_attempt <- max(

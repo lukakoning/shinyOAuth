@@ -100,7 +100,8 @@
 #'   schedules refresh at approximately `expires_at - refresh_lead_seconds`.
 #'
 #' @param refresh_lead_seconds Number of seconds before expiry to attempt
-#'  proactive refresh (default: 60). An already running refresh, including one
+#'  proactive refresh (default 60). Supply a positive lead when proactive
+#'  refresh is enabled. An already running refresh, including one
 #'  requested on demand, has this many seconds plus 5 after access-token expiry
 #'  to finish before the module clears the authorization. This grace period
 #'  never extends `reauth_after_seconds`.
@@ -332,6 +333,9 @@ oauth_module_server_impl <- function(
     err_input(
       "`refresh_lead_seconds` must be a single non-negative number."
     )
+  }
+  if (refresh_proactively && refresh_lead_seconds == 0) {
+    err_input("Use positive refresh_lead_seconds or disable refresh_proactively.")
   }
   if (
     !(is.numeric(refresh_check_interval) &&
@@ -4820,6 +4824,8 @@ oauth_module_server_impl <- function(
           if (is.finite(exp) && !is.na(exp)) {
             if (now >= exp) {
               values[["token_stale"]] <- TRUE
+            } else {
+              wake_ms <- min(wake_ms, shiny_timer_delay_ms(exp - now, minimum_ms = 1))
             }
           }
         }
