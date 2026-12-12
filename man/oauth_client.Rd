@@ -376,8 +376,9 @@ error.
 }}
 
 \item{claims_validation}{What to do if requested claims are missing or have
-unexpected values: \code{"warn"} continues with a warning, \code{"strict"} stops
-login, and \code{"none"} skips the check. When omitted, \code{\link[=oauth_client]{oauth_client()}} uses
+unexpected values. \code{"warn"} continues with a warning, \code{"strict"} stops
+login, refresh or \code{\link[=get_userinfo]{get_userinfo()}}, and \code{"none"} skips the check.
+When omitted, \code{\link[=oauth_client]{oauth_client()}} uses
 \code{"warn"} if \code{claims} includes \code{essential = TRUE}, \code{value}, or \code{values}
 requirements, and \code{"none"} otherwise. Checks on \code{claims[["id_token"]]} require
 ID token validation (\code{id_token_validation = TRUE} or \code{use_nonce = TRUE}).
