@@ -1,3 +1,37 @@
+test_that("a retained login invalidates cached primary status at expiry", {
+  local_options(shinyOAuth.skip_browser_token = TRUE)
+  now <- Sys.time()
+  local_mocked_bindings(Sys.time = function() now, .package = "base")
+  calls <- 0L
+  local_mocked_bindings(req_with_retry = function(...) {
+    calls <<- calls + 1L
+  })
+  shiny::testServer(
+    oauth_module_server,
+    args = list(
+      id = "auth",
+      client = make_test_client(),
+      auto_redirect = FALSE,
+      indefinite_session = TRUE
+    ),
+    {
+      token <- manager_test_token()
+      token@expires_at <- as.numeric(now) + 100
+      .accept_login_token(token, NULL)
+      current <- values[["connection"]]()
+      status <- shiny::reactive(current[["summary"]]()[["status"]])
+      usable <- shiny::reactive(current[["is_usable"]]())
+      expect_identical(status(), "active")
+      expect_true(usable())
+      now <<- now + 101
+      session[["elapse"]](101000)
+      expect_identical(status(), "expired")
+      expect_false(usable())
+      expect_identical(calls, 0L)
+    }
+  )
+})
+
 test_that("target status reads track each token without acquiring or refreshing", {
   local_options(shinyOAuth.skip_browser_token = TRUE)
   provider <- make_test_provider()
