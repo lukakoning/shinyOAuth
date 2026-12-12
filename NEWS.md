@@ -65,6 +65,9 @@
 
 * API requests and provider settings
 
+  - Signed authorization responses (JARM) now follow the same RSA key
+    rules when the provider sets the response mode. Use a separate RSA
+    key to decrypt responses if your app also signs requests.
   - Background token refreshes now use the latest DPoP nonce, including
     when an app switches between workers and the main R process.
   - `perform_resource_req()` now signs one DPoP proof per HTTP attempt,

@@ -955,6 +955,12 @@ validate_jarm_response <- function(
       )
     }
 
+    check_client_rsa_algorithm(
+      oauth_client,
+      encryption_config[["private_key"]],
+      outer_alg,
+      "JARM decryption"
+    )
     decrypted <- tryCatch(
       jwe_compact_decrypt(
         response,

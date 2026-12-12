@@ -252,7 +252,7 @@ client_rsa_signature_algorithms <- function(client, current = character()) {
       provider@userinfo_allowed_algs %||% provider@allowed_algs
     },
     if (
-      isTRUE(client@response_mode %in% c("jwt", "query.jwt", "form_post.jwt"))
+      !is.null(resolve_jarm_callback_transport(client))
     ) {
       resolve_authorization_response_signing_alg(client)
     }
