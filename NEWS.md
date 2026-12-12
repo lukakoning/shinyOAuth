@@ -58,6 +58,8 @@
 
 * API requests and provider settings
 
+  - The Microsoft example now reports a missing refresh token correctly
+    when its value is `NA`.
   - Corrected the RFC 10070 example to keep the issuer as the audience
     when using a separate revocation key.
   - OpenID Connect `request_uri` publishers can now include a SHA-256
