@@ -302,6 +302,10 @@ embedded app preview.
    provider. In the minimal example this is the app URL. With a dedicated route
    such as `/callback`, retain that callback path in the registration, but
    open the app's entry URL to start login.
+4. For a nested callback such as `/portal/auth/callback`, set
+   `app_base_path = "/portal/"` in `oauth_ui()` or `oauth_form_post_ui()`
+   and pass `uiPattern = ".*"` to `shiny::shinyApp()`. This lets Shiny
+   serve the callback page and load its scripts on reload.
 
 ### Multiple R processes
 

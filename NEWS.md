@@ -20,7 +20,8 @@
 
   - `disconnect_all()` now cancels sign-ins and reauthorizations still
     waiting for a browser cookie, including those started in another tab.
-  - Fixed missing Shiny scripts on callback paths such as `/auth/callback`.
+  - Fixed missing Shiny scripts when opening or reloading a nested callback
+    such as `/auth/callback`.
     For apps hosted under `/portal/`, set the new `app_base_path = "/portal/"`
     argument in `oauth_ui()` or `oauth_form_post_ui()`.
   - To catch configuration errors before sign-in, the UI now checks custom
