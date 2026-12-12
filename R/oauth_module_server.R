@@ -1711,14 +1711,6 @@ oauth_module_server_impl <- function(
     # @return Authorization URL string, or `NA_character_` after recording a
     #   module error.
     .build_auth_url <- function(.authorization_request = FALSE) {
-      if (
-        !isTRUE(.authorization_request) &&
-          identical(client@authorization_method, "POST")
-      ) {
-        err_config(
-          "POST authorization requires request_login(); build_auth_url() returns a URL only"
-        )
-      }
       if (.is_authenticated_now()) {
         .warn_about_authenticated_login_request("build_auth_url")
         return(NA_character_)
@@ -2050,6 +2042,11 @@ oauth_module_server_impl <- function(
     # @return Authorization URL string, or `NA_character_` after recording a
     #   module error.
     values[["build_auth_url"]] <- function() {
+      if (identical(client@authorization_method, "POST")) {
+        err_config(
+          "POST authorization requires request_login(); build_auth_url() returns a URL only"
+        )
+      }
       if (!.is_authenticated_now()) {
         .advance_auth_epoch()
       }
