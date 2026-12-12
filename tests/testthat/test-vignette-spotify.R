@@ -44,7 +44,6 @@ test_that("Spotify vignette clears cached data when authorization or scopes chan
     env[[name]] <- getExportedValue("shiny", name)
   }
   env[["library"]] <- function(...) invisible(NULL)
-  env[["runApp"]] <- function(appDir, ...) appDir
   env[["oauth_module_server"]] <- function(...) {
     oauth_module_server(..., auto_redirect = FALSE)
   }
@@ -52,7 +51,9 @@ test_that("Spotify vignette clears cached data when authorization or scopes chan
     SPOTIFY_OAUTH_CLIENT_ID = "fixture-client",
     SPOTIFY_OAUTH_CLIENT_SECRET = "fixture-secret"
   ))
-  eval(parse(text = lines[seq.int(start + 1L, end - 1L)]), env)
+  app <- eval(parse(text = lines[seq.int(start + 1L, end - 1L)]), env)
+  expect_s3_class(app, "shiny.appobj")
+  expect_equal(app[["options"]][["port"]], 8100)
 
   requests <- 0L
   local_mocked_bindings(

@@ -22,6 +22,8 @@
 
 * Sign-in and connections
 
+  - The GitHub, Spotify, SMART and multiple-account examples now work
+    as `app.R` files without starting a second Shiny server.
   - The token examples now use the connection's `$refresh()` method so the
     module keeps the latest refresh token when the provider rotates it.
   - The sign-in expiry grace period now also applies when a synchronous

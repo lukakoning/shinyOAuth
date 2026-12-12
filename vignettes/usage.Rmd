@@ -97,7 +97,7 @@ server <- function(input, output, session) {
   })
 }
 
-runApp(shinyApp(ui, server), port = 8100, launch.browser = FALSE)
+shinyApp(ui, server, options = list(port = 8100, launch.browser = FALSE))
 ```
 
 The browser opens GitHub's login or permission page, then returns to your app
