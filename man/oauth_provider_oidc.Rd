@@ -23,7 +23,10 @@ oauth_provider_oidc(
 \arguments{
 \item{name}{Friendly name for the provider}
 
-\item{base_url}{Base URL for OIDC endpoints}
+\item{base_url}{Base URL for OIDC endpoints, without a query or fragment.
+Paths are appended with one slash, even if the base includes a tenant
+path. Each endpoint path may start with a slash. Set \code{userinfo_path}
+or \code{introspection_path} to \code{NULL} to omit that endpoint.}
 
 \item{auth_path}{Authorization endpoint path (default: "/authorize")}
 

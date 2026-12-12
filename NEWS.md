@@ -39,6 +39,8 @@
 
 * API requests and provider settings
 
+  - `oauth_provider_oidc()` now joins endpoint paths with one slash.
+    A missing slash could send a request to the wrong host or tenant.
   - When a client requires tokens tied to a key (DPoP) or certificate (mTLS),
     `$access_token()` now fails before fetching a token it cannot export.
     Previously, a failed call could replace the refresh token shared by

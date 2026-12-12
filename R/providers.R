@@ -18,7 +18,10 @@
 #' default paths must match the service you are using.
 #'
 #' @param name Friendly name for the provider
-#' @param base_url Base URL for OIDC endpoints
+#' @param base_url Base URL for OIDC endpoints, without a query or fragment.
+#'   Paths are appended with one slash, even if the base includes a tenant
+#'   path. Each endpoint path may start with a slash. Set `userinfo_path`
+#'   or `introspection_path` to `NULL` to omit that endpoint.
 #' @param auth_path Authorization endpoint path (default: "/authorize")
 #' @param token_path Token endpoint path (default: "/token")
 #' @param userinfo_path User info endpoint path (default: "/userinfo")
@@ -59,12 +62,28 @@ oauth_provider_oidc <- function(
   token_auth_style = "header",
   issuer = base_url
 ) {
+  if (!is_valid_string(base_url) || grepl("[?#]", base_url)) {
+    err_input("`base_url` must be a URL without a query or fragment.")
+  }
   endpoint_base_url <- sub("/+$", "", base_url)
+  endpoint <- function(path, name, optional = FALSE) {
+    if (optional && (is.null(path) || identical(path, NA_character_))) {
+      return(NA_character_)
+    }
+    if (
+      !is_valid_string(path) ||
+        grepl("^(//|[A-Za-z][A-Za-z0-9+.-]*:)|[[:space:]#\\\\]", path) ||
+        startsWith(path, "?")
+    ) {
+      err_input(sprintf("`%s` must be an endpoint path.", name))
+    }
+    paste0(endpoint_base_url, "/", sub("^/", "", path))
+  }
 
-  auth_url <- paste0(endpoint_base_url, auth_path)
-  token_url <- paste0(endpoint_base_url, token_path)
-  userinfo_url <- paste0(endpoint_base_url, userinfo_path)
-  introspection_url <- paste0(endpoint_base_url, introspection_path)
+  auth_url <- endpoint(auth_path, "auth_path")
+  token_url <- endpoint(token_path, "token_path")
+  userinfo_url <- endpoint(userinfo_path, "userinfo_path", TRUE)
+  introspection_url <- endpoint(introspection_path, "introspection_path", TRUE)
 
   oauth_provider(
     name = name,

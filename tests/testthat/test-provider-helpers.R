@@ -448,6 +448,62 @@ test_that("oauth_provider_oidc normalizes endpoint joins and preserves its issue
   expect_identical(p@issuer, "https://auth.example.com/")
 })
 
+test_that("OIDC endpoint paths stay under the configured host and tenant", {
+  for (base in c(
+    "https://auth.example.com",
+    "https://auth.example.com/tenant"
+  )) {
+    for (suffix in c("", "/")) {
+      for (prefix in c("", "/")) {
+        path <- paste0(prefix, "oauth/endpoint")
+        p <- oauth_provider_oidc(
+          "example",
+          paste0(base, suffix),
+          path,
+          path,
+          path,
+          path
+        )
+        expect_identical(p@issuer, paste0(base, suffix))
+        for (url in c(
+          p@auth_url,
+          p@token_url,
+          p@userinfo_url,
+          p@introspection_url
+        )) {
+          expect_identical(url, paste0(base, "/oauth/endpoint"))
+        }
+      }
+    }
+  }
+
+  base <- "https://auth.example.com/"
+  for (path in list(
+    "",
+    NA_character_,
+    NULL,
+    "//other",
+    "https://other",
+    "?x",
+    "a#b",
+    "a\\b",
+    c("a", "b")
+  )) {
+    expect_error(
+      oauth_provider_oidc("example", base, token_path = path),
+      "token_path"
+    )
+  }
+  p <- oauth_provider_oidc(
+    "example",
+    base,
+    userinfo_path = NULL,
+    introspection_path = NA_character_
+  )
+  expect_true(is.na(p@userinfo_url))
+  expect_true(is.na(p@introspection_url))
+})
+
 test_that("oauth_provider_oidc accepts an issuer separate from the endpoint base", {
   p <- oauth_provider_oidc(
     name = "test-oidc-explicit-issuer",
