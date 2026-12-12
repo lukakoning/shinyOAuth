@@ -368,6 +368,10 @@ oauth_provider_oidc_discover <- function(
 
   discovery_problems <- character()
   if (!.oauth_only) {
+    if (isFALSE(disc[["claims_parameter_supported"]])) {
+      discovery_problems[["claims_parameter_supported"]] <-
+        "The provider advertises no support for the OIDC claims parameter"
+    }
     allowed_algs <- .discover_negotiate_algs(allowed_algs, disc)
     if (!length(allowed_algs)) {
       problem <- "No supported ID token signing algorithms found via OIDC discovery"
