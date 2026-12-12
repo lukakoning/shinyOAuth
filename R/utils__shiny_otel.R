@@ -31,6 +31,8 @@ capture_async_options <- function() {
   # Filter to only shinyOAuth.* options
   shinyoauth_names <- grep("^shinyOAuth\\.", names(all_opts), value = TRUE)
   opts <- all_opts[shinyoauth_names]
+  # Reused workers must not inherit another deployment's JWT inspection policy.
+  opts[["shinyOAuth.access_token_cnf"]] <- getOption("shinyOAuth.access_token_cnf", "opaque")
   # Capture relevant OpenTelemetry env vars as internal metadata so async
   # workers inherit the parent session's telemetry configuration rather than
   # the ambient shell environment.

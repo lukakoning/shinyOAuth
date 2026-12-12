@@ -1,4 +1,5 @@
 test_that("mTLS token auth styles accept certificate-backed clients", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   cert_file <- tempfile(fileext = ".pem")
   key_file <- tempfile(fileext = ".pem")
   ca_file <- tempfile(fileext = ".pem")
@@ -219,6 +220,7 @@ test_that("certificate-bound sender constraint requires token binding or explici
 })
 
 test_that("refresh cnf resolution only trusts fresh token surfaces", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   expect_length(
     shinyOAuth:::resolve_refresh_token_cnf(),
     0L
@@ -457,4 +459,19 @@ test_that("mTLS token auth styles require certificate and key files", {
     ),
     regexp = "mtls_client_cert_file must point to an existing file"
   )
+})
+
+test_that("a JWT-shaped access token supplies no confirmation by default", {
+  local_options(shinyOAuth.access_token_cnf = NULL)
+  claim <- list(jkt = "izoi5g-Ko8qYHhMq8lAey5Y0gojXEeTPvhozOJusl4Y")
+  jwt <- build_dummy_jwt(list(cnf = claim))
+  for (raw in list(jwt, "opaque", "structured.token.value")) {
+    expect_length(resolve_token_cnf(access_token = raw), 0L)
+    expect_identical(resolve_token_cnf(cnf = claim, access_token = raw), claim)
+  }
+  expect_identical(capture_async_options()[["shinyOAuth.access_token_cnf"]], "opaque")
+  local_options(shinyOAuth.access_token_cnf = "jwt")
+  expect_identical(resolve_token_cnf(access_token = jwt), claim)
+  expect_length(resolve_token_cnf(access_token = "opaque"), 0L)
+  expect_length(resolve_token_cnf(access_token = "structured.token.value"), 0L)
 })

@@ -214,6 +214,7 @@ for (style in c("body", "public", "private_key_jwt")) {
 }
 
 test_that("opaque mode permits absent confirmation but still rejects observed invalid bindings", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   client <- opaque_mtls_client()
   token_set <- list(
     access_token = "opaque-access",

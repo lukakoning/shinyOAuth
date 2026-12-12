@@ -32,8 +32,8 @@
 #' @param userinfo List containing user information fetched from the provider's
 #'  userinfo endpoint (if fetched)
 #' @param cnf Optional binding metadata for an access token tied to a key or
-#'   certificate. It can come from a token response, the access token's JWT
-#'   payload, or an introspection response. For RFC 8705 certificate-bound tokens,
+#'   certificate. It can come from a token response, an introspection response,
+#'   or the access token's JWT payload when inspection is explicitly enabled. For RFC 8705 certificate-bound tokens,
 #'   this may contain `x5t#S256` with the
 #'   SHA-256 thumbprint of the client certificate that must accompany later
 #'   requests. For DPoP-bound tokens, this may contain `jkt` with the RFC 7638

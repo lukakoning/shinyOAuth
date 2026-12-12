@@ -370,7 +370,7 @@
 #'   `mtls_require_observed_cnf = FALSE`.
 #' @param mtls_require_observed_cnf Logical, default `TRUE`. When
 #'   `mtls_certificate_bound_access_tokens = TRUE`, require `cnf[["x5t#S256"]]`
-#'   in the token response, JWT access token, or introspection and verify that
+#'   in the token response or introspection by default and verify that
 #'   it matches the configured certificate. `FALSE` allows missing confirmation
 #'   for server-enforced opaque bindings. Observed confirmation is validated;
 #'   mismatches and conflicting claims are rejected.
@@ -410,12 +410,11 @@
 #'
 #' @param dpop_require_observed_cnf Logical. When `TRUE`, shinyOAuth rejects
 #'   `token_type = "DPoP"` access tokens unless it can observe `cnf[["jkt"]]`
-#'   locally, from the token response, introspection, or optional JWT access-token
-#'   inspection. Set `options(shinyOAuth.access_token_cnf = "opaque")` to disable
-#'   access-token decoding for both DPoP and mTLS; the compatibility default
-#'   `"jwt"` inspects JWT `cnf` without treating it as signature validation.
-#'   Opaque tokens then need binding metadata in the token response or
-#'   introspection result.
+#'   in the token response or introspection by default. Access tokens stay
+#'   opaque for both DPoP and mTLS (RFC 9068 section 6). For other provider
+#'   contracts, `options(shinyOAuth.access_token_cnf = "jwt")` also counts
+#'   locally decoded `cnf` as observed. This does not verify the signature.
+#'   Keep the default when you need independent confirmation from the provider.
 #'   Default is `FALSE`.
 #'
 #' @param request_object_mode Controls how the authorization request is

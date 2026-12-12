@@ -39,8 +39,8 @@ non-expiring token}
 userinfo endpoint (if fetched)}
 
 \item{cnf}{Optional binding metadata for an access token tied to a key or
-certificate. It can come from a token response, the access token's JWT
-payload, or an introspection response. For RFC 8705 certificate-bound tokens,
+certificate. It can come from a token response, an introspection response,
+or the access token's JWT payload when inspection is explicitly enabled. For RFC 8705 certificate-bound tokens,
 this may contain \code{x5t#S256} with the
 SHA-256 thumbprint of the client certificate that must accompany later
 requests. For DPoP-bound tokens, this may contain \code{jkt} with the RFC 7638

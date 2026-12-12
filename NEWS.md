@@ -23,7 +23,8 @@
 
 * API requests and provider settings
 
-  - Use `$request()` for DPoP or mTLS.
+  - Use `$request()` for DPoP or mTLS. Access tokens are opaque by default.
+    Binding checks need `cnf` from the token response or introspection.
   - Fixed a bug that could send a DPoP POST request twice.
   - Set `resource` only once, in `oauth_client()` or the provider settings.
   - shinyOAuth requires httr2 1.2.0 or later and supports redacted headers in

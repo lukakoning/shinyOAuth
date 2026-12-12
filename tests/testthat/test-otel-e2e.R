@@ -1157,6 +1157,7 @@ otel_e2e("token.exchange span captures request and response attributes", {
 })
 
 otel_e2e("token.exchange span captures sender-constraint inference attributes", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   cli <- make_test_client(use_pkce = TRUE)
   key <- openssl::rsa_keygen()
   cli@dpop_private_key <- key

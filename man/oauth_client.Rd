@@ -451,12 +451,11 @@ routes distinct.}
 
 \item{dpop_require_observed_cnf}{Logical. When \code{TRUE}, shinyOAuth rejects
 \code{token_type = "DPoP"} access tokens unless it can observe \code{cnf[["jkt"]]}
-locally, from the token response, introspection, or optional JWT access-token
-inspection. Set \code{options(shinyOAuth.access_token_cnf = "opaque")} to disable
-access-token decoding for both DPoP and mTLS; the compatibility default
-\code{"jwt"} inspects JWT \code{cnf} without treating it as signature validation.
-Opaque tokens then need binding metadata in the token response or
-introspection result.
+in the token response or introspection by default. Access tokens stay
+opaque for both DPoP and mTLS (RFC 9068 section 6). For other provider
+contracts, \code{options(shinyOAuth.access_token_cnf = "jwt")} also counts
+locally decoded \code{cnf} as observed. This does not verify the signature.
+Keep the default when you need independent confirmation from the provider.
 Default is \code{FALSE}.}
 
 \item{jarm_signed_response_alg}{Optional expected JWS algorithm for
@@ -516,7 +515,7 @@ Extra token headers apply only to token exchange and refresh; set
 
 \item{mtls_require_observed_cnf}{Logical, default \code{TRUE}. When
 \code{mtls_certificate_bound_access_tokens = TRUE}, require \code{cnf[["x5t#S256"]]}
-in the token response, JWT access token, or introspection and verify that
+in the token response or introspection by default and verify that
 it matches the configured certificate. \code{FALSE} allows missing confirmation
 for server-enforced opaque bindings. Observed confirmation is validated;
 mismatches and conflicting claims are rejected.}
