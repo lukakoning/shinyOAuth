@@ -61,11 +61,12 @@
 #' the retained login, while connection methods check the selected API token.
 #'
 #' @section Advanced worker behavior:
-#' Signed-request preparation, pushed authorization requests (PAR) and query
-#' JARM verification can run in workers. State-store access and publication of
-#' hosted Request Objects stay in the main process. Setup-time discovery,
-#' standalone [prepare_call()] and JARM verification in [oauth_form_post_ui()]
-#' remain synchronous. Configure timeouts for those operations; see the
+#' Signed-request preparation, pushed authorization requests (PAR) and direct
+#' module query JARM verification can run in workers. Both [oauth_ui()] (GET)
+#' and [oauth_form_post_ui()] (POST) verify JARM synchronously before handoff.
+#' A signing-key cache miss can block the Shiny process even with `async = TRUE`.
+#' State-store access, hosted Request Object publication, setup-time discovery
+#' and standalone [prepare_call()] also stay synchronous. For timeouts see the
 #' [package options reference](https://lukakoning.github.io/shinyOAuth/articles/package-options.html).
 #'
 #' @param id A name for this Shiny module, such as `"auth"`.
