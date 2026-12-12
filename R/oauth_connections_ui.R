@@ -158,7 +158,7 @@ oauth_connections_ui <- function(
     }
   )
   handler <- function(req) {
-    connection_manager_document_base(callback_handler(req), app_base)
+    oauth_document_base(callback_handler(req), app_base)
   }
   state <- manager[["state"]]
   state[["app_base"]] <- app_base
@@ -486,7 +486,7 @@ connection_ordinary_continuation <- function(query, uri, clients) {
   )
 }
 
-connection_manager_document_base <- function(response, app_base) {
+oauth_document_base <- function(response, app_base) {
   if (
     is.null(response) ||
       !isTRUE(response[["status"]] == 200L) ||
@@ -501,7 +501,7 @@ connection_manager_document_base <- function(response, app_base) {
       !grepl("<head\\b[^>]*>", html, perl = TRUE, ignore.case = TRUE) ||
       grepl("<base\\b", html, perl = TRUE, ignore.case = TRUE)
   ) {
-    err_config("Managed HTML must have a head and no separate base element")
+    err_config("Callback HTML must have a head and no separate base element")
   }
   response[["content"]] <- sub(
     "(<head\\b[^>]*>)",

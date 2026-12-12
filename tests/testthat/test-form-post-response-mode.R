@@ -2262,3 +2262,24 @@ test_that("the custom cache example supports one-time GET and POST handoffs", {
     expect_error(take())
   }
 })
+
+test_that("nested GET and POST continuations resolve assets at the public app base", {
+  for (base in c("/", "/portal/")) {
+    for (post in c(FALSE, TRUE)) {
+      path <- paste0(base, "auth/callback")
+      client <- if (post) make_form_post_test_client() else make_test_client()
+      client@redirect_uri <- paste0("http://localhost:8100", path)
+      wrapper <- if (post) oauth_form_post_ui else oauth_ui
+      ui <- wrapper(shiny::fluidPage(), "auth", client, app_base_path = base)
+      state <- parse_query_param(prepare_call(client, valid_browser_token()), "state")
+      data <- paste0("code=example&state=", state)
+      req <- if (post) make_form_post_req(path, body = data) else callback_rejection_request(data, path = path)
+      location <- ui(req)[["headers"]][["Location"]]
+      expect_match(location, "shinyOAuth_form_post")
+      page <- ui(callback_rejection_request(sub("^\\?", "", location), path = path))
+      expect_match(page[["content"]], paste0('<base href="', base, '">'), fixed = TRUE)
+      expect_match(page[["content"]], "shinyOAuth.js", fixed = TRUE)
+    }
+  }
+  expect_error(oauth_ui(shiny::fluidPage(), app_base_path = "//example.com/"), "directory")
+})
