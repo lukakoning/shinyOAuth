@@ -3,7 +3,9 @@ test_that("target status reads track each token without acquiring or refreshing"
   provider <- make_test_provider()
   provider@token_target_mode <- "rfc8707"
   client <- oauth_client(
-    provider, "app", "secret",
+    provider,
+    "app",
+    "secret",
     redirect_uri = "https://app.example/callback",
     scopes = c("read", "write", "extra"),
     token_targets = list(
@@ -38,7 +40,10 @@ test_that("target status reads track each token without acquiring or refreshing"
       expect_identical(pending[["expires_at"]], NA_real_)
       expect_identical(acquisitions, 0L)
 
-      expect_identical(current[["access_token"]](target = "secondary"), "secondary-access")
+      expect_identical(
+        current[["access_token"]](target = "secondary"),
+        "secondary-access"
+      )
       expect_true(current[["is_usable"]](target = "secondary"))
       expect_identical(current[["summary"]]("secondary")[["status"]], "active")
       bundle <- values[["targets"]]
@@ -59,7 +64,10 @@ test_that("target status reads track each token without acquiring or refreshing"
       }
       values[["logout"]]()
       expect_false(current[["is_usable"]]("secondary"))
-      expect_error(current[["summary"]]("secondary"), class = "shinyOAuth_access_error")
+      expect_error(
+        current[["summary"]]("secondary"),
+        class = "shinyOAuth_access_error"
+      )
       expect_identical(acquisitions, 1L)
     }
   )
@@ -72,31 +80,56 @@ test_that("time alone invalidates cached secondary status for both connection fa
   provider <- make_test_provider()
   provider@token_target_mode <- "rfc8707"
   client <- oauth_client(
-    provider, "app", "secret", redirect_uri = "https://app.example/callback",
+    provider,
+    "app",
+    "secret",
+    redirect_uri = "https://app.example/callback",
     scopes = c("read", "write", "extra"),
     token_targets = list(
       primary = list(resource = "urn:primary", scopes = c("read", "write")),
       secondary = list(resource = "urn:secondary", scopes = "extra")
-    ), token_target_default = "primary"
+    ),
+    token_target_default = c(label = "primary")
   )
   calls <- 0L
   local_mocked_bindings(req_with_retry = function(req, ...) {
     calls <<- calls + 1L
-    httr2::response(req[["url"]], status = 200L,
+    httr2::response(
+      req[["url"]],
+      status = 200L,
       headers = list("content-type" = "application/json"),
-      body = charToRaw(jsonlite::toJSON(list(
-        access_token = paste0("secondary-", calls), token_type = "Bearer",
-        expires_in = 100, scope = "extra"
-      ), auto_unbox = TRUE))
+      body = charToRaw(jsonlite::toJSON(
+        list(
+          access_token = paste0("secondary-", calls),
+          token_type = "Bearer",
+          expires_in = 100,
+          scope = "extra"
+        ),
+        auto_unbox = TRUE
+      ))
     )
   })
   check <- function(current, session) {
     force(current)
     before <- calls
+    named <- c(display = "primary")
+    expect_identical(
+      current[["summary"]](named),
+      current[["summary"]]("primary")
+    )
+    expect_true(current[["is_usable"]](named))
+    expect_identical(
+      current[["access_token"]](target = named),
+      "synthetic-access"
+    )
+    expect_identical(current[["access_token"]](), "synthetic-access")
+    expect_identical(calls, before)
     expect_true(current[["refresh"]](target = "secondary"))
     summary <- shiny::reactive(current[["summary"]]("secondary")[["status"]])
     usable <- shiny::reactive(current[["is_usable"]]("secondary"))
-    targets <- shiny::reactive(current[["targets"]]()[["secondary"]][["status"]])
+    targets <- shiny::reactive(current[["targets"]]()[["secondary"]][[
+      "status"
+    ]])
     expect_identical(summary(), "active")
     expect_true(usable())
     expect_identical(targets(), "active")
@@ -127,6 +160,9 @@ test_that("time alone invalidates cached secondary status for both connection fa
     {
       id <- manager_test_accept(controller)
       check(connection(id), session)
+      record <- controller[["read"]](id)
+      expect_identical(record[["status"]], "active")
+      expect_null(record[["targets"]][["tokens"]][["primary"]])
     }
   )
 })

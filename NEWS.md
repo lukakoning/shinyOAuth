@@ -18,6 +18,9 @@
 
 * Sign-in and connections
 
+  - Passing a named character value for the default API now reuses
+    its token. An unnecessary second token request could make a saved
+    connection unavailable.
   - Named connection IDs now work during token rotation. Disconnecting
     with `revoke = FALSE` also leaves tokens from a pending refresh alone.
   - When an ID token claim requests specific `acr` values, shinyOAuth
