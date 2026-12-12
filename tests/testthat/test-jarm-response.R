@@ -4953,3 +4953,20 @@ test_that("the GET wrapper verifies JARM before handing off to the module", {
   expect_identical(fetched, Sys.getpid())
   expect_match(result[["headers"]][["Location"]], "shinyOAuth_form_post")
 })
+
+test_that("JARM bridges reserve generic response values only on the callback route", {
+  client <- make_jarm_test_client()
+  client@redirect_uri <- "http://localhost:8100/app/callback"
+  for (ui in list(
+    oauth_ui(shiny::fluidPage("app"), "auth", client),
+    oauth_ui(shiny::fluidPage("app"), clients = list(auth = client))
+  )) {
+    get <- function(path, query) {
+      callback_rejection_terminal(ui, callback_rejection_request(query, path = path))
+    }
+    expect_equal(get("/app/", "response=ok")[["status"]], 200L)
+    expect_equal(get("/app/callback", "response=ok")[["status"]], 400L)
+    expect_equal(get("/app/", "response=abc.def.ghi")[["status"]], 400L)
+    expect_equal(get("/app/", "response=ok&state=state")[["status"]], 400L)
+  }
+})
