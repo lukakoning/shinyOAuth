@@ -18,6 +18,8 @@
 
 * Sign-in and connections
 
+  - Named connection IDs now work during token rotation. Disconnecting
+    with `revoke = FALSE` also leaves tokens from a pending refresh alone.
   - When an ID token claim requests specific `acr` values, shinyOAuth
     now omits the redundant `acr_values` hint. `required_acr_values`
     still checks the returned login context.
