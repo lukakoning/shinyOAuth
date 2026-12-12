@@ -26,11 +26,11 @@ outbound_jwt_claim <- function(claims) {
       err_config(paste0("Invalid URI claim: ", field))
     }
   }
-  result <- do.call(
-    jose::jwt_claim,
-    claims[setdiff(names(claims), identifiers)]
-  )
-  for (field in identifiers) {
+  # Passing extensions through do.call() would let R partially match
+  # names such as "su" and "au" to jose's standard claim arguments.
+  standard <- intersect(c("exp", "nbf", "iat", "jti"), names(claims))
+  result <- do.call(jose::jwt_claim, claims[standard])
+  for (field in setdiff(names(claims), standard)) {
     result[[field]] <- claims[[field]]
   }
   result
