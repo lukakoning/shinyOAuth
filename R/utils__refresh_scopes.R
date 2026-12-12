@@ -10,11 +10,29 @@ authorization_scopes_bounded <- function(scopes, client = NULL) {
   length(scopes) <= 128L && sum(nchar(scopes, type = "bytes")) <= 8192L
 }
 
+#' Check whether SMART negotiated offline renewal for an online request
+#' @param client OAuth client.
+#' @param token Current access grant.
+#' @return Whether this grant may renew with offline access.
+#' @keywords internal
+#' @noRd
+smart_negotiated_offline <- function(client, token) {
+  client_uses_smart(client) &&
+    identical(client@smart[["online_access_policy"]], "allow_offline") &&
+    "online_access" %in% effective_client_scopes(client) &&
+    "offline_access" %in% token@granted_scopes
+}
+
 # Consent to issue a refresh token is an authorization request property. OIDC
 # providers need not repeat offline_access in the access token's scope evidence.
 # Pass the previous policy on automatic refresh, or the explicit scope request
 # when narrowing, so a deliberately removed consent is never restored.
 authorization_retained_scopes <- function(client, token, requested) {
+  # A replacement login must request the configured persistence permission.
+  if (smart_negotiated_offline(client, token)) {
+    requested <- normalize_scope_tokens(requested)
+    requested[requested == "offline_access"] <- "online_access"
+  }
   retained <- if (client_uses_smart_scopes(client)) {
     smart_authorization_retained_scopes(client, token@granted_scopes, requested)
   } else {
@@ -64,6 +82,9 @@ automatic_refresh_policy <- function(client, token, narrowed, requested) {
 # Only send one on refresh if the provider included it in its scope evidence.
 smart_automatic_refresh_scopes <- function(client, token, requested) {
   retained <- authorization_retained_scopes(client, token, requested)
+  if (smart_negotiated_offline(client, token)) {
+    retained[retained == "online_access"] <- "offline_access"
+  }
   hints <- c("launch/patient", "launch/encounter")
   setdiff(retained, setdiff(hints, token@granted_scopes))
 }
@@ -249,12 +270,7 @@ refresh_scope_request <- function(
   refresh_consent <- intersect(refresh_consent, scopes)
   # Retain accepted SMART persistence negotiation when narrowing permissions.
   # Only extend this ceiling with explicit opt-in and a current offline grant.
-  if (
-    client_uses_smart(client) &&
-      identical(client@smart[["online_access_policy"]], "allow_offline") &&
-      "online_access" %in% configured &&
-      "offline_access" %in% token@granted_scopes
-  ) {
+  if (smart_negotiated_offline(client, token)) {
     configured <- union(configured, "offline_access")
   }
   if (
