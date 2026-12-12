@@ -112,3 +112,60 @@ http_request_headers_for_validation <- function(req, headers = req[["headers"]])
   }
   headers
 }
+
+#' Split comma-separated HTTP values outside quoted strings
+#'
+#' Limit the combined field before parsing quoted strings and escapes.
+#' @param value Combined field value.
+#' @param field Field name for diagnostics.
+#' @param parts_label Description of the bounded list elements.
+#' @return Character vector of parts, or NULL for an unterminated quote.
+#' @keywords internal
+#' @noRd
+http_field_parts <- function(value, field, parts_label) {
+  # Bound untrusted work before allocating or scanning. Header/body transport
+  # limits and HTTP timeouts do not constrain CPU spent parsing a response.
+  if (nchar(value, type = "bytes") > 65536L) {
+    err_token(
+      paste(field, "response header exceeds the maximum of 65536 bytes")
+    )
+  }
+  chars <- strsplit(value, "", fixed = TRUE)[[1]]
+  separators <- integer(255L)
+  count <- 0L
+  quoted <- FALSE
+  escaped <- FALSE
+  for (i in seq_along(chars)) {
+    ch <- chars[[i]]
+    if (escaped) {
+      escaped <- FALSE
+      next
+    }
+    if (quoted && identical(ch, "\\")) {
+      escaped <- TRUE
+      next
+    }
+    if (identical(ch, '"')) {
+      quoted <- !quoted
+      next
+    }
+    if (!quoted && identical(ch, ",")) {
+      if (count == length(separators)) {
+        err_token(
+          paste(field, "response header exceeds the maximum of 256", parts_label)
+        )
+      }
+      count <- count + 1L
+      separators[[count]] <- i
+    }
+  }
+  if (quoted) return(NULL)
+  separators <- separators[seq_len(count)]
+  # Slice each part once instead of copying a growing vector per character.
+  parts <- trimws(substring(
+    value,
+    c(1L, separators + 1L),
+    c(separators - 1L, length(chars))
+  ))
+  parts[nzchar(parts)]
+}
