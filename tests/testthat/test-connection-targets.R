@@ -1614,6 +1614,12 @@ test_that("sealed replacement limits select the primary independently of overlap
     .requested_scopes = c("read", "write"),
     .target_limits = limits
   )
+  query <- httr2::url_parse(url)[["query"]]
+  expect_setequal(normalize_scope_tokens(query[["scope"]]), c("read", "write"))
+  expect_setequal(
+    unlist(query[names(query) == "resource"]),
+    c("https://calendar.example/", "https://contacts.example/")
+  )
   result <- handle_callback(
     client,
     code = "code",
