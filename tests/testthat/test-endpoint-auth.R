@@ -267,6 +267,27 @@ test_that("incomplete JWT metadata only blocks endpoints using JWT authenticatio
   expect_identical(requests, 10L)
 })
 
+test_that("only endpoints with their own secret can select secret authentication", {
+  client <- make_test_client()
+  client@provider@token_auth_style <- "public"
+  client@provider@revocation_url <- "https://example.com/revoke"
+  client@provider@endpoint_auth_metadata <- list(
+    token = list(methods = "none"),
+    revocation = list(methods = "client_secret_post")
+  )
+  expect_error(endpoint_auth_client(client, "revocation"), "not advertised")
+  client@endpoint_auth <- list(
+    revocation = list(client_secret = "revocation-only")
+  )
+  auth <- endpoint_auth_client(client, "revocation")
+  expect_identical(effective_client_auth_style(auth), "body")
+  expect_identical(effective_client_auth_style(client), "public")
+  expect_identical(
+    oauth21_endpoint_settings(client, client@provider, "revocation")[["style"]],
+    "body"
+  )
+})
+
 test_that("JWT token clients use independent Basic credentials and headers at other endpoints", {
   client <- make_test_client()
   client@client_assertion_private_key <- openssl::rsa_keygen()
