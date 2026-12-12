@@ -40,7 +40,7 @@
 #' including those in
 #' [cachem::cache_disk()], can let two workers consume the same state.
 #' See the [deployment guidance](https://lukakoning.github.io/shinyOAuth/articles/usage.html#multiple-r-processes).
-#' For the `form_post` and `form_post.jwt` callback bridges, also implement
+#' For GET and POST callback bridges, including [oauth_ui()], also implement
 #' `set_if_absent` to reserve callback slots without replacing pending responses.
 #'
 #' The backend preserves stored R values and enforces access controls, expiry

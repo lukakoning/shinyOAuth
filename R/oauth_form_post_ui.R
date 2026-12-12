@@ -1234,7 +1234,7 @@ oauth_form_post_store_set <- function(client, id, payload) {
       !isTRUE(getOption("shinyOAuth.allow_non_atomic_state_store"))
   ) {
     err_config(c(
-      "form_post callback store requires atomic `$set_if_absent(key, value, ttl)` method",
+      "OAuth callback store requires atomic `$set_if_absent(key, value, ttl)` method",
       "i" = paste(
         "Provide atomic insertion via `custom_cache(set_if_absent = ...)`",
         "or use `cachem::cache_mem()` for a single process."
@@ -1344,7 +1344,7 @@ oauth_form_post_store_take <- function(client, id, handle) {
     if (!inherits(store, "cache_mem")) {
       if (!isTRUE(getOption("shinyOAuth.allow_non_atomic_state_store"))) {
         err_config(c(
-          "form_post callback store requires atomic `$take(key, missing)` method",
+          "OAuth callback store requires atomic `$take(key, missing)` method",
           "i" = paste0(
             "The POST callback handle is single-use. Provide an atomic ",
             "`$take()` via `custom_cache(take = ...)` or use ",
@@ -1558,7 +1558,7 @@ oauth_form_post_error_response <- function(
   content <- if (isTRUE(expose_message)) {
     conditionMessage(e)
   } else if (status >= 500L) {
-    "OAuth form_post callback failed."
+    "OAuth callback failed."
   } else {
     "OAuth form_post callback could not be processed."
   }

@@ -71,6 +71,7 @@ test_that("custom callback stores require atomic insertion before writing candid
     ),
     class = "shinyOAuth_config_error", regexp = "requires atomic.*set_if_absent"
   )
+  expect_error(oauth_ui(shiny::fluidPage(), "auth", client), "set_if_absent")
   expect_length(backing[["keys"]](), 0L)
 })
 

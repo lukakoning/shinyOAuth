@@ -313,7 +313,8 @@ secret storage; it needs at least 32 random bytes.
 The shared store must read and remove a pending record as one operation, so
 two processes cannot accept the same login response. Plain disk caching does
 not provide that guarantee. Use [custom_cache()](https://lukakoning.github.io/shinyOAuth/reference/custom_cache.html) to connect an appropriate
-backend, following its contract for POST callbacks and hosted Request Objects.
+backend. Both GET and POST callback bridges need atomic `take` and
+`set_if_absent` with expiry. See the same contract for hosted Request Objects.
 
 ## Local Keycloak development
 

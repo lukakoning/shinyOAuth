@@ -99,7 +99,7 @@ login in one operation so two requests cannot use it. Redis \code{GETDEL} and SQ
 including those in
 \code{\link[cachem:cache_disk]{cachem::cache_disk()}}, can let two workers consume the same state.
 See the \href{https://lukakoning.github.io/shinyOAuth/articles/usage.html#multiple-r-processes}{deployment guidance}.
-For the \code{form_post} and \code{form_post.jwt} callback bridges, also implement
+For GET and POST callback bridges, including \code{\link[=oauth_ui]{oauth_ui()}}, also implement
 \code{set_if_absent} to reserve callback slots without replacing pending responses.
 
 The backend preserves stored R values and enforces access controls, expiry
@@ -138,38 +138,40 @@ with the same contract. State stores are not used in callback workers.
 }
 
 \examples{
-# This in-memory example illustrates the cache interface in one R process.
-# It does not share entries across workers or implement timed expiry.
-# A production shared store must implement both itself.
-mem <- new.env(parent = emptyenv())
+# One R process only. For multiple workers use shared storage with native
+# atomic insert-with-expiry and get-and-delete operations.
+backing <- cachem::cache_mem(max_age = 600)
+read_entry <- function(key) {
+  entry <- backing[["get"]](key, missing = NULL)
+  if (!is.null(entry) && as.numeric(Sys.time()) >= entry[["expires"]]) {
+    backing[["remove"]](key)
+    return(NULL)
+  }
+  entry
+}
+write_entry <- function(key, value, ttl = NULL) {
+  if (is.null(ttl)) ttl <- 600
+  backing[["set"]](key, list(value = value, expires = as.numeric(Sys.time()) + ttl))
+}
 
 my_cache <- custom_cache(
   get = function(key, missing = NULL) {
-    base::get0(key, envir = mem, ifnotfound = missing, inherits = FALSE)
+    entry <- read_entry(key)
+    if (is.null(entry)) missing else entry[["value"]]
   },
-
-  set = function(key, value) {
-    assign(key, value, envir = mem)
-    invisible(NULL)
-  },
-
-  remove = function(key) {
-    if (exists(key, envir = mem, inherits = FALSE)) {
-      rm(list = key, envir = mem)
-    }
-    invisible(NULL)
-  },
-
-  # In a shared store, replace this with the backend's atomic get-and-delete
-  # operation, such as Redis GETDEL. This R environment is process-local.
+  set = write_entry,
+  remove = backing[["remove"]],
   take = function(key, missing = NULL) {
-    val <- base::get0(key, envir = mem, ifnotfound = missing, inherits = FALSE)
-    if (exists(key, envir = mem, inherits = FALSE)) {
-      rm(list = key, envir = mem)
-    }
-    val
+    entry <- read_entry(key)
+    if (is.null(entry)) return(missing)
+    backing[["remove"]](key)
+    entry[["value"]]
   },
-
-  info = function() list(max_age = Inf)
+  set_if_absent = function(key, value, ttl = NULL) {
+    if (!is.null(read_entry(key))) return(FALSE)
+    write_entry(key, value, ttl)
+    TRUE
+  },
+  info = function() list(max_age = 600)
 )
 }
