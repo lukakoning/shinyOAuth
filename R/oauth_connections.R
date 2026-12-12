@@ -648,26 +648,34 @@ connection_manager_controller <- function(
     authorization_context_json(context)
     context
   }
-  prepare <- function(client_name) {
+  prepare <- function(client_name, replacement_context = NULL) {
     login_generation()
     verified <- guard(touch = TRUE)
     client <- client_for(client_name, check = FALSE)
     fingerprint <- check_client_fingerprint(client_name, client)
     prune_pending()
+    queued <- reauthorization_queue[[client_name]]
+    if (!is.null(queued)) {
+      if (!is.null(replacement_context) && validate(queued)) {
+        err_token("A replacement for this client is already pending")
+      }
+      rm(list = client_name, envir = reauthorization_queue)
+      if (is.null(replacement_context)) {
+        if (!validate(queued)) {
+          err_token("Pending replacement is unavailable")
+        }
+        return(queued)
+      }
+    }
     if (length(state[["pending"]]) >= 1000L) {
       err_token("Pending connection capacity reached")
     }
-    replacement <- reauthorization_queue[[client_name]]
-    context <- make_context(
+    context <- replacement_context %||% make_context(
       client_name,
       verified,
-      replacement,
       client = client,
       fingerprint = fingerprint
     )
-    if (!is.null(replacement)) {
-      rm(list = client_name, envir = reauthorization_queue)
-    }
     launch_entry <- NULL
     if (identical(client@smart[["launch"]], "ehr")) {
       launch_entry <- launch_queue[[client_name]]
@@ -1740,8 +1748,20 @@ connection_manager_controller <- function(
       extra_scopes = extra_scopes,
       context = context
     )
+    # Hold both slots while waiting for the browser. The process-local store
+    # releases its reservation on cancellation or immediately before create().
+    prepare(client_name, context)
+    committed <- FALSE
+    on.exit(if (!committed) cancel(context), add = TRUE)
+    if (is.function(store[["reserve"]])) {
+      transaction <- context[["transaction"]]
+      state[["pending"]][[transaction]][["release"]] <- store[["reserve"]](
+        transaction, context[["expires_at"]]
+      )
+    }
     disconnect(id, revoke = FALSE)
-    reauthorization_queue[[client_name]] <- replacement
+    reauthorization_queue[[client_name]] <- context
+    committed <- TRUE
     client_name
   }
   disconnect_all <- function(revoke = TRUE) {
@@ -1773,6 +1793,9 @@ connection_manager_controller <- function(
     ended <<- TRUE
     active <<- FALSE
     on.exit(subscription[["release"]](), add = TRUE)
+    for (queued in as.list(reauthorization_queue)) {
+      cancel(queued)
+    }
     rm(list = ls(launch_queue, all.names = TRUE), envir = launch_queue)
     rm(
       list = ls(reauthorization_queue, all.names = TRUE),

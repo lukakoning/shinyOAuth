@@ -18,6 +18,9 @@
 
 * Sign-in and connections
 
+  - Reauthorization now reserves space before disconnecting the current
+    account. A full memory store or pending sign-in queue leaves the
+    existing connection usable.
   - `disconnect_all()` now cancels sign-ins and reauthorizations still
     waiting for a browser cookie, including those started in another tab.
   - Fixed missing Shiny scripts when opening or reloading a nested callback
