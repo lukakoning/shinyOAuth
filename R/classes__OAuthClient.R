@@ -37,7 +37,8 @@
 #'   `Sys.getenv()`. Omit it for registrations that do not use a secret.
 #'
 #'   It is required for `token_auth_style = "header"`. With `"body"` and PKCE,
-#'   an empty secret is omitted. With `"public"` (alias `"none"`), it is never
+#'   an empty secret sends only the client ID. Discovery must then advertise
+#'   `"none"`. With `"public"` (alias `"none"`), the secret is never
 #'   sent for client authentication. HMAC-signed ID token validation still
 #'   requires a non-empty secret, regardless of the client authentication method.
 #'
@@ -1542,7 +1543,8 @@ oauth_client_validate <- function(self) {
     par <- resolve_endpoint_auth_method(
       self@provider,
       "par",
-      self@endpoint_auth[["par"]]
+      self@endpoint_auth[["par"]],
+      self
     )
     if (!is.null(par[["problem"]])) {
       return(paste("OAuthClient: PAR", par[["problem"]]))
@@ -1785,7 +1787,12 @@ oauth_client_validate <- function(self) {
       )
     }
   } else if (identical(tok_style, "body")) {
-    # For client_secret_post (body) auth, allow secretless only with PKCE
+    # Manual PKCE providers may accept client_id alone. Discovery must
+    # advertise public authentication for that form of the request.
+    method <- resolve_endpoint_auth_method(self@provider, "token", client = self)
+    if (!is.null(method[["problem"]])) {
+      return(paste("OAuthClient: token", method[["problem"]]))
+    }
     if (!uses_pkce && !is_valid_string(self@client_secret)) {
       return(
         "OAuthClient: client_secret is required unless using PKCE with token_auth_style = 'body'"

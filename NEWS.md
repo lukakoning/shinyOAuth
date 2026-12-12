@@ -67,6 +67,9 @@
 
 * API requests and provider settings
 
+  - With PKCE and no client secret, `token_auth_style = "body"` now
+    requires discovery to advertise public clients (`none`). A secret
+    configured only for pushed requests cannot authenticate token requests.
   - Signed authorization responses (JARM) now follow the same RSA key
     rules when the provider sets the response mode. Use a separate RSA
     key to decrypt responses if your app also signs requests.

@@ -116,7 +116,7 @@ oauth21_endpoint_settings <- function(client, provider, endpoint) {
     override[[name]] %||%
       if (!is.null(client)) S7::prop(client, name) else NULL
   }
-  method <- resolve_endpoint_auth_method(provider, endpoint, override)
+  method <- resolve_endpoint_auth_method(provider, endpoint, override, client)
   style <- method[["style"]]
   cert <- is_valid_string(effective("mtls_client_cert_file")) &&
     is_valid_string(effective("mtls_client_key_file"))
@@ -157,7 +157,7 @@ oauth21_endpoint_settings <- function(client, provider, endpoint) {
   credentials <- switch(
     style,
     header = has_secret,
-    body = has_secret || isTRUE(provider@use_pkce),
+    body = has_secret,
     public = TRUE,
     client_secret_jwt = has_secret && length(hmac_secret_bytes(secret)) >= 32,
     private_key_jwt = !is.null(effective("client_assertion_private_key")),
@@ -263,7 +263,6 @@ oauth21_endpoint_settings <- function(client, provider, endpoint) {
     mtls_credentials = mtls_credentials,
     problem = resolution[["problem"]] %||% method[["problem"]],
     confidential = !style %in% c("public") &&
-      !(style == "body" && !has_secret) &&
       !identical(credentials, FALSE),
     audience = effective("client_assertion_audience"),
     typ = effective("client_assertion_typ")

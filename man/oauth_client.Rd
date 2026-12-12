@@ -86,7 +86,8 @@ oauth_client(
 \code{Sys.getenv()}. Omit it for registrations that do not use a secret.
 
 It is required for \code{token_auth_style = "header"}. With \code{"body"} and PKCE,
-an empty secret is omitted. With \code{"public"} (alias \code{"none"}), it is never
+an empty secret sends only the client ID. Discovery must then advertise
+\code{"none"}. With \code{"public"} (alias \code{"none"}), the secret is never
 sent for client authentication. HMAC-signed ID token validation still
 requires a non-empty secret, regardless of the client authentication method.}
 

@@ -206,18 +206,40 @@ endpoint_auth_policy_digest <- function(config) {
   state_policy_value_digest(values)
 }
 
+#' Resolve the authentication style actually sent with PKCE
+#'
+#' A body request without a secret sends only the public client ID.
+#' @param client OAuth client supplying the default credentials.
+#' @param override Optional endpoint-specific credentials.
+#' @return Normalized authentication style for these credentials.
+#' @keywords internal
+#' @noRd
+effective_client_auth_style <- function(client, override = list()) {
+  style <- normalize_token_auth_style(
+    override[["token_auth_style"]] %||% client@provider@token_auth_style
+  )
+  secret <- override[["client_secret"]] %||% client@client_secret
+  if (style == "body" && isTRUE(client@provider@use_pkce) && !is_valid_string(secret)) {
+    return("public")
+  }
+  style
+}
+
 # Pure method resolver: no temporary S7 mutation, signing probe or request.
 resolve_endpoint_auth_method <- function(
   provider,
   endpoint,
-  override = list()
+  override = list(),
+  client = NULL
 ) {
   # RFC 9126 section 2 applies the token endpoint's method list to PAR.
   metadata_endpoint <- if (endpoint == "par") "token" else endpoint
   methods <- provider@endpoint_auth_metadata[[metadata_endpoint]][["methods"]]
-  style <- normalize_token_auth_style(
-    override[["token_auth_style"]] %||% provider@token_auth_style
-  )
+  style <- if (is.null(client)) {
+    normalize_token_auth_style(override[["token_auth_style"]] %||% provider@token_auth_style)
+  } else {
+    effective_client_auth_style(client, override)
+  }
   method <- switch(
     style,
     header = "client_secret_basic",
@@ -226,6 +248,10 @@ resolve_endpoint_auth_method <- function(
     style
   )
   if (length(methods) && !method %in% methods) {
+    if (!is.null(client) && style == "public" &&
+        !is_valid_string(override[["client_secret"]] %||% client@client_secret)) {
+      return(list(style = style, problem = "public authentication method is not advertised"))
+    }
     if (
       is.null(override[["token_auth_style"]]) &&
         "client_secret_basic" %in% methods
@@ -271,7 +297,7 @@ endpoint_auth_client <- function(client, endpoint) {
   }
   S7::validate(client)
   metadata <- provider@endpoint_auth_metadata[[endpoint]]
-  method <- resolve_endpoint_auth_method(provider, endpoint, override)
+  method <- resolve_endpoint_auth_method(provider, endpoint, override, client)
   if (!is.null(method[["problem"]])) {
     err_config(paste0(
       "endpoint_auth$",
