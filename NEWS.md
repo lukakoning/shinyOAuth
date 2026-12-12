@@ -79,6 +79,9 @@
 
 * API requests and provider settings
 
+  - If your app requires signed UserInfo, setup now stops when the app
+    and provider have no signing algorithm in common. `oauth_client()`
+    also warns if the provider explicitly lacks support for `claims`.
   - `perform_resource_req()` now removes the old DPoP proof when you
     reuse a prepared request with a Bearer token.
   - Strict DPoP confirmation now also applies when you supply `token_type`

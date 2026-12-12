@@ -1242,6 +1242,12 @@ oauth_client <- function(
     claims_validation <- "warn"
   }
   claims_validation <- match.arg(claims_validation)
+  if (!is.null(claims)) {
+    problem <- provider_discovery_problem(provider, "claims_parameter_supported")
+    if (!is.null(problem)) {
+      warn_pkg(problem, "The provider may ignore the requested claims.")
+    }
+  }
   request_object_mode <- match.arg(request_object_mode)
   jarm_encrypted_response_alg <- jarm_encrypted_response_alg %||%
     NA_character_

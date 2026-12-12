@@ -2064,6 +2064,17 @@ oauth_provider_validate <- function(self) {
   }
 
   if (isTRUE(self@userinfo_signed_jwt_required)) {
+    if (
+      isTRUE(self@userinfo_required) &&
+        !length(setdiff(
+          toupper(self@userinfo_allowed_algs %||% self@allowed_algs),
+          c("HS256", "HS384", "HS512")
+        ))
+    ) {
+      return(
+        "OAuthProvider: required signed UserInfo needs a shared asymmetric signing algorithm"
+      )
+    }
     if (!is_valid_string(self@userinfo_url) || !is_ok_host(self@userinfo_url)) {
       return(
         "OAuthProvider: userinfo_signed_jwt_required = TRUE requires a valid userinfo_url"
