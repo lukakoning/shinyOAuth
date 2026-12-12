@@ -31,3 +31,5 @@ docs
 shinyOAuth_0.3.0.9000.tar.gz
 /codex
 /.codex-review
+/.r-audit/
+/.r-audit.json
