@@ -209,7 +209,34 @@ oauth_registry_http_handler <- function(
         if (
           !is_valid_string(issuer) && identical(payload[["type"]], "response")
         ) {
-          issuer <- parse_jwt_payload_or_null(payload[["response"]])[["iss"]]
+          response <- payload[["response"]]
+          issuer <- parse_jwt_payload_or_null(response)[["iss"]]
+          if (!is_valid_string(issuer)) {
+            # Only opted-in JARM clients may use the compatibility decoder.
+            # This is a routing hint. The selected client must still verify
+            # the original signed response, including issuer and state.
+            compatible <- vapply(
+              candidates,
+              function(client) {
+                isTRUE(client@provider@jarm_tolerate_duplicate_top_level_iss) &&
+                  identical(
+                    resolve_oauth_client_response_mode(client)[["mode"]],
+                    paste0(transport, ".jwt")
+                  )
+              },
+              logical(1)
+            )
+            if (any(compatible)) {
+              candidates <- candidates[compatible]
+              issuer <- tryCatch(
+                parse_jarm_payload(
+                  response,
+                  tolerate_duplicate_top_level_iss = TRUE
+                )[["iss"]],
+                error = function(e) NULL
+              )
+            }
+          }
         }
         if (!is_valid_string(issuer)) {
           return(oauth_registry_rejection(

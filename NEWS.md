@@ -22,6 +22,8 @@
 
 * Sign-in and connections
 
+  - Shared callback routes now honor the provider's opt-in setting for
+    identical duplicate issuer fields in signed JARM responses.
   - `get_userinfo()` now applies the same `claims_validation` policy as
     sign-in. With `"strict"`, a changed profile can stop a manual reload.
   - The GitHub, Spotify, SMART and multiple-account examples now work
