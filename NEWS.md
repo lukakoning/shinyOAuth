@@ -6,8 +6,8 @@
     manager to detect patient changes across sign-ins.
   - Fixed automatic refresh after signing in again. Saved connections now
     reopen even if permissions change order.
-  - Printed output and traces now hide search filters to protect patient
-    privacy.
+  - SMART search filters are preserved across sign-ins and hidden in printed
+    output and traces.
 
 * Sign-in and connections
 

@@ -192,6 +192,70 @@ smart_scope_coverage <- function(requested, granted, allow_v1_scopes = FALSE) {
   )
 }
 
+# A wildcard can supply the constraint while the other side supplies the
+# resource. Add these otherwise missing candidates before testing each action
+# against all three ceilings. Never try to combine different search filters.
+smart_intersection_candidates <- function(client, requested, granted) {
+  resources <- function(scopes) {
+    parsed <- lapply(
+      scopes, smart_scope_parse, client@scope_policy[["allow_v1_scopes"]]
+    )
+    Filter(function(x) identical(x[["kind"]], "resource"), parsed)
+  }
+  combine <- function(wildcards, specifics) {
+    candidates <- character()
+    for (wild in wildcards) {
+      if (wild[["resource"]] != "*" || !nzchar(wild[["constraint"]])) next
+      for (specific in specifics) {
+        if (
+          specific[["context"]] != wild[["context"]] ||
+            specific[["resource"]] == "*" || nzchar(specific[["constraint"]])
+        ) next
+        actions <- intersect(wild[["interactions"]], specific[["interactions"]])
+        if (!length(actions)) next
+        candidate <- paste0(
+          wild[["context"]], "/", specific[["resource"]], ".",
+          paste0(actions, collapse = ""), "?", wild[["constraint"]]
+        )
+        candidates <- union(candidates, candidate)
+        if (!authorization_scopes_bounded(candidates, client)) {
+          err_token("SMART scope intersection exceeds the supported size limit")
+        }
+      }
+    }
+    candidates
+  }
+  left <- resources(requested)
+  right <- resources(granted)
+  union(union(requested, granted), union(combine(left, right), combine(right, left)))
+}
+
+# Intersections use v2 action letters internally. A v1-only registration can
+# express only the three complete action sets below.
+smart_request_syntax <- function(client, scopes) {
+  if (!client_uses_smart(client)) return(scopes)
+  metadata <- client@smart[["discovery"]][["metadata"]]
+  caps <- unlist(metadata[["capabilities"]], use.names = FALSE)
+  v1 <- "permission-v1" %in% caps && client@scope_policy[["allow_v1_scopes"]]
+  v2 <- "permission-v2" %in% caps
+  if (v2 && (v1 || !client@scope_policy[["allow_v1_scopes"]])) return(scopes)
+  unique(vapply(scopes, function(scope) {
+    parsed <- smart_scope_parse(scope, client@scope_policy[["allow_v1_scopes"]])
+    if (!identical(parsed[["kind"]], "resource")) return(scope)
+    actions <- paste0(parsed[["interactions"]], collapse = "")
+    if (!v2) {
+      actions <- switch(actions, rs = "read", cud = "write", cruds = "*", NULL)
+      if (is.null(actions) || !v1) {
+        err_token("SMART permission cannot be expressed using advertised scope syntax")
+      }
+    }
+    paste0(
+      parsed[["context"]], "/", parsed[["resource"]], ".", actions,
+      if (nzchar(parsed[["constraint"]])) paste0("?", parsed[["constraint"]]) else ""
+    )
+  }, character(1), USE.NAMES = FALSE))
+}
+
 #' Retain SMART permissions within both the request ceiling and actual grant
 #'
 #' Broader wildcard grants remain token evidence. Replacement requests retain
@@ -210,13 +274,13 @@ smart_authorization_retained_scopes <- function(client, granted, requested) {
     connection_scope_covered(client, scope, limit)
   }
   if (covered(requested, configured) && covered(requested, granted)) {
-    return(requested)
+    return(smart_request_syntax(client, requested))
   }
   if (covered(granted, requested) && covered(granted, configured)) {
-    return(granted)
+    return(smart_request_syntax(client, granted))
   }
   retained <- character()
-  for (scope in union(requested, granted)) {
+  for (scope in smart_intersection_candidates(client, requested, granted)) {
     if (covered(scope, retained)) {
       next
     }
@@ -254,7 +318,7 @@ smart_authorization_retained_scopes <- function(client, granted, requested) {
       )
     }
   }
-  retained
+  smart_request_syntax(client, retained)
 }
 
 client_uses_smart_scopes <- function(client) {

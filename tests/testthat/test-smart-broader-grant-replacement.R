@@ -144,3 +144,40 @@ test_that("SMART retained requests preserve reductions and never widen a ceiling
     "user/Patient.r"
   )
 })
+
+test_that("SMART replacement combines filters and resources in the advertised syntax", {
+  site <- smart_client_fixture()
+  check <- function(client, granted, expected) {
+    retained <- smart_authorization_retained_scopes(client, granted, client@scopes)
+    expect_identical(retained, expected)
+    url <- prepare_call_internal(client, valid_browser_token(), .requested_scopes = retained)
+    expect_identical(parse_query_param(url, "scope", decode = TRUE), expected)
+  }
+  client <- smart_client(
+    site, "example", "https://app.example/callback",
+    scopes = "user/*.rs?_id=123", required_scopes = "user/Patient.r?_id=123"
+  )
+  check(client, "user/Patient.rs", "user/Patient.rs?_id=123")
+  expect_length(smart_authorization_retained_scopes(
+    client, "user/Patient.rs?_id=456", client@scopes
+  ), 0L)
+  v2 <- site
+  v2[["metadata"]][["capabilities"]] <- Filter(
+    function(x) x != "permission-v1", site[["metadata"]][["capabilities"]]
+  )
+  client <- smart_client(
+    v2, "example", "https://app.example/callback",
+    scopes = "user/*.rs", required_scopes = "user/Patient.r", allow_v1_scopes = TRUE
+  )
+  check(client, "user/Patient.read", "user/Patient.rs")
+  site[["metadata"]][["capabilities"]] <- Filter(
+    function(x) x != "permission-v2", site[["metadata"]][["capabilities"]]
+  )
+  client <- smart_client(
+    site, "example", "https://app.example/callback",
+    scopes = "user/Patient.*", required_scopes = "user/Patient.read",
+    allow_v1_scopes = TRUE
+  )
+  check(client, "user/*.read", "user/Patient.read")
+  expect_error(smart_request_syntax(client, "user/Patient.r"), "cannot be expressed")
+})
