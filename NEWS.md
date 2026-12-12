@@ -20,6 +20,8 @@
 
 * Sign-in and connections
 
+  - The sign-in expiry grace period now also applies when a synchronous
+    refresh blocks Shiny past the deadline.
   - If a provider returns a malformed replacement refresh token, shinyOAuth
     now requires a new sign-in before trying to refresh again.
   - With `reauth_after_seconds`, OpenID Connect still requires a fresh

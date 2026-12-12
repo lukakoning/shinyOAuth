@@ -304,6 +304,13 @@ module_refresh_controller <- function(
     pending <<- NULL
     pending_target <<- target
     pending_scopes <<- scopes
+    deadline <- if (
+      !indefinite_session && is.null(target) && is.finite(primary@expires_at)
+    ) {
+      primary@expires_at + refresh_lead_seconds + 5
+    } else {
+      Inf
+    }
     operation <- hooks[["begin"]]("refresh", source_token = primary)
     if (is.null(target)) {
       operations[["last_authorized_scope_narrowed"]] <- narrowed
@@ -436,8 +443,13 @@ module_refresh_controller <- function(
         indefinite_session,
         reauth_after_seconds
       )
-      if (!isTRUE(hooks[["can_apply"]](operation, "refresh")) || expired) {
+      current <- isTRUE(hooks[["can_apply"]](operation, "refresh"))
+      late <- as.numeric(Sys.time()) >= deadline
+      if (!current || expired || late) {
         hooks[["finish"]](operation, "refresh")
+        if (current && !expired && late) {
+          hooks[["expire"]](primary)
+        }
         hooks[["discard"]](
           fresh,
           shiny_session = captured,

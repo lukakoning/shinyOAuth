@@ -4661,6 +4661,36 @@ oauth_module_server_impl <- function(
 
     ## 2.8 Shared refresh ownership --------------------------------------------
 
+    # A blocking refresh can finish before the expiry observer gets to run.
+    .expire_access_token <- function(tok) {
+      secondary <- values[["targets"]][["tokens"]]
+      .advance_auth_epoch()
+      auth_operations[["force_oidc_reauth"]] <- FALSE
+      values[["token"]] <- NULL
+      values[["error"]] <- "token_expired"
+      .revoke_automatically_retired_credentials(tok, secondary)
+      values[["error_description"]] <- "Access token expired"
+      try(
+        audit_event(
+          "session_cleared",
+          context = list(
+            provider = client@provider@name %||% NA_character_,
+            issuer = client@provider@issuer %||% NA_character_,
+            client_id_digest = string_digest(client@client_id),
+            reason = "token_expired"
+          )
+        ),
+        silent = TRUE
+      )
+      if (
+        isTRUE(auto_redirect) &&
+          !isTRUE(values[["reauth_triggered"]])
+      ) {
+        values[["reauth_triggered"]] <- TRUE
+        try(values[["request_login"]]())
+      }
+    }
+
     .refresh_current_token <- module_refresh_controller(
       client,
       values,
@@ -4670,6 +4700,7 @@ oauth_module_server_impl <- function(
         can_apply = .auth_operation_can_apply,
         finish = .finish_auth_operation,
         discard = .revoke_stale_credentials,
+        expire = .expire_access_token,
         retire = .revoke_automatically_retired_credentials,
         set_error = .set_error
       ),
@@ -4813,32 +4844,7 @@ oauth_module_server_impl <- function(
                 shiny::invalidateLater(500L, session)
                 return()
               }
-              secondary <- values[["targets"]][["tokens"]]
-              .advance_auth_epoch()
-              auth_operations[["force_oidc_reauth"]] <- FALSE
-              values[["token"]] <- NULL
-              values[["error"]] <- "token_expired"
-              .revoke_automatically_retired_credentials(tok, secondary)
-              values[["error_description"]] <- "Access token expired"
-              try(
-                audit_event(
-                  "session_cleared",
-                  context = list(
-                    provider = client@provider@name %||% NA_character_,
-                    issuer = client@provider@issuer %||% NA_character_,
-                    client_id_digest = string_digest(client@client_id),
-                    reason = "token_expired"
-                  )
-                ),
-                silent = TRUE
-              )
-              if (
-                isTRUE(auto_redirect) &&
-                  !isTRUE(values[["reauth_triggered"]])
-              ) {
-                values[["reauth_triggered"]] <- TRUE
-                try(values[["request_login"]]())
-              }
+              .expire_access_token(tok)
               shiny::invalidateLater(250L, session)
               return()
             }
