@@ -2,6 +2,8 @@
 
 * SMART on FHIR
 
+  - Search values ending in `.read`, `.write` or `.*` no longer make
+    a SMART v2 scope require v1 permissions.
   - `oauth_connection()` no longer accepts SMART clients. It could leave
     cached data for the previous patient on screen after a new sign-in.
     Use `auth$connection()` or the connection manager to distinguish logins.
