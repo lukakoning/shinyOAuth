@@ -910,10 +910,13 @@ req_add_dpop_proof <- function(
 #' @keywords internal
 #' @noRd
 resp_get_dpop_nonce <- function(resp) {
-  nonce <- try(httr2::resp_header(resp, "dpop-nonce"), silent = TRUE)
-  if (inherits(nonce, "try-error")) {
+  headers <- httr2::resp_headers(resp)
+  fields <- headers[tolower(names(headers)) == "dpop-nonce"]
+  # A comma is legal within a single nonce. Count fields before decoding.
+  if (length(fields) != 1L || !is_valid_string(fields[[1L]])) {
     return(NA_character_)
   }
+  nonce <- fields[[1L]]
   if (
     is_valid_string(nonce) &&
       nchar(nonce, type = "bytes") > dpop_nonce_max_bytes()
@@ -925,7 +928,7 @@ resp_get_dpop_nonce <- function(resp) {
       " bytes)"
     ))
   }
-  normalize_dpop_nonce(as.character(nonce)[1])
+  normalize_dpop_nonce(nonce)
 }
 
 #' Parse HTTP authentication challenges

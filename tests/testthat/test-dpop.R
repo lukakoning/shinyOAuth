@@ -2746,6 +2746,42 @@ test_that("transient DPoP response nonces update every retry and the cache", {
   expect_null(dpop_nonce_cache_get(client, url, request_kind = "token"))
 })
 
+test_that("duplicate DPoP nonce fields never update the cache or repeat a POST", {
+  client <- make_dpop_test_client(make_test_provider())
+  url <- "https://example.com/resource"
+  local_mocked_bindings(req_perform_bounded = function(req) {
+    calls <<- calls + 1L
+    httr2::response(
+      url,
+      status_code = 401L,
+      headers = list(
+        "www-authenticate" = 'DPoP error="use_dpop_nonce"',
+        "DPoP-Nonce" = "value",
+        "dpop-nonce" = other
+      )
+    )
+  })
+  for (other in c("value", "different")) {
+    calls <- 0L
+    perform_resource_req(
+      "example",
+      url,
+      method = "POST",
+      client = client,
+      token_type = "DPoP"
+    )
+    expect_identical(calls, 1L)
+    expect_null(dpop_nonce_cache_get(client, url, "resource"))
+  }
+  expect_identical(
+    resp_get_dpop_nonce(httr2::response(
+      url = url, status_code = 200L,
+      headers = list("DPoP-Nonce" = "one,two")
+    )),
+    "one,two"
+  )
+})
+
 test_that("a token endpoint nonce error never replays a resource POST", {
   client <- make_test_client()
   client@dpop_private_key <- openssl::ec_keygen()
