@@ -158,7 +158,7 @@ discover_endpoint_auth_metadata <- function(
     out[[endpoint]] <- list(methods = methods, signing_algs = algs)
     if (
       (endpoint != "token" || oauth_only) &&
-      !length(algs) &&
+        !length(algs) &&
         any(methods %in% c("private_key_jwt", "client_secret_jwt"))
     ) {
       out[[endpoint]][["require_signing_algs"]] <- TRUE
