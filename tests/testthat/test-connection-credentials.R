@@ -236,3 +236,30 @@ test_that("restoration rejects changed transport policy and sender keys", {
     "unavailable or incompatible"
   )
 })
+
+test_that("stored SMART scope policy compares normalized permissions as a set", {
+  client <- smart_client(
+    smart_client_fixture(), "example", "https://app.example/callback",
+    scopes = c("user/*.r", "user/Patient.s"), required_scopes = character()
+  )
+  token <- smart_update_token_context(client, OAuthToken(
+    access_token = "example", token_type = "Bearer",
+    expires_at = as.numeric(Sys.time()) + 600,
+    granted_scopes = c("user/Patient.s", "user/Observation.rs"),
+    granted_scopes_verified = TRUE
+  ))
+  key <- openssl::rand_bytes(32)
+  roundtrip <- function(scopes) {
+    sealed <- connection_credentials_seal(
+      token, "example-owner-0001", "example-connection-0001", client, key,
+      as.numeric(Sys.time()), authorization_scopes = scopes
+    )
+    connection_credentials_open(
+      sealed, "example-owner-0001", "example-connection-0001", client, key
+    )
+  }
+  policy <- c("user/Patient.s", "user/Observation.r")
+  expect_no_error(roundtrip(policy))
+  expect_no_error(roundtrip(rev(policy)))
+  expect_error(roundtrip(c(policy, "user/Observation.s")), "credential|policy")
+})
