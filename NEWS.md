@@ -79,6 +79,8 @@
 
 * API requests and provider settings
 
+  - DPoP token nonces now survive long gaps between refreshes and heavy
+    API use. A second valid nonce challenge leaves the refresh token usable.
   - `jwks_host_allow_only` now accepts IPv6 URLs such as
     `https://[::1]:8443` when pinning the host for verification keys.
   - `check_oauth21()` now flags published request URIs with required PAR,

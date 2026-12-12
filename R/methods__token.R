@@ -1266,6 +1266,9 @@ refresh_token_impl <- function(
                 if (identical(e[["oauth_error"]], "invalid_grant")) {
                   outcome[["value"]] <- "rejected"
                 } else if (
+                  (client_has_dpop(oauth_client) &&
+                    identical(e[["oauth_error"]], "use_dpop_nonce") &&
+                    resp_is_dpop_nonce_challenge(resp)) ||
                   (!is.null(target_request) &&
                     identical(
                       oauth_client@provider@token_target_mode,

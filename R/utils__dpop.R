@@ -24,9 +24,12 @@ client_has_dpop <- function(client) {
 
 # Cache DPoP nonces per issuer, endpoint path, request class, and client key.
 # An origin can host independent tenants and resource protection spaces; reuse
-# is conservatively limited to the same endpoint. Bound the cache by
-# age and entry count so long-lived apps do not accumulate unbounded state.
+# is conservatively limited to the same endpoint. Resource paths can have
+# high cardinality, so they must not evict authorization-server nonces.
 dpop_nonce_cache <- cachem::cache_mem(max_age = 300, max_n = 256, evict = "lru")
+# RFC 9449 section 8.2 gives token nonces no time limit. Bound storage by
+# client/key/endpoint count, independently of access token lifetime.
+dpop_token_nonce_cache <- cachem::cache_mem(max_n = 4096, evict = "lru")
 
 # Order parent writes and worker dispatches independently of wall clocks.
 dpop_nonce_sequence <- new.env(parent = emptyenv())
@@ -56,7 +59,7 @@ dpop_worker_nonce <- function(client, token = NULL) {
   }
   state <- new.env(parent = emptyenv())
   state[["key"]] <- key
-  state[["nonce"]] <- dpop_nonce_cache[["get"]](key, missing = NULL)[["nonce"]]
+  state[["nonce"]] <- dpop_token_nonce_cache[["get"]](key, missing = NULL)[["nonce"]]
   dpop_nonce_sequence[["next"]] <- dpop_nonce_sequence[["next"]] + 1
   state[["order"]] <- dpop_nonce_sequence[["next"]]
   state
@@ -72,9 +75,9 @@ dpop_worker_nonce <- function(client, token = NULL) {
 merge_dpop_worker_nonce <- function(state) {
   if (isTRUE(state[["updated"]])) {
     key <- state[["key"]]
-    entry <- dpop_nonce_cache[["get"]](key, missing = NULL)
+    entry <- dpop_token_nonce_cache[["get"]](key, missing = NULL)
     if (state[["order"]] > (entry[["order"]] %||% 0)) {
-      dpop_nonce_cache[["set"]](
+      dpop_token_nonce_cache[["set"]](
         key,
         list(
           nonce = state[["nonce"]],
@@ -222,6 +225,8 @@ dpop_nonce_cache_get <- function(
   url,
   request_kind = c("token", "resource")
 ) {
+  request_kind <- match.arg(request_kind)
+  cache <- if (request_kind == "token") dpop_token_nonce_cache else dpop_nonce_cache
   cache_key <- dpop_nonce_cache_key(client, url, request_kind = request_kind)
   if (!is_valid_string(cache_key)) {
     return(NULL)
@@ -230,7 +235,7 @@ dpop_nonce_cache_get <- function(
   entry <- if (identical(worker[["key"]], cache_key)) {
     worker
   } else {
-    dpop_nonce_cache[["get"]](cache_key, missing = NULL)
+    cache[["get"]](cache_key, missing = NULL)
   }
   nonce <- normalize_dpop_nonce(entry[["nonce"]])
   if (!is_valid_string(nonce)) {
@@ -258,6 +263,8 @@ dpop_nonce_cache_set <- function(
   nonce,
   request_kind = c("token", "resource")
 ) {
+  request_kind <- match.arg(request_kind)
+  cache <- if (request_kind == "token") dpop_token_nonce_cache else dpop_nonce_cache
   cache_key <- dpop_nonce_cache_key(client, url, request_kind = request_kind)
   nonce <- normalize_dpop_nonce(nonce)
   if (!(is_valid_string(cache_key) && is_valid_string(nonce))) {
@@ -270,7 +277,7 @@ dpop_nonce_cache_set <- function(
     worker[["updated"]] <- TRUE
   } else {
     dpop_nonce_sequence[["next"]] <- dpop_nonce_sequence[["next"]] + 1
-    dpop_nonce_cache[["set"]](
+    cache[["set"]](
       cache_key,
       list(
         nonce = nonce,
