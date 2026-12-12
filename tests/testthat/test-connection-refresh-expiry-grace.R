@@ -93,3 +93,42 @@ test_that("on-demand refresh survives ordinary expiry only within its owned grac
     )
   }
 })
+
+test_that("a blocking refresh cannot outlive the access token grace period", {
+  local_options(shinyOAuth.skip_browser_token = TRUE)
+  client <- make_test_client(use_nonce = FALSE)
+  now <- Sys.time()
+  revoked <- character()
+  local_mocked_bindings(Sys.time = function() now, .package = "base")
+  local_mocked_bindings(
+    refresh_token_dispatch = function(...) {
+      now <<- now + 7
+      manager_test_token(access = "late", refresh = "rotated")
+    },
+    revoke_token = function(client, token, token_kind, ...) {
+      if (token@access_token == "late") {
+        revoked <<- c(revoked, token_kind)
+      }
+    }
+  )
+  shiny::testServer(
+    oauth_module_server,
+    args = list(
+      id = "auth",
+      client = client,
+      auto_redirect = FALSE,
+      refresh_lead_seconds = 1
+    ),
+    {
+      token <- manager_test_token()
+      token@expires_at <- as.numeric(now) + 1
+      .accept_login_token(token, NULL)
+      session[["flushReact"]]()
+      current <- values[["connection"]]()
+      expect_error(current[["refresh"]](), class = "shinyOAuth_access_error")
+      expect_identical(values[["error"]], "token_expired")
+      expect_null(values[["token"]])
+      expect_setequal(revoked, c("access", "refresh"))
+    }
+  )
+})

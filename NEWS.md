@@ -20,6 +20,12 @@
 
 * Sign-in and connections
 
+  - The sign-in expiry grace period now also applies when a synchronous
+    refresh blocks Shiny past the deadline.
+  - If a provider returns a malformed replacement refresh token, shinyOAuth
+    now requires a new sign-in before trying to refresh again.
+  - With `reauth_after_seconds`, OpenID Connect still requires a fresh
+    login after a denied sign-in or a refresh failure at the deadline.
   - `oauth_client()` now rejects malformed query values in `redirect_uri`
     before starting a sign-in that could never match the callback.
   - With `use_nonce = FALSE`, sign-in now rejects a validated ID token
@@ -112,7 +118,8 @@
   - When using pushed authorization requests (PAR), `oauth_client()` now
     rejects authentication overrides that conflict with provider discovery.
   - Fixed missed DPoP nonce retries when an API sent a Bearer challenge
-    on a separate header line before the DPoP challenge.
+    on a separate header line before the DPoP challenge. Duplicate
+    `DPoP-Nonce` headers no longer trigger a retry or change the saved nonce.
   - Request Object encryption now respects a signing algorithm declared
     under another key ID for the same RSA key. Providers that share a key
     set should identify separate encryption keys with `use = "enc"`.
