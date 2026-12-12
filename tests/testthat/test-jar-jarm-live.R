@@ -6,6 +6,7 @@ test_that(
     "against a local JAR/JARM server"
   ),
   {
+    local_options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
     skip_if_not_installed("webfakes")
     skip_on_cran()
