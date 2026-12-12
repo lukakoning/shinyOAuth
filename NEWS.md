@@ -18,6 +18,9 @@
 
 * Sign-in and connections
 
+  - The connection manager now rejects oversized scope lists before
+    saving credentials it could not reopen. Ordinary grants allow up to
+    128 scopes totaling 8,192 bytes.
   - Reauthorization now reserves space before disconnecting the current
     account. A full memory store or pending sign-in queue leaves the
     existing connection usable.
