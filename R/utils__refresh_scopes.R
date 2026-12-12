@@ -40,6 +40,14 @@ authorization_retained_scopes <- function(client, token, requested) {
   )
 }
 
+# Launch hints retained for a future login need not be in the actual grant.
+# Only send one on refresh if the provider included it in its scope evidence.
+smart_automatic_refresh_scopes <- function(client, token, requested) {
+  retained <- authorization_retained_scopes(client, token, requested)
+  hints <- c("launch/patient", "launch/encounter")
+  setdiff(retained, setdiff(hints, token@granted_scopes))
+}
+
 # Only authenticated authorization history can supply consent omitted from an
 # ordinary OIDC access token. It is never evidence of an API permission.
 authorization_refresh_consent <- function(client, scopes) {

@@ -269,7 +269,7 @@ module_refresh_controller <- function(
     if (is.null(target) && is.null(scopes) && narrowed) {
       accepted_extra_scopes <- authorization_extra_scopes(client, token)
       scopes <- if (client_uses_smart_scopes(client)) {
-        authorization_retained_scopes(
+        smart_automatic_refresh_scopes(
           client,
           token,
           operations[["last_authorized_scopes"]]
