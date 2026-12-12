@@ -154,7 +154,7 @@ authorization_replacement_scopes <- function(client, scopes) {
 
 authorization_scope_limit <- function(client, scopes) {
   validate_scopes(scopes)
-  scopes <- normalize_scope_tokens(scopes)
+  scopes <- smart_request_syntax(client, normalize_scope_tokens(scopes))
   if (!length(scopes)) {
     err_input("Reauthorization requires a non-empty retained permission limit")
   }
@@ -401,5 +401,5 @@ smart_refresh_request_scopes <- function(client, token, request = NULL) {
   if (!covered(scopes, original)) {
     err_token("SMART refresh scopes cannot exceed the original grant")
   }
-  if (covered(original, scopes)) NULL else scopes
+  if (covered(original, scopes)) NULL else smart_request_syntax(client, scopes)
 }
