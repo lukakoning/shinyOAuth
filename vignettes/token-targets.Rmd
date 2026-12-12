@@ -8,7 +8,7 @@ vignette: >
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+knitr::opts_chunk[["set"]](collapse = TRUE, comment = "#>")
 library(shinyOAuth)
 ```
 
