@@ -47,6 +47,13 @@ opaque_mtls_client <- function(style = "body", aliases = TRUE) {
   )
 }
 
+test_that("mTLS registration describes the actual secretless token request", {
+  client <- opaque_mtls_client()
+  client@client_secret <- ""
+  registration <- oauth_client_mtls_registration(client)
+  expect_identical(registration[["token_endpoint_auth_method"]], "none")
+})
+
 test_that("mTLS opaque-token policy preserves certificate presentation without decoding", {
   local_options(shinyOAuth.access_token_cnf = "opaque")
   client <- opaque_mtls_client()
