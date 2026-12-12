@@ -64,6 +64,16 @@ test_that("runtime key retrieval enforces HTTPS across overrides and cache reads
       requests <- character()
       expect_identical(fetch(), fixture[["jwks"]])
       expect_length(requests, 0)
+      if (!explicit) {
+        # A legacy entry with only the correct hostname has no scheme evidence.
+        key <- cache[["keys"]]()[[1L]]
+        entry <- cache[["get"]](key)
+        entry[["jwks_uri"]] <- NULL
+        cache[["set"]](key, entry)
+        expect_identical(fetch(), fixture[["jwks"]])
+        expect_true(uri %in% requests)
+        requests <- character()
+      }
       options(shinyOAuth.allow_insecure_oidc_loopback = FALSE)
       expect_error(fetch(), "HTTPS")
       expect_false(uri %in% requests)
