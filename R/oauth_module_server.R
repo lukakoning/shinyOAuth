@@ -4252,7 +4252,10 @@ oauth_module_server_impl <- function(
                             expr = quote({
                               .ns <- asNamespace("shinyOAuth")
                               if (!is.null(dpop_state)) {
-                                attr(client_for_worker, "shinyOAuth.dpop_nonce") <- dpop_state
+                                attr(
+                                  client_for_worker,
+                                  "shinyOAuth.dpop_nonce"
+                                ) <- dpop_state
                               }
                               # Restore shinyOAuth.* options in the async worker
                               .ns[["with_trace_id"]](captured_trace_id, {
@@ -5174,10 +5177,12 @@ oauth_callback_uri_query <- function(uri) {
 #' @noRd
 oauth_callback_query_pairs <- function(query) {
   fields <- decode_form_pairs(sub("^\\?", "", query %||% ""), "redirect_uri")
-  if (!length(fields)) return(list())
+  if (!length(fields)) {
+    return(list())
+  }
   keys <- names(fields)
   values <- unlist(fields, use.names = FALSE)
-  if (any(!nzchar(keys)) || !all(validUTF8(c(keys, values)))) {
+  if (!all(nzchar(keys)) || !all(validUTF8(c(keys, values)))) {
     err_input("Invalid callback query encoding or empty name")
   }
   split(values, keys)

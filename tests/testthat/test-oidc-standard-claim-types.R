@@ -38,7 +38,12 @@ test_that("ID token nonce types are checked even when nonce use is disabled", {
   }
 
   local_mocked_bindings(swap_code_for_token_set = function(...) {
-    list(access_token = "access", token_type = "Bearer", id_token = reply, expires_in = 300)
+    list(
+      access_token = "access",
+      token_type = "Bearer",
+      id_token = reply,
+      expires_in = 300
+    )
   })
   client@provider@id_token_validation <- TRUE
   browser <- valid_browser_token()
@@ -48,7 +53,14 @@ test_that("ID token nonce types are checked even when nonce use is disabled", {
       url <- prepare_call(client, browser)
       sent <- parse_query_param(url, "nonce")
       reply <- sign(if (send) sent else "unsolicited", include)
-      callback <- function() handle_callback(client, "code", parse_query_param(url, "state"), browser)
+      callback <- function() {
+        handle_callback(
+          client,
+          "code",
+          parse_query_param(url, "state"),
+          browser
+        )
+      }
       if (send == include) {
         expect_true(callback()@id_token_validated)
       } else {
@@ -58,7 +70,11 @@ test_that("ID token nonce types are checked even when nonce use is disabled", {
   }
   url <- prepare_call(client, browser)
   reply <- sign("different")
-  expect_error(callback(), "nonce mismatch", class = "shinyOAuth_id_token_error")
+  expect_error(
+    callback(),
+    "nonce mismatch",
+    class = "shinyOAuth_id_token_error"
+  )
   client@provider@use_nonce <- FALSE
 
   absent <- sign(NULL, include = FALSE)

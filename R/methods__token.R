@@ -2043,7 +2043,10 @@ dispatch_token_async <- function(
         .ns <- asNamespace("shinyOAuth")
         .fn <- get(function_name, envir = .ns, inherits = FALSE)
         if (!is.null(dpop_state)) {
-          attr(call_args[["oauth_client"]], "shinyOAuth.dpop_nonce") <- dpop_state
+          attr(
+            call_args[["oauth_client"]],
+            "shinyOAuth.dpop_nonce"
+          ) <- dpop_state
         }
         .ns[["with_trace_id"]](captured_trace_id, {
           .ns[["with_async_options"]](captured_async_options, {

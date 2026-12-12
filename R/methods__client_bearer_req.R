@@ -133,7 +133,10 @@ resource_req <- function(
   req <- prepared[["req"]]
   if (is_dpop_token_type(info[["token_type"]])) {
     req <- req_add_dpop_proof(
-      req, oauth_client, access_token = info[["access_token"]], nonce = dpop_nonce
+      req,
+      oauth_client,
+      access_token = info[["access_token"]],
+      nonce = dpop_nonce
     )
   }
   req
@@ -861,7 +864,9 @@ build_client_bearer_authorized_request <- function(
   if (is_dpop_token_type(token_type)) {
     return(
       req |>
-        httr2::req_headers_redacted(Authorization = paste("DPoP", access_token)) |>
+        httr2::req_headers_redacted(
+          Authorization = paste("DPoP", access_token)
+        ) |>
         add_req_defaults(client = oauth_client)
     )
   }

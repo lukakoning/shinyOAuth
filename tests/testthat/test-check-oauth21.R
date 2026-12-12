@@ -29,25 +29,39 @@ oauth21_finding <- function(report, id) {
 test_that("authorization assessment rejects PAR and specific acr conflicts", {
   local_options(shinyOAuth.tls_min_version = "1.2")
   published <- oauth21_test_client(
-    list(issuer = "https://issuer.example", infer_oidc_from_issuer = FALSE,
-      par_url = "https://issuer.example/par"),
-    request_object_mode = "request_uri", client_assertion_private_key = openssl::rsa_keygen()
+    list(
+      issuer = "https://issuer.example",
+      infer_oidc_from_issuer = FALSE,
+      par_url = "https://issuer.example/par"
+    ),
+    request_object_mode = "request_uri",
+    client_assertion_private_key = openssl::rsa_keygen()
   )
   claims <- oauth21_test_client(
-    list(issuer = "https://issuer.example", id_token_validation = TRUE,
-      jwks_uri = "https://issuer.example/jwks"),
-    scopes = "openid", claims = list(id_token = list(acr = list(value = "mfa")))
+    list(
+      issuer = "https://issuer.example",
+      id_token_validation = TRUE,
+      jwks_uri = "https://issuer.example/jwks"
+    ),
+    scopes = "openid",
+    claims = list(id_token = list(acr = list(value = "mfa")))
   )
   for (client in list(published, claims)) {
     report <- check_oauth21(client)
-    expect_identical(oauth21_finding(report, "parameters.authorization")[["status"]], "pass")
+    expect_identical(
+      oauth21_finding(report, "parameters.authorization")[["status"]],
+      "pass"
+    )
     expect_true(report[["configuration_compliant"]])
   }
   published@provider@par_required <- TRUE
   claims@provider@extra_auth_params <- list(acr_values = "mfa")
   for (client in list(published, claims)) {
     report <- check_oauth21(client)
-    expect_identical(oauth21_finding(report, "parameters.authorization")[["status"]], "fail")
+    expect_identical(
+      oauth21_finding(report, "parameters.authorization")[["status"]],
+      "fail"
+    )
     expect_false(report[["configuration_compliant"]])
     expect_error(prepare_call(client, valid_browser_token()), "PAR|acr_values")
   }
@@ -56,18 +70,30 @@ test_that("authorization assessment rejects PAR and specific acr conflicts", {
 test_that("token assessment never substitutes basic authentication for a JWT", {
   local_options(shinyOAuth.tls_min_version = "1.2")
   client <- oauth21_test_client(
-    list(issuer = "https://issuer.example", infer_oidc_from_issuer = FALSE,
-      token_auth_style = "private_key_jwt"),
-    client_secret = "unused", client_assertion_private_key = openssl::ec_keygen(),
+    list(
+      issuer = "https://issuer.example",
+      infer_oidc_from_issuer = FALSE,
+      token_auth_style = "private_key_jwt"
+    ),
+    client_secret = "unused",
+    client_assertion_private_key = openssl::ec_keygen(),
     client_assertion_audience = "https://issuer.example",
     client_assertion_typ = "client-authentication+jwt"
   )
   for (method in c("private_key_jwt", "client_secret_basic")) {
-    client@provider@endpoint_auth_metadata <- list(token = list(methods = method))
+    client@provider@endpoint_auth_metadata <- list(
+      token = list(methods = method)
+    )
     report <- check_oauth21(client)
     ok <- method == "private_key_jwt"
-    expect_identical(oauth21_finding(report, "client_auth.token")[["status"]], if (ok) "pass" else "fail")
-    expect_identical(oauth21_finding(report, "jwt_audience.token")[["status"]], "pass")
+    expect_identical(
+      oauth21_finding(report, "client_auth.token")[["status"]],
+      if (ok) "pass" else "fail"
+    )
+    expect_identical(
+      oauth21_finding(report, "jwt_audience.token")[["status"]],
+      "pass"
+    )
     expect_identical(report[["configuration_compliant"]], ok)
   }
 })

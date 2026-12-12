@@ -42,14 +42,18 @@ dpop_nonce_sequence[["next"]] <- 0
 #' @keywords internal
 #' @noRd
 dpop_worker_nonce <- function(client, token = NULL) {
-  if (!client_has_dpop(client)) return(NULL)
+  if (!client_has_dpop(client)) {
+    return(NULL)
+  }
   url <- resolve_provider_endpoint_url(
     client@provider,
     "token_endpoint",
     prefer_mtls = client_uses_mtls_endpoint(client, token = token)
   )
   key <- dpop_nonce_cache_key(client, url, "token")
-  if (!is_valid_string(key)) return(NULL)
+  if (!is_valid_string(key)) {
+    return(NULL)
+  }
   state <- new.env(parent = emptyenv())
   state[["key"]] <- key
   state[["nonce"]] <- dpop_nonce_cache[["get"]](key, missing = NULL)[["nonce"]]
@@ -70,9 +74,13 @@ merge_dpop_worker_nonce <- function(state) {
     key <- state[["key"]]
     entry <- dpop_nonce_cache[["get"]](key, missing = NULL)
     if (state[["order"]] > (entry[["order"]] %||% 0)) {
-      dpop_nonce_cache[["set"]](key, list(
-        nonce = state[["nonce"]], order = state[["order"]]
-      ))
+      dpop_nonce_cache[["set"]](
+        key,
+        list(
+          nonce = state[["nonce"]],
+          order = state[["order"]]
+        )
+      )
     }
   }
   invisible(NULL)
@@ -262,9 +270,13 @@ dpop_nonce_cache_set <- function(
     worker[["updated"]] <- TRUE
   } else {
     dpop_nonce_sequence[["next"]] <- dpop_nonce_sequence[["next"]] + 1
-    dpop_nonce_cache[["set"]](cache_key, list(
-      nonce = nonce, order = dpop_nonce_sequence[["next"]]
-    ))
+    dpop_nonce_cache[["set"]](
+      cache_key,
+      list(
+        nonce = nonce,
+        order = dpop_nonce_sequence[["next"]]
+      )
+    )
   }
   invisible(nonce)
 }

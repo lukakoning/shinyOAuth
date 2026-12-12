@@ -251,9 +251,7 @@ client_rsa_signature_algorithms <- function(client, current = character()) {
     if (is_valid_string(provider@userinfo_url)) {
       provider@userinfo_allowed_algs %||% provider@allowed_algs
     },
-    if (
-      !is.null(resolve_jarm_callback_transport(client))
-    ) {
+    if (!is.null(resolve_jarm_callback_transport(client))) {
       resolve_authorization_response_signing_alg(client)
     }
   )

@@ -124,17 +124,33 @@ test_that("JARM decryption keys must be distinct from RSA signing keys", {
   key <- openssl::rsa_keygen(2048)
   provider <- rsa_binding_provider()
   make <- function(recipient) {
-    rsa_binding_client(provider, key, response_mode = "query.jwt",
-      jarm_encrypted_response_alg = "RSA-OAEP", jarm_decryption_private_key = recipient)
+    rsa_binding_client(
+      provider,
+      key,
+      response_mode = "query.jwt",
+      jarm_encrypted_response_alg = "RSA-OAEP",
+      jarm_decryption_private_key = recipient
+    )
   }
   expect_error(make(openssl::write_pem(key)), "same RSA key material")
   client <- make(openssl::rsa_keygen(2048))
   expect_type(build_client_assertion(client, provider@token_url), "character")
   attr(client, "jarm_decryption_private_key") <- key
-  expect_error(build_client_assertion(client, provider@token_url), "same RSA key material")
-  encrypted <- jwe_compact_encrypt("inner", key[["pubkey"]],
-    "RSA-OAEP", "A128CBC-HS256", cty = "JWT")
-  expect_error(validate_jarm_response(client, encrypted), "same RSA key material")
+  expect_error(
+    build_client_assertion(client, provider@token_url),
+    "same RSA key material"
+  )
+  encrypted <- jwe_compact_encrypt(
+    "inner",
+    key[["pubkey"]],
+    "RSA-OAEP",
+    "A128CBC-HS256",
+    cty = "JWT"
+  )
+  expect_error(
+    validate_jarm_response(client, encrypted),
+    "same RSA key material"
+  )
 })
 
 test_that("RSA outgoing profiles bind material across object and PEM aliases", {

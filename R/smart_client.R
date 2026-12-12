@@ -274,9 +274,13 @@ smart_client <- function(
     err_config("SMART client contains unsupported scope syntax")
   }
   resource_scopes <- scopes[grepl("^(patient|user)/", scopes)]
-  v1_scopes <- vapply(resource_scopes, function(scope) {
-    smart_scope_parse(scope, allow_v1_scopes)[["v1"]]
-  }, logical(1))
+  v1_scopes <- vapply(
+    resource_scopes,
+    function(scope) {
+      smart_scope_parse(scope, allow_v1_scopes)[["v1"]]
+    },
+    logical(1)
+  )
   if (any(v1_scopes)) {
     require_capability("permission-v1")
   }
@@ -760,9 +764,13 @@ smart_validate_registration_policy <- function(client) {
     err_config("SMART client contains unsupported scope syntax")
   }
   resource_scopes <- scopes[grepl("^(patient|user)/", scopes)]
-  v1 <- vapply(resource_scopes, function(scope) {
-    smart_scope_parse(scope, allow_v1_scopes)[["v1"]]
-  }, logical(1))
+  v1 <- vapply(
+    resource_scopes,
+    function(scope) {
+      smart_scope_parse(scope, allow_v1_scopes)[["v1"]]
+    },
+    logical(1)
+  )
   if (any(v1)) {
     require_capability("permission-v1")
   }

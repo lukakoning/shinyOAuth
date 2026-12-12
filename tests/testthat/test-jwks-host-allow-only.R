@@ -90,22 +90,30 @@ test_that("IPv6 JWKS pins survive construction, assignment and cache checks", {
   issuer <- "https://issuer.example"
   uri <- "https://[::1]:8443/keys"
   provider <- oauth_provider(
-    name = "IPv6", issuer = issuer, auth_url = paste0(issuer, "/auth"),
-    token_url = paste0(issuer, "/token"), jwks_uri = uri,
+    name = "IPv6",
+    issuer = issuer,
+    auth_url = paste0(issuer, "/auth"),
+    token_url = paste0(issuer, "/token"),
+    jwks_uri = uri,
     jwks_host_allow_only = "https://[::1]:8443"
   )
   expect_identical(provider@jwks_host_allow_only, "::1")
   provider@jwks_host_allow_only <- "0:0:0:0:0:0:0:1"
   expect_silent(validate_jwks_host_matches_issuer(issuer, uri, provider))
-  expect_error(validate_jwks_host_matches_issuer(issuer, "https://[::2]/keys", provider),
-    "must equal")
+  expect_error(
+    validate_jwks_host_matches_issuer(issuer, "https://[::2]/keys", provider),
+    "must equal"
+  )
   keys <- list(keys = list(private_key_public_jwk(openssl::rsa_keygen())))
   calls <- 0L
   local_mocked_bindings(req_with_retry = function(req, ...) {
     calls <<- calls + 1L
-    httr2::response(url = uri, status_code = 200L,
+    httr2::response(
+      url = uri,
+      status_code = 200L,
       headers = list("content-type" = "application/json"),
-      body = charToRaw(jsonlite::toJSON(keys, auto_unbox = TRUE)))
+      body = charToRaw(jsonlite::toJSON(keys, auto_unbox = TRUE))
+    )
   })
   for (pin in c("https://[::1]:8443", "::1")) {
     provider@jwks_host_allow_only <- pin
