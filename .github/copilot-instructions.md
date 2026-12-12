@@ -1,5 +1,13 @@
 # AI Coding Guide
 
+## Running R during reviews
+
+Run R through the audited shell's `Rscript` on PATH or the `r-audit` MCP
+server's `run_r` tool. For tool calls, include a short `purpose` and the review
+label if one was given. Outside an audited shell, the CLI described in
+[AGENTS.md](../AGENTS.md) is available with `--agent copilot-cli` or
+`--agent copilot-vscode`. Cite the run IDs that support your findings.
+
 ## Project Snapshot
 - shinyOAuth is an S7-based OAuth/OIDC toolkit for Shiny; top-level flow lives in R/oauth_module_server.R with supporting UI glue in R/use_shinyOAuth.R.
 - Core domain objects are S7 classes in R/classes__OAuthProvider.R, R/classes__OAuthClient.R, R/classes__OAuthToken.R; prefer helper constructors (`oauth_provider_*()`, `oauth_client()`) over manual `new_class` calls.
@@ -67,7 +75,7 @@
 - Prefer adding new `err_*` or `warn_*` helpers next to existing ones when a named condition helps tests assert on condition classes or keeps message formats consistent, even if the helper is currently used once.
 
 ## Testing Workflow
-- Run tests from the repo root with `Rscript --vanilla tests/run-local.R`, optionally followed by a test filter. This selects curl's OpenSSL backend before package loading on Windows; direct `testthat::test_local()` or `devtools::test()` can load curl too early and produce false mTLS failures.
+- Run `tests/run-local.R` through the R audit runner from the repo root, optionally passing a test filter as the first script argument. This selects curl's OpenSSL backend before package loading on Windows; direct `testthat::test_local()` or `devtools::test()` can load curl too early and produce false mTLS failures.
 - Tests extensively mock network calls with `testthat::with_mocked_bindings()` and spin up webfakes servers for HTTP integration tests; keep new HTTP helpers injectable and return httr2 responses so mocks remain simple.
 - Use the existing test helpers in tests/testthat/helper-login.R: `make_test_client()`, `make_test_provider()`, `valid_browser_token()`, `parse_query_param()` instead of reimplementing fixtures.
 - Async module tests reset `future::plan(future::sequential)` and use `poll_for_async()` helper to flush `later::run_now()` and `session[["flushReact"]]()` until conditions are met; timeout/interval configurable via `SHINYOAUTH_TEST_POLL_TIMEOUT` and `SHINYOAUTH_TEST_POLL_INTERVAL` env vars.

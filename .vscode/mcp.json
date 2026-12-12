@@ -1,14 +1,9 @@
 {
-	"servers": {
-			"r-mcp-server": {
-				"type": "stdio",
-				"command": "Rscript",
-				"args": [
-				  "-e",
-				  "mcptools::mcp_server(tools='.vscode/tools.R')"
-				]
-
-			}
-	},
-	"inputs": []
+  "servers": {
+    "r-audit": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${workspaceFolder}/tools/r-audit/r-audit.mjs", "serve", "--agent", "copilot-vscode"]
+    }
+  }
 }

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "r-audit": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["tools/r-audit/r-audit.mjs", "serve"]
+    }
+  }
+}
