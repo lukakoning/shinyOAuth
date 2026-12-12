@@ -945,8 +945,8 @@ test_that("Apple revocation sends client credentials in the form unless advertis
     form <- sent[["body"]][["data"]]
     expect_identical("authorization" %in% tolower(names(sent[["headers"]])), basic)
     if (!basic) {
-      expect_identical(form[["client_id"]], "apple-app")
-      expect_identical(form[["client_secret"]], "apple-secret")
+      expect_identical(as.character(form[["client_id"]]), "apple-app")
+      expect_identical(as.character(form[["client_secret"]]), "apple-secret")
     }
   }
 })
