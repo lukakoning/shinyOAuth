@@ -102,12 +102,13 @@ url_append_query_params <- function(url, params) {
     ""
   }
 
-  sep <- if (grepl("[?&]$", base, perl = TRUE)) {
-    ""
-  } else if (grepl("?", base, fixed = TRUE)) {
-    "&"
-  } else {
+  delimiter <- regexpr("?", base, fixed = TRUE)[[1L]]
+  sep <- if (delimiter < 0L) {
     "?"
+  } else if (delimiter == nchar(base) || endsWith(base, "&")) {
+    ""
+  } else {
+    "&"
   }
 
   paste0(base, sep, query, fragment)

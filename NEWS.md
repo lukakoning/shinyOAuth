@@ -51,6 +51,8 @@
 
 * API requests and provider settings
 
+  - Authorization URLs ending in a path `&` or a query value containing
+    `?` now keep the first sign-in parameter separate.
   - Discovery now rejects grant lists that exclude `authorization_code`.
     OAuth discovery also warns when the server omits its PKCE methods.
     PKCE stays enabled. Set `pkce_method = "S256"` if you have confirmed
