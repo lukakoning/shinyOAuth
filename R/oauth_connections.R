@@ -402,8 +402,7 @@ connection_manager_revoke <- function(
     if (!which %in% kinds) {
       return("not_attempted")
     }
-    remaining <- deadline - as.numeric(Sys.time())
-    if (remaining <= 0) {
+    if (deadline - as.numeric(Sys.time()) < 0.001) {
       return("not_attempted")
     }
     keys <- connection_credential_keys(manager, client, token)
@@ -416,6 +415,12 @@ connection_manager_revoke <- function(
     }
     on.exit(release(), add = TRUE)
     settings <- capture_async_options()
+    # Reservation and option capture consume the same logout budget. A timeout
+    # below one millisecond would select the HTTP helper's default instead.
+    remaining <- deadline - as.numeric(Sys.time())
+    if (remaining < 0.001) {
+      return("not_attempted")
+    }
     settings[["shinyOAuth.timeout"]] <- min(2, remaining)
     settings[["shinyOAuth.retry_max_tries"]] <- 1L
     tryCatch(

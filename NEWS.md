@@ -13,7 +13,7 @@
 
   - Custom state stores need atomic `take` and `set_if_absent` methods for GET
     and POST callbacks.
-  - Checking saved connections is faster.
+  - Checking saved connections is faster. Fixed occasional logout delays.
   - The first automatic refresh no longer asks for extra permissions added by
     the provider.
 
