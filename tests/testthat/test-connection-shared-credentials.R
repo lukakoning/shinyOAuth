@@ -416,9 +416,13 @@ test_that("named selection and disconnect preserve rotation and revocation inten
           }
         )
         if (!named) {
-          controller[["disconnect"]](c(label = id), revoke = FALSE)
+          removed <- controller[["disconnect"]](c(label = id), revoke = FALSE)
+          expect_identical(removed[["remote"]], "not_requested")
         }
-        finish(manager_test_token("new-access", "new-refresh"))
+        finish(manager_test_token(
+          paste0("rotated-access-", named),
+          paste0("rotated-refresh-", named)
+        ))
         poll_for_async(function() !is.null(completed), session)
         if (named) {
           expect_true(completed)
