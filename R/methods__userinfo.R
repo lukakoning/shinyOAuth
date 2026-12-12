@@ -24,6 +24,10 @@
 #' login. A raw access-token string cannot provide that identity check.
 #'
 #' `userinfo_required = FALSE` disables automatic profile retrieval.
+#' Manual retrieval applies the same `claims_validation` policy as login and
+#' refresh. For example, if the client requires `email_verified = TRUE` and
+#' uses `"strict"`, reloading a profile that no longer meets that requirement
+#' raises a UserInfo error.
 #'
 #' @section Advanced response validation:
 #' Normal JSON profiles and signed JWT profiles are supported; encrypted UserInfo
@@ -77,8 +81,7 @@ get_userinfo <- function(
     oauth_client,
     token,
     token_type = token_type,
-    shiny_session = shiny_session,
-    validate_claims = FALSE
+    shiny_session = shiny_session
   )
 }
 
@@ -88,8 +91,7 @@ fetch_userinfo <- function(
   oauth_client,
   token,
   token_type = NULL,
-  shiny_session = NULL,
-  validate_claims = TRUE
+  shiny_session = NULL
 ) {
   # Type checks/helpers --------------------------------------------------------
 
@@ -356,9 +358,7 @@ fetch_userinfo <- function(
         if (!is_jwt_response) {
           validate_userinfo_json_claim_types(ui, oauth_client, shiny_session)
         }
-        if (validate_claims) {
-          validate_essential_claims(oauth_client, ui, "userinfo")
-        }
+        validate_essential_claims(oauth_client, ui, "userinfo")
         if (!is_jwt_response) {
           ui <- jsonlite::parse_json(body_txt, simplifyVector = TRUE)
         }

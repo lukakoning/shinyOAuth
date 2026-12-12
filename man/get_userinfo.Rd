@@ -45,6 +45,10 @@ For OIDC, shinyOAuth checks that the returned profile belongs to the validated
 login. A raw access-token string cannot provide that identity check.
 
 \code{userinfo_required = FALSE} disables automatic profile retrieval.
+Manual retrieval applies the same \code{claims_validation} policy as login and
+refresh. For example, if the client requires \code{email_verified = TRUE} and
+uses \code{"strict"}, reloading a profile that no longer meets that requirement
+raises a UserInfo error.
 }
 \section{Advanced response validation}{
 

@@ -22,6 +22,8 @@
 
 * Sign-in and connections
 
+  - `get_userinfo()` now applies the same `claims_validation` policy as
+    sign-in. With `"strict"`, a changed profile can stop a manual reload.
   - The GitHub, Spotify, SMART and multiple-account examples now work
     as `app.R` files without starting a second Shiny server.
   - The token examples now use the connection's `$refresh()` method so the

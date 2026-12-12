@@ -201,8 +201,9 @@
 #'   patient context.
 #'
 #' @param claims_validation What to do if requested claims are missing or have
-#'   unexpected values: `"warn"` continues with a warning, `"strict"` stops
-#'   login, and `"none"` skips the check. When omitted, [oauth_client()] uses
+#'   unexpected values. `"warn"` continues with a warning, `"strict"` stops
+#'   login, refresh or [get_userinfo()], and `"none"` skips the check.
+#'   When omitted, [oauth_client()] uses
 #'   `"warn"` if `claims` includes `essential = TRUE`, `value`, or `values`
 #'   requirements, and `"none"` otherwise. Checks on `claims[["id_token"]]` require
 #'   ID token validation (`id_token_validation = TRUE` or `use_nonce = TRUE`).
