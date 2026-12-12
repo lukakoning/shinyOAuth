@@ -7,6 +7,10 @@ test_that("malformed JWKS host pins fail closed at construction and runtime", {
     " ",
     c(NA_character_, NA_character_),
     list("keys.example"),
+    "keys.example:8443",
+    ":::1",
+    "2001:xyz::1",
+    "[::1]:8443",
     "."
   )
   for (pin in invalid) {
@@ -80,6 +84,34 @@ test_that("normal S7 assignment cannot disable a JWKS pin with malformed input",
     "jwks_host_allow_only",
     class = "shinyOAuth_config_error"
   )
+})
+
+test_that("IPv6 JWKS pins survive construction, assignment and cache checks", {
+  issuer <- "https://issuer.example"
+  uri <- "https://[::1]:8443/keys"
+  provider <- oauth_provider(
+    name = "IPv6", issuer = issuer, auth_url = paste0(issuer, "/auth"),
+    token_url = paste0(issuer, "/token"), jwks_uri = uri,
+    jwks_host_allow_only = "https://[::1]:8443"
+  )
+  expect_identical(provider@jwks_host_allow_only, "::1")
+  provider@jwks_host_allow_only <- "0:0:0:0:0:0:0:1"
+  expect_silent(validate_jwks_host_matches_issuer(issuer, uri, provider))
+  expect_error(validate_jwks_host_matches_issuer(issuer, "https://[::2]/keys", provider),
+    "must equal")
+  keys <- list(keys = list(private_key_public_jwk(openssl::rsa_keygen())))
+  calls <- 0L
+  local_mocked_bindings(req_with_retry = function(req, ...) {
+    calls <<- calls + 1L
+    httr2::response(url = uri, status_code = 200L,
+      headers = list("content-type" = "application/json"),
+      body = charToRaw(jsonlite::toJSON(keys, auto_unbox = TRUE)))
+  })
+  for (pin in c("https://[::1]:8443", "::1")) {
+    provider@jwks_host_allow_only <- pin
+    fetch_jwks(issuer, provider@jwks_cache, provider = provider)
+  }
+  expect_identical(calls, 1L)
 })
 
 test_that("jwks_host_allow_only accepts host or URL forms identically", {

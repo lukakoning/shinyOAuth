@@ -913,8 +913,18 @@ normalize_jwks_host_pin <- function(value, fail = err_config) {
   }
   host <- tolower(trimws(value))
   if (grepl("^https?://", host)) {
-    host <- parse_url_host(host, "jwks_host_allow_only")
-  } else if (!grepl("^[A-Za-z0-9.-]+$", host)) {
+    host <- tryCatch(
+      parse_url_host(host, "jwks_host_allow_only"),
+      error = function(...) invalid()
+    )
+  }
+  if (grepl(":", host, fixed = TRUE)) {
+    return(tryCatch(
+      normalize_mtls_registration_ipv6_literal(host),
+      error = function(...) invalid()
+    ))
+  }
+  if (!grepl("^[A-Za-z0-9.-]+$", host)) {
     invalid()
   }
   host <- sub("\\.$", "", host)
@@ -969,6 +979,9 @@ validate_jwks_host_matches_issuer <- function(
   # If a pinned host is configured, enforce exact match to it
   if (!is.na(pinned_host)) {
     ph <- pinned_host
+    if (grepl(":", jwks_host, fixed = TRUE)) {
+      jwks_host <- normalize_jwks_host_pin(jwks_host)
+    }
     if (!identical(jwks_host, ph)) {
       err_config(c(
         "x" = "jwks_uri host must equal configured jwks_host_allow_only",
