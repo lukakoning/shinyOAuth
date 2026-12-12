@@ -171,7 +171,7 @@ test_that("JAR encryption respects RSA aliases before use, kid and pin filtering
   other[["use"]] <- "enc"
   for (alg in list("RS256", NULL)) {
     signing[["alg"]] <- alg
-    keys <- list(signing, alias, other)
+    keys <- list(signing, alias, other, list(kty = "unknown"))
     for (order in list(keys, rev(keys))) {
       expect_length(
         select_candidate_jwks_for_encryption(
