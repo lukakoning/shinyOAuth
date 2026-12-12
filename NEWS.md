@@ -18,6 +18,8 @@
 
 * Sign-in and connections
 
+  - `oauth_client()` now rejects malformed query values in `redirect_uri`
+    before starting a sign-in that could never match the callback.
   - With `use_nonce = FALSE`, sign-in now rejects a validated ID token
     that includes a nonce the app never sent.
   - Passing a named character value for the default API now reuses

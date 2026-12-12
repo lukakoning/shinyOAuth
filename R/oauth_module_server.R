@@ -5165,43 +5165,35 @@ oauth_callback_uri_query <- function(uri) {
   sub("^[^?]*\\?", "", uri)
 }
 
+#' Parse fixed callback parameters without losing repeated names
+#'
+#' Use identical decoding rules at client construction and during callbacks.
+#' @param query Query string with an optional leading question mark.
+#' @return Named list of decoded values grouped by parameter name.
+#' @keywords internal
+#' @noRd
+oauth_callback_query_pairs <- function(query) {
+  fields <- decode_form_pairs(sub("^\\?", "", query %||% ""), "redirect_uri")
+  if (!length(fields)) return(list())
+  keys <- names(fields)
+  values <- unlist(fields, use.names = FALSE)
+  if (any(!nzchar(keys)) || !all(validUTF8(c(keys, values)))) {
+    err_input("Invalid callback query encoding or empty name")
+  }
+  split(values, keys)
+}
+
 # Compare each registered name as a multiset, retaining duplicate values.
 # Additional OAuth fields and application parameters do not change the fixed
 # context, but an extra value for a registered name does.
 oauth_callback_fixed_query_matches <- function(current, registered) {
-  pairs <- function(query) {
-    query <- sub("^\\?", "", query %||% "")
-    parts <- strsplit(query, "&", fixed = TRUE)[[1L]]
-    parts <- parts[nzchar(parts)]
-    decode <- function(value) {
-      if (grepl("(?i)%00|%(?![0-9a-f]{2})", value, perl = TRUE)) {
-        stop("Invalid query encoding")
-      }
-      value <- utils::URLdecode(gsub("+", " ", value, fixed = TRUE))
-      if (!validUTF8(value)) {
-        stop("Invalid query encoding")
-      }
-      value
-    }
-    keys <- vapply(parts, function(part) decode(sub("=.*$", "", part)), "")
-    values <- vapply(
-      parts,
-      function(part) {
-        decode(
-          if (grepl("=", part, fixed = TRUE)) sub("^[^=]*=", "", part) else ""
-        )
-      },
-      ""
-    )
-    split(unname(values), keys)
-  }
   if (!nzchar(registered)) {
     return(TRUE)
   }
   tryCatch(
     {
-      expected <- pairs(registered)
-      actual <- pairs(current)
+      expected <- oauth_callback_query_pairs(registered)
+      actual <- oauth_callback_query_pairs(current)
       all(vapply(
         names(expected),
         function(name) {
