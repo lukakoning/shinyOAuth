@@ -455,3 +455,12 @@ test_that("signed refresh identity continuity compares resolved FHIR references"
     )
   }
 })
+
+test_that("a reactive token cannot identify successive SMART logins", {
+  record <- smart_context_fixture()
+  source <- shiny::reactiveVal(record[["token"]])
+  expect_error(
+    oauth_connection(record[["client"]], shiny::reactive(source())),
+    "SMART clients require.*factory"
+  )
+})

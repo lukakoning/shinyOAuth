@@ -1,5 +1,10 @@
 # shinyOAuth (development version)
 
+* SMART on FHIR
+
+  - Replace `oauth_connection()` with `auth$connection()` or the connection
+    manager to detect patient changes across sign-ins.
+
 * Managed sign-ins, connection checks, and token refreshes do less repeated
   work. In apps where many users have saved connections, checking one user's
   connections is also faster. Connections still check the current redirect
