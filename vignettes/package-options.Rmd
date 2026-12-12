@@ -123,9 +123,9 @@ clients track expiry in that case.
 
 These settings control which token responses and addresses the app accepts.
 
-- `options(shinyOAuth.access_token_cnf = "opaque")` – use `"opaque"` to avoid
-  decoding access-token binding data. The compatibility default `"jwt"` reads
-  `cnf` without signature verification.
+- `options(shinyOAuth.access_token_cnf = "opaque")` – the default keeps
+  access tokens opaque. For provider contracts outside RFC 9068, `"jwt"`
+  also reads `cnf` without signature verification.
 
 - `options(shinyOAuth.leeway = 30)` – default clock skew leeway (seconds) for ID token `exp`/`iat`/`nbf` checks and state payload `issued_at` future check
 - `options(shinyOAuth.max_id_token_lifetime = 86400)` – maximum ID token lifetime in seconds (`exp - iat`). This is an additional package check beyond the OIDC expiry check. Default `86400` (24 hours). Set to `Inf` to disable the check

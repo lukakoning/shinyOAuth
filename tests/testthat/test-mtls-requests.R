@@ -668,6 +668,7 @@ test_that("refresh token uses mTLS alias and preserves confirmation claims", {
 })
 
 test_that("refresh token derives confirmation claims from JWT access tokens", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   files <- list(
     cert_file = mtls_pem_fixture("client-cert.pem"),
     key_file = mtls_pem_fixture("client-key.pem"),
@@ -1341,6 +1342,7 @@ test_that("client bearer requests still enforce certificate thumbprint binding",
 })
 
 test_that("client bearer requests honor cnf in raw JWT access tokens", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   files <- make_mtls_test_files()
   on.exit(unlink(unlist(files), force = TRUE), add = TRUE)
 
@@ -1503,6 +1505,7 @@ test_that("userinfo ignores mTLS alias when only provider metadata is present", 
 })
 
 test_that("handle_callback preserves certificate-bound context for automatic userinfo", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   files <- list(
     cert_file = mtls_pem_fixture("client-cert.pem"),
     key_file = mtls_pem_fixture("client-key.pem"),
@@ -1594,6 +1597,7 @@ test_that("handle_callback preserves certificate-bound context for automatic use
 })
 
 test_that("refresh_token preserves certificate-bound context for automatic userinfo", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   files <- make_mtls_test_files()
   on.exit(unlink(unlist(files), force = TRUE), add = TRUE)
 
@@ -1720,6 +1724,7 @@ test_that("resource_req rejects certificate-bound tokens when thumbprint mismatc
 })
 
 test_that("resource_req enforces certificate binding from JWT cnf", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   files <- make_mtls_test_files()
   on.exit(unlink(unlist(files), force = TRUE), add = TRUE)
 

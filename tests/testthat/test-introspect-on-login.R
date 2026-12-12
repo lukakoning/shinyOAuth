@@ -989,6 +989,7 @@ test_that("introspect_elements errors when required fields are missing", {
 })
 
 test_that("handle_callback rejects conflicting introspection cnf values", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   key <- openssl::rsa_keygen()
   correct_jkt <- shinyOAuth:::compute_jwk_thumbprint(
     shinyOAuth:::dpop_public_jwk(key)

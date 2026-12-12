@@ -523,8 +523,11 @@ Certificate-bound tokens similarly need matching certificate data. Refresh
 must provide fresh binding data; shinyOAuth does not reuse the old certificate
 thumbprint when the new response omits it. Malformed binding data is rejected.
 
-Reading binding data from a JWT access token does not verify that token's
-signature. Introspection can confirm it with the provider. The API must also
+The default follows [RFC 9068 section 6](https://www.rfc-editor.org/rfc/rfc9068.html#section-6)
+and keeps access tokens opaque. Use a token response or introspection for
+confirmation. If a different provider contract requires JWT inspection,
+`options(shinyOAuth.access_token_cnf = "jwt")` also counts unverified payload
+data as an observation. It cannot establish authenticity. The API must also
 enforce binding for a stolen token to be unusable without its key or certificate.
 
 ### DPoP in API requests
