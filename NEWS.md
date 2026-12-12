@@ -18,6 +18,9 @@
 
 * Sign-in and connections
 
+  - When an ID token claim requests specific `acr` values, shinyOAuth
+    now omits the redundant `acr_values` hint. `required_acr_values`
+    still checks the returned login context.
   - Opening a link with an expired browser session now keeps the app's
     query parameters when the connection manager clears the old cookie.
   - Sign-in now stops if a signed Request Object or its login state

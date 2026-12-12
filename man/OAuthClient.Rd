@@ -410,7 +410,8 @@ the corresponding time claims.}
 requirements, such as a provider's multi-factor authentication (MFA) policy.
 Use the provider's Authentication Context Class Reference (ACR) identifiers.
 The validated ID token must contain a matching \code{acr} or login fails.
-The request also sends \code{acr_values} as a hint to the provider.
+The request also sends \code{acr_values} as a hint unless the ID token
+claims request already specifies one or more \code{acr} values.
 Requires \code{id_token_validation = TRUE} and an \code{issuer}.
 Default \code{character(0)} imposes no requirement.}
 
