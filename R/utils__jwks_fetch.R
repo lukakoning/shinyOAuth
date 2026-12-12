@@ -130,6 +130,10 @@ fetch_authorization_server_metadata <- function(issuer, tls_minimum = NULL) {
   last_response <- NULL
   last_error_message <- NULL
   for (target in targets) {
+    .discover_require_https(
+      target[["url"]],
+      "Authorization server metadata URL"
+    )
     if (!is_ok_host(target[["url"]])) {
       err_config("Authorization server metadata host or scheme is not allowed")
     }
@@ -308,6 +312,10 @@ fetch_jwks <- function(
   now <- as.numeric(Sys.time())
   issuer_match <- provider_issuer_match(provider)
   jwks_uri_override <- provider_jwks_uri(provider)
+  if (!is_valid_string(jwks_uri_override)) {
+    # A cached key set also depends on the transport used for discovery.
+    .discover_require_https(issuer, "Authorization server metadata issuer")
+  }
 
   # Extract host-policy from provider (if available)
   host_match <- FALSE
@@ -340,47 +348,23 @@ fetch_jwks <- function(
     ) {
       return(FALSE)
     }
-    if (
-      is.character(cached_jwks_uri) &&
-        length(cached_jwks_uri) == 1L &&
-        !is.na(cached_jwks_uri) &&
-        nzchar(cached_jwks_uri)
-    ) {
-      global_ok <- try(is_ok_host(cached_jwks_uri), silent = TRUE)
-      if (!isTRUE(global_ok)) {
-        return(FALSE)
-      }
-
-      host_ok <- try(
+    # A hostname alone cannot establish how the keys were fetched.
+    if (!is_valid_string(cached_jwks_uri)) {
+      return(FALSE)
+    }
+    valid <- try(
+      {
+        .discover_require_https(cached_jwks_uri, "JWKS URI")
         validate_jwks_host_matches_issuer(
           issuer,
           cached_jwks_uri,
           provider = provider
-        ),
-        silent = TRUE
-      )
-      return(!inherits(host_ok, "try-error"))
-    }
-
-    cached_jwks_host <- entry[["jwks_uri_host"]] %||% NULL
-    if (
-      is.character(cached_jwks_host) &&
-        length(cached_jwks_host) == 1L &&
-        !is.na(cached_jwks_host) &&
-        nzchar(cached_jwks_host)
-    ) {
-      host_ok <- try(
-        validate_jwks_host_matches_issuer(
-          issuer,
-          paste0("https://", cached_jwks_host, "/jwks"),
-          provider = provider
-        ),
-        silent = TRUE
-      )
-      return(!inherits(host_ok, "try-error"))
-    }
-
-    FALSE
+        )
+        is_ok_host(cached_jwks_uri)
+      },
+      silent = TRUE
+    )
+    isTRUE(valid)
   }
 
   # Both the backend's lifetime and the provider's HTTP freshness must permit
@@ -488,6 +472,7 @@ fetch_jwks <- function(
       "i" = "See `?is_ok_host` to configure allowed hosts"
     ))
   }
+  .discover_require_https(jwks_uri, "JWKS URI")
   validate_jwks_host_matches_issuer(issuer, jwks_uri, provider = provider)
   # Capture the JWKS host so we can store both the original URI and host for
   # defense-in-depth re-validation on cache reads.

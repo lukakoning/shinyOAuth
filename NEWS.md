@@ -58,6 +58,9 @@
 
 * API requests and provider settings
 
+  - Verification keys now require HTTPS even when fetched during sign-in
+    or read from a cache. For local HTTP testing, set
+    `options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)`.
   - The Microsoft example now reports a missing refresh token correctly
     when its value is `NA`.
   - Corrected the RFC 10070 example to keep the issuer as the audience
