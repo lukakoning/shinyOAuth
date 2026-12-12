@@ -521,6 +521,14 @@ build_authorization_params <- function(
     params[["resource"]] <- oauth_client@resource
   }
 
+  if (
+    client_uses_smart(oauth_client) && provider_uses_oidc(oauth_client@provider) &&
+      "offline_access" %in% scopes &&
+      !identical(oauth_client@smart[["offline_access_consent"]], "preauthorized")
+  ) {
+    params[["prompt"]] <- "consent"
+  }
+
   # OIDC claims parameter (OIDC Core Section 5.5): JSON-encode claim lists while
   # preserving explicit null values used to request claims without parameters.
   if (!is.null(oauth_client@claims)) {
@@ -2407,6 +2415,12 @@ enforce_token_introspection_policy <- function(
       requested_scopes %||% effective_client_scopes(oauth_client)
     )
     intro_scope_raw <- raw[["scope"]] %||% NULL
+    if (!is.null(intro_scope_raw) && is_valid_string(token@refresh_token)) {
+      requested_scopes <- setdiff(
+        requested_scopes,
+        authorization_refresh_consent(oauth_client, requested_scopes)
+      )
+    }
     if (token_targets_configured(oauth_client) && !is.null(intro_scope_raw)) {
       # Introspection describes the access token, including when the token
       # endpoint omitted scope. Refresh consent is retained separately.
@@ -3054,6 +3068,14 @@ verify_token_set <- function(
           length(requested_scopes) > 0 &&
           !scope_is_omitted
       ) {
+        # A refresh token can be issued without repeating OIDC consent in
+        # the access token scope. Never add consent to the actual API grant.
+        if (!is_refresh && is_valid_string(token_set[["refresh_token"]])) {
+          requested_scopes <- setdiff(
+            requested_scopes,
+            authorization_refresh_consent(client, requested_scopes)
+          )
+        }
         missing <- client_scope_coverage(
           client,
           requested_scopes,

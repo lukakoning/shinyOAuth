@@ -177,3 +177,26 @@ test_that("openid-only SMART keeps normal ID-token validation requirements", {
     )
   }
 })
+
+test_that("SMART offline consent prompting is limited to OIDC and the current request", {
+  site <- smart_client_fixture(oidc = TRUE)
+  site[["metadata"]][["capabilities"]] <- c(
+    site[["metadata"]][["capabilities"]], "permission-offline"
+  )
+  create <- function(...) smart_client(
+    site, "example", "https://app.example/callback",
+    scopes = c("user/Patient.r", "offline_access"),
+    required_scopes = "user/Patient.r", ...
+  )
+  query <- function(client, scopes = NULL) {
+    httr2::url_parse(prepare_call_internal(
+      client, valid_browser_token(), .requested_scopes = scopes
+    ))[["query"]]
+  }
+  client <- create(identity = "openid")
+  expect_identical(query(client)[["prompt"]], "consent")
+  expect_null(query(client, c("openid", "user/Patient.r"))[["prompt"]])
+  expect_null(query(create(identity = "openid", offline_access_consent = "preauthorized"))[["prompt"]])
+  expect_null(query(create(identity = "none"))[["prompt"]])
+  expect_error(create(identity = "openid", offline_access_consent = "none"))
+})

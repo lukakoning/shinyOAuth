@@ -193,6 +193,13 @@ Later refreshes and reauthorization keep that reduction. `required_scopes` on
 narrowing; [Microsoft targets](token-targets.html#advanced-microsoft-permissions-and-consent)
 do not support explicit API narrowing.
 
+When requesting `offline_access` with ordinary OIDC, configure
+`extra_auth_params = list(prompt = "consent")` on the provider unless the
+provider permits offline access without a prompt under
+[OIDC Core §11](https://openid.net/specs/openid-connect-core-1_0.html#OfflineAccess).
+When the provider issues a refresh token, strict login validation allows the
+access token scope to omit `offline_access`. Missing API permissions still fail.
+
 For OIDC, include `offline_access` when explicitly narrowing if later
 reauthorization should still request refresh consent. Automatic refresh does
 not remove that request just because the response omits it.
