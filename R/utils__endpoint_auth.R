@@ -139,9 +139,9 @@ endpoint_auth_metadata_problem <- function(metadata) {
 discover_endpoint_auth_metadata <- function(disc, oauth_only = FALSE) {
   out <- list()
   # OIDC Discovery makes the token endpoint algorithm list optional.
-  for (endpoint in c(if (oauth_only) "token", "introspection", "revocation")) {
+  for (endpoint in c("token", "introspection", "revocation")) {
     methods <- disc[[paste0(endpoint, "_endpoint_auth_methods_supported")]]
-    if (endpoint == "revocation") {
+    if (endpoint %in% c("token", "revocation")) {
       methods <- methods %||% "client_secret_basic"
     }
     methods <- unlist(methods, use.names = FALSE)
@@ -149,10 +149,9 @@ discover_endpoint_auth_metadata <- function(disc, oauth_only = FALSE) {
       disc[[paste0(endpoint, "_endpoint_auth_signing_alg_values_supported")]],
       use.names = FALSE
     )
-    if (endpoint != "token") {
-      out[[endpoint]] <- list(methods = methods, signing_algs = algs)
-    }
+    out[[endpoint]] <- list(methods = methods, signing_algs = algs)
     if (
+      (endpoint != "token" || oauth_only) &&
       !length(algs) &&
         any(methods %in% c("private_key_jwt", "client_secret_jwt"))
     ) {
@@ -207,7 +206,9 @@ resolve_endpoint_auth_method <- function(
   endpoint,
   override = list()
 ) {
-  methods <- provider@endpoint_auth_metadata[[endpoint]][["methods"]]
+  # RFC 9126 section 2 applies the token endpoint's method list to PAR.
+  metadata_endpoint <- if (endpoint == "par") "token" else endpoint
+  methods <- provider@endpoint_auth_metadata[[metadata_endpoint]][["methods"]]
   style <- normalize_token_auth_style(
     override[["token_auth_style"]] %||% provider@token_auth_style
   )

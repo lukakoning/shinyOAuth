@@ -43,6 +43,8 @@
 
 * API requests and provider settings
 
+  - When using pushed authorization requests (PAR), `oauth_client()` now
+    rejects authentication overrides that conflict with provider discovery.
   - Fixed missed DPoP nonce retries when an API sent a Bearer challenge
     on a separate header line before the DPoP challenge.
   - Request Object encryption now respects a signing algorithm declared
