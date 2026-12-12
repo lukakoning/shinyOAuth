@@ -537,7 +537,9 @@ build_authorization_params <- function(
 
   # OIDC Core allows acr_values as a voluntary hint to the provider.
   racr <- oauth_client@required_acr_values %||% character(0)
-  if (length(racr) > 0) {
+  acr <- extract_target_claims(oauth_client@claims, "id_token")[["acr"]]
+  specific_acr <- length(extract_requested_claim_values(acr)) > 0L
+  if (length(racr) > 0 && !specific_acr) {
     params[["acr_values"]] <- paste(racr, collapse = " ")
   }
 
@@ -594,7 +596,7 @@ build_authorization_params <- function(
     if (client_has_dpop(oauth_client)) {
       default_blocked_params <- c(default_blocked_params, "dpop_jkt")
     }
-    if (length(racr) > 0) {
+    if (length(racr) > 0 || specific_acr) {
       default_blocked_params <- c(default_blocked_params, "acr_values")
     }
     unblocked <- tolower(trimws(getOption(

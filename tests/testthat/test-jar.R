@@ -1901,3 +1901,25 @@ test_that("a Request Object cannot expire during publication or outlive its stat
     expect_length(cli@state_store[["keys"]](), 0L)
   }
 })
+
+test_that("a specific ID token acr claim replaces the voluntary hint", {
+  for (mode in c("parameters", "request")) {
+    provider <- make_jar_test_provider(use_nonce = TRUE, id_token_validation = TRUE)
+    make <- function(values) make_jar_test_client(
+      provider = provider, request_object_mode = mode,
+      required_acr_values = c("silver", "bronze"),
+      claims = list(id_token = list(acr = list(essential = TRUE, values = as.list(values))))
+    )
+    expect_error(make("gold"), "conflicts")
+    cli <- make("silver")
+    url <- prepare_call(cli, valid_browser_token())
+    params <- httr2::url_parse(url)[["query"]]
+    if (mode == "request") {
+      params <- parse_jwt_payload(params[["request"]])
+    } else {
+      params[["claims"]] <- jsonlite::parse_json(params[["claims"]], simplifyVector = FALSE)
+    }
+    expect_null(params[["acr_values"]])
+    expect_identical(params[["claims"]][["id_token"]][["acr"]][["values"]], list("silver"))
+  }
+})

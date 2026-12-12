@@ -218,7 +218,8 @@
 #'   requirements, such as a provider's multi-factor authentication (MFA) policy.
 #'   Use the provider's Authentication Context Class Reference (ACR) identifiers.
 #'   The validated ID token must contain a matching `acr` or login fails.
-#'   The request also sends `acr_values` as a hint to the provider.
+#'   The request also sends `acr_values` as a hint unless the ID token
+#'   claims request already specifies one or more `acr` values.
 #'   Requires `id_token_validation = TRUE` and an `issuer`.
 #'   Default `character(0)` imposes no requirement.
 #'
@@ -3346,6 +3347,15 @@ oauth_client_validate <- function(self) {
     return("OAuthClient: required_acr_values must not contain empty strings")
   }
   if (length(racr) > 0) {
+    acr <- extract_target_claims(self@claims, "id_token")[["acr"]]
+    requested <- extract_requested_claim_values(acr)
+    if (
+      length(requested) &&
+        (isTRUE(acr[["essential"]]) || identical(self@claims_validation, "strict")) &&
+        !any(racr %in% unlist(requested, use.names = FALSE))
+    ) {
+      return("OAuthClient: required_acr_values conflicts with the requested acr claim")
+    }
     # acr enforcement requires an OIDC-capable provider (issuer + id_token_validation)
     if (!is_valid_string(self@provider@issuer)) {
       return(
