@@ -323,7 +323,7 @@ oauth_provider_microsoft <- function(
     introspection_url = NA_character_,
 
     issuer = issuer,
-    infer_oidc_from_issuer = TRUE,
+    infer_oidc_from_issuer = isTRUE(id_token_validation),
     issuer_match = issuer_match,
 
     use_nonce = isTRUE(id_token_validation),
