@@ -1879,3 +1879,25 @@ test_that("JAR signing preserves extension names that prefix standard claims", {
     expect_identical(payload[["aud"]], client@provider@issuer)
   }
 })
+
+test_that("a Request Object cannot expire during publication or outlive its state", {
+  now <- as.POSIXct(floor(as.numeric(Sys.time())) + 0.75, origin = "1970-01-01")
+  local_mocked_bindings(Sys.time = function() now, .package = "base")
+  cli <- make_jar_test_client(request_object_mode = "request_uri", request_object_ttl = 1)
+  for (expire in c("object", "state")) {
+    publisher <- function(request_object, expires_at, ...) {
+      expect_equal(as.numeric(expires_at), parse_jwt_payload(request_object)[["exp"]])
+      if (expire == "object") {
+        now <<- expires_at
+      } else {
+        cli@state_store[["reset"]]()
+      }
+      "https://app.example/request"
+    }
+    expect_error(
+      prepare_call(cli, valid_browser_token(), request_uri_publisher = publisher),
+      class = "shinyOAuth_state_error"
+    )
+    expect_length(cli@state_store[["keys"]](), 0L)
+  }
+})

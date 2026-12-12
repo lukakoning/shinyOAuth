@@ -18,6 +18,8 @@
 
 * Sign-in and connections
 
+  - Sign-in now stops if a signed Request Object or its login state
+    expires while the app publishes the request.
   - The connection manager now rejects oversized scope lists before
     saving credentials it could not reopen. Ordinary grants allow up to
     128 scopes totaling 8,192 bytes.
