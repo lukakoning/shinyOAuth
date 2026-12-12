@@ -18,6 +18,8 @@
 
 * Sign-in and connections
 
+  - Opening a link with an expired browser session now keeps the app's
+    query parameters when the connection manager clears the old cookie.
   - Sign-in now stops if a signed Request Object or its login state
     expires while the app publishes the request.
   - The connection manager now rejects oversized scope lists before
