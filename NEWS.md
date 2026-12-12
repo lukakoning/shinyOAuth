@@ -27,12 +27,11 @@
     Binding checks need `cnf` from the token response or introspection.
   - Fixed a bug that could send a DPoP POST request twice.
   - Set `resource` only once, in `oauth_client()` or the provider settings.
+  - For JWT client authentication under RFC 10070, set
+    `client_assertion_profile = "rfc10070"` in `oauth_client()`.
   - shinyOAuth requires httr2 1.2.0 or later and supports redacted headers in
     httr2 1.4.0. Printed requests hide tokens and DPoP proofs. Form-encoded
     token responses and SMART launch queries preserve literal quotes.
-
-* `check_oauth21()` and the advanced security guide now point to the published
-  standard for JWT client authentication (RFC 10070).
 
 # shinyOAuth 0.9.1
 

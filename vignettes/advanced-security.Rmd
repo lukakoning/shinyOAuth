@@ -307,8 +307,12 @@ and `handle_callback()` supply their own browser-binding and HTTP handling.
 
 ## Endpoint-specific authentication
 
-For RFC 10070 client authentication, use the trusted issuer as the sole
-audience and select the recommended explicit type when the provider supports it.
+For RFC 10070 client authentication, pass
+`client_assertion_profile = "rfc10070"` to `oauth_client()`. This preset
+requires a trusted concrete HTTPS issuer and rejects conflicting endpoint
+overrides. The default `"provider"` keeps the legacy token endpoint audience
+and `JWT` type for existing registrations. To set the two fields individually,
+use the trusted issuer as the sole audience and select the explicit type.
 
 ```{r, eval = FALSE}
 client@client_assertion_audience <- provider@issuer
