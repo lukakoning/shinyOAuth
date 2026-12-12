@@ -49,6 +49,8 @@
 
 * API requests and provider settings
 
+  - Signing an authorization request now preserves extension names such
+    as `su` and `au`. Asymmetric signatures could rename or drop them.
   - `oauth_provider_apple()` now sends client credentials in the revocation
     form when Apple omits the authentication method from discovery.
   - With Microsoft ID token validation off, all tenant formats now request

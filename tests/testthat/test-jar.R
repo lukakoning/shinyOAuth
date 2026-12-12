@@ -1862,3 +1862,20 @@ test_that("max_age uses its canonical name across authorization transports", {
     }
   }
 })
+
+test_that("JAR signing preserves extension names that prefix standard claims", {
+  extensions <- list(au = "alpha", su = "beta", is = "gamma", e = "delta")
+  for (alg in c("HS256", "ES256")) {
+    client <- make_jar_test_client(
+      provider = make_jar_test_provider(extra_auth_params = extensions),
+      request_object_signing_alg = alg,
+      client_assertion_private_key = if (alg == "ES256") openssl::ec_keygen()
+    )
+    url <- prepare_call(client, valid_browser_token())
+    payload <- parse_jwt_payload(parse_query_param(url, "request", decode = TRUE))
+    expect_identical(payload[names(extensions)], extensions)
+    expect_null(payload[["sub"]])
+    expect_identical(payload[["iss"]], client@client_id)
+    expect_identical(payload[["aud"]], client@provider@issuer)
+  }
+})
