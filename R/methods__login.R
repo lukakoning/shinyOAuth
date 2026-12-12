@@ -3070,7 +3070,7 @@ verify_token_set <- function(
       ) {
         # A refresh token can be issued without repeating OIDC consent in
         # the access token scope. Never add consent to the actual API grant.
-        if (!is_refresh && is_valid_string(token_set[["refresh_token"]])) {
+        if (is_refresh || is_valid_string(token_set[["refresh_token"]])) {
           requested_scopes <- setdiff(
             requested_scopes,
             authorization_refresh_consent(client, requested_scopes)

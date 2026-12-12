@@ -338,3 +338,76 @@ test_that("managed consent survives storage, refresh, and uncertain credentials"
     }
   }
 })
+
+test_that("strict ordinary OIDC refresh accepts consent omission but checks API permissions", {
+  f <- ordinary_oidc_fixture()
+  client <- f[["client"]]
+  client@scope_validation <- "strict"
+  client@scopes <- c("openid", "read", "offline_access")
+  client@provider@introspection_url <- "https://issuer.example/introspect"
+  client@provider@extra_auth_params <- list(prompt = "consent")
+  browser <- valid_browser_token()
+  local_mocked_bindings(
+    fetch_jwks = function(...) list(keys = list(f[["jwk"]])),
+    req_with_retry = function(req, ...) {
+      response <- f[["request"]](req)
+      data <- jsonlite::parse_json(
+        rawToChar(response[["body"]]),
+        simplifyVector = FALSE
+      )
+      if (!is.null(data[["id_token"]])) {
+        data[["scope"]] <- initial
+      } else {
+        data[["scope"]] <- granted
+        if (!rotate) data[["refresh_token"]] <- NULL
+      }
+      response[["body"]] <- charToRaw(jsonlite::toJSON(data, auto_unbox = TRUE))
+      response
+    },
+    introspect_token = function(...) {
+      list(supported = TRUE, active = TRUE, raw = list(scope = "openid read"))
+    }
+  )
+  for (initial in list(NULL, "openid read offline_access", "openid read")) {
+    S7::props(client) <- list(introspect = FALSE, introspection_checks = character())
+    url <- f[["authorize"]](prepare_call(client, browser))
+    token <- handle_callback(
+      client,
+      "code",
+      parse_query_param(url, "state"),
+      browser
+    )
+    for (rotate in c(TRUE, FALSE)) {
+      for (introspect in c(FALSE, TRUE)) {
+        S7::props(client) <- list(
+          introspect = introspect,
+          introspection_checks = if (introspect) "scope" else character()
+        )
+        granted <- "openid read"
+        refreshed <- refresh_token(client, token)
+        expect_setequal(refreshed@granted_scopes, c("openid", "read"))
+        expect_identical(
+          identical(token@refresh_token, refreshed@refresh_token),
+          !rotate
+        )
+        shiny::testServer(
+          oauth_module_server,
+          args = list(id = "auth", client = client, auto_redirect = FALSE),
+          {
+            .accept_login_token(token, NULL)
+            expect_true(values[["connection"]]()[["refresh"]]())
+            expect_setequal(
+              values[["token"]]@granted_scopes,
+              c("openid", "read")
+            )
+          }
+        )
+        granted <- "openid"
+        expect_error(
+          refresh_token(client, token),
+          "missing requested entries: read"
+        )
+      }
+    }
+  }
+})

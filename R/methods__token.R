@@ -1471,14 +1471,7 @@ refresh_token_impl <- function(
             is_refresh = TRUE,
             original_id_token = original_id_token,
             refresh_request_started_at = token_request_started_at,
-            requested_scopes = if (
-              length(scope_request[["refresh_consent"]]) &&
-                !is.null(token_set[["scope"]])
-            ) {
-              setdiff(requested_scopes, scope_request[["refresh_consent"]])
-            } else {
-              requested_scopes
-            },
+            requested_scopes = requested_scopes,
             prior_granted_scopes = requested_scopes %||% token@granted_scopes,
             shiny_session = shiny_session,
             defer_certificate_binding = defer_certificate_binding,
