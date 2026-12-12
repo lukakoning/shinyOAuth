@@ -124,7 +124,7 @@ oauth_ui_impl <- function(
     }
     resource_binding_path(app_base_path)
   }
-  needs_base <- FALSE
+  nested_paths <- character()
   for (configured in bridge_clients) {
     if (
       !is.null(app_base_path) &&
@@ -134,7 +134,9 @@ oauth_ui_impl <- function(
     }
     if (!is.null(app_base_path)) {
       relative <- substring(oauth_form_post_redirect_path(configured), nchar(app_base_path) + 1L)
-      needs_base <- needs_base || grepl("/", relative, fixed = TRUE)
+      if (grepl("/", relative, fixed = TRUE)) {
+        nested_paths <- c(nested_paths, oauth_form_post_redirect_path(configured))
+      }
     }
     store <- configured@state_store
     if (
@@ -239,13 +241,18 @@ oauth_ui_impl <- function(
     ) {
       # Keep the browser on the registered route for module verification.
       # Only the configured application directory may supply the asset base.
-      if (
-        needs_base &&
-          length(oauth_module_query_raw_values(
-            req[["QUERY_STRING"]] %||% "", oauth_form_post_handle_param
-          ))
-      ) {
-        response <- oauth_document_base(response, app_base_path)
+      # The browser removes the one-time handle after sign-in. Reloading
+      # the same route still needs the app's public asset directory.
+      if (length(nested_paths)) {
+        uri <- tryCatch(request_uri_resolver(req), error = function(...) NULL)
+        if (
+          (is_valid_string(uri) && url_raw_path(uri) %in% nested_paths) ||
+            length(oauth_module_query_raw_values(
+              req[["QUERY_STRING"]] %||% "", oauth_form_post_handle_param
+            ))
+        ) {
+          response <- oauth_document_base(response, app_base_path)
+        }
       }
       headers <- response[["headers"]]
       headers <- headers[
