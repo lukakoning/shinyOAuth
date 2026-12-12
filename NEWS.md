@@ -79,6 +79,8 @@
 
 * API requests and provider settings
 
+  - API requests now reject `httr2::obfuscated()` headers on httr2 versions
+    that would send the encoded text unchanged.
   - Invalid types for requested ID token claims such as `sub`, `nonce`
     and `auth_time` now fail during setup.
   - OpenID Connect now sends large `max_age` values in decimal form.

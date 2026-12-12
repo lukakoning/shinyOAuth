@@ -35,7 +35,7 @@ http_headers_problem <- function(headers, allow_removal = FALSE) {
       value <- rlang::wref_value(value)
     }
     # A secret wrapper can have an atomic underlying value.
-    if (inherits(value, "httr2_secret")) {
+    if (inherits(value, c("httr2_secret", "httr2_obfuscated"))) {
       return("HTTP header value uses an unsupported secret representation")
     }
     if (!is.atomic(value) || !length(value) || anyNA(value)) {
