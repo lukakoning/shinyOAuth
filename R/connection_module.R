@@ -266,17 +266,15 @@ module_refresh_controller <- function(
     }
     explicit_scopes <- scopes
     accepted_extra_scopes <- NULL
-    if (is.null(target) && is.null(scopes) && narrowed) {
-      accepted_extra_scopes <- authorization_extra_scopes(client, token)
-      scopes <- if (client_uses_smart_scopes(client)) {
-        smart_automatic_refresh_scopes(
-          client,
-          token,
-          operations[["last_authorized_scopes"]]
-        )
-      } else {
-        setdiff(token@granted_scopes, accepted_extra_scopes)
-      }
+    if (is.null(target) && is.null(scopes)) {
+      policy <- automatic_refresh_policy(
+        client,
+        token,
+        narrowed,
+        operations[["last_authorized_scopes"]]
+      )
+      scopes <- policy[["scopes"]]
+      accepted_extra_scopes <- policy[["extra"]]
     }
     target_request <- if (!is.null(target)) {
       token_target_refresh_request(client, target, bundle[["limits"]], scopes)

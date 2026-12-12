@@ -1159,24 +1159,15 @@ connection_manager_controller <- function(
     # After explicit narrowing, automatic calls retain the accepted grant.
     explicit_scopes <- scopes
     accepted_extra_scopes <- NULL
-    if (
-      is.null(target) &&
-        is.null(scopes) &&
-        isTRUE(record[["refresh_scope_narrowed"]])
-    ) {
-      accepted_extra_scopes <- authorization_extra_scopes(
+    if (is.null(target) && is.null(scopes)) {
+      policy <- automatic_refresh_policy(
         record[["client"]],
-        record[["token"]]
+        record[["token"]],
+        isTRUE(record[["refresh_scope_narrowed"]]),
+        record[["authorization_scopes"]]
       )
-      scopes <- if (client_uses_smart_scopes(record[["client"]])) {
-        smart_automatic_refresh_scopes(
-          record[["client"]],
-          record[["token"]],
-          record[["authorization_scopes"]]
-        )
-      } else {
-        setdiff(record[["token"]]@granted_scopes, accepted_extra_scopes)
-      }
+      scopes <- policy[["scopes"]]
+      accepted_extra_scopes <- policy[["extra"]]
     }
     target_request <- if (!is.null(target)) {
       token_target_refresh_request(
