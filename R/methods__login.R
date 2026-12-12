@@ -3302,6 +3302,12 @@ verify_token_set <- function(
         } else {
           parse_jwt_payload(token_set[["id_token"]])
         }
+        if (!isTRUE(is_refresh) && !is_valid_string(nonce) && "nonce" %in% names(id_payload)) {
+          err_id_token(
+            "ID token includes a nonce that was not sent at sign-in",
+            context = list(claim = "nonce")
+          )
+        }
         if (!is.null(id_payload)) {
           validate_essential_claims(client, id_payload, "id_token")
         }
