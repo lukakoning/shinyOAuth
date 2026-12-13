@@ -353,14 +353,14 @@ test_that("refresh failure across the login deadline still forces OIDC login", {
       )
       session[["flushReact"]]()
       current <- values[["connection"]]()
-      local_mocked_bindings(
+      with_mocked_bindings(
+        expect_error(current[["refresh"]]()),
         refresh_token_dispatch = function(...) {
           values[["auth_started_at"]] <- as.numeric(Sys.time()) - 70
           stop("provider unavailable")
         },
         .package = "shinyOAuth"
       )
-      expect_error(current[["refresh"]]())
       expect_null(values[["token"]])
       expect_identical(
         parse_query_param(values[["build_auth_url"]](), "max_age"),

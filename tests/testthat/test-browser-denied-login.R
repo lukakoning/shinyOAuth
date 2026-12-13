@@ -54,6 +54,14 @@ test_that("completed denied logins do not exhaust browser cookie headers", {
   messages <- list()
   redirects <- character()
   clears <- 0L
+  exchanges <- 0L
+  local_mocked_bindings(
+    swap_code_for_token_set = function(...) {
+      exchanges <<- exchanges + 1L
+      stop("Exchange failed")
+    },
+    .package = "shinyOAuth"
+  )
   shiny::testServer(
     oauth_module_server,
     args = list(id = "auth", client = client, auto_redirect = FALSE),
@@ -111,14 +119,6 @@ test_that("completed denied logins do not exhaust browser cookie headers", {
       settle()
       # Without retiring verified errors, 100 markers exceed Node's 16 KiB
       # header limit. Use the public login, HTTP bridge and callback paths.
-      exchanges <- 0L
-      local_mocked_bindings(
-        swap_code_for_token_set = function(...) {
-          exchanges <<- exchanges + 1L
-          stop("Exchange failed")
-        },
-        .package = "shinyOAuth"
-      )
       for (attempt in seq_len(104L)) {
         expect_true(values[["request_login"]]())
         settle()
