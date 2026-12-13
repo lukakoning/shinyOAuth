@@ -1161,7 +1161,7 @@ oauth_module_server_impl <- function(
 
     ## 2.4 Browser token cookie ------------------------------------------------
 
-    browser <- module_browser_controller(
+    browser_controller <- module_browser_controller(
       session,
       input,
       client,
@@ -1174,7 +1174,7 @@ oauth_module_server_impl <- function(
       ),
       set_error = .set_error
     )
-    browser_ack <- browser[["ack"]]
+    browser_ack <- browser_controller[["ack"]]
 
     ## 2.5 Authentication state ------------------------------------------------
 
@@ -1396,7 +1396,7 @@ oauth_module_server_impl <- function(
 
       # If no browser token yet, defer URL building (return NA) so callers can
       # render a button/link reactively once the cookie arrives
-      if (!browser[["has_token"]]()) {
+      if (!browser_controller[["has_token"]]()) {
         abort_pkg(
           "No browser token available",
           c(
@@ -1652,7 +1652,9 @@ oauth_module_server_impl <- function(
         return(invisible(FALSE))
       }
       if (!cookie_acknowledged) {
-        return(browser[["with_fresh_token"]](function() .initiate_login(TRUE)))
+        return(browser_controller[["with_fresh_token"]](function() {
+          .initiate_login(TRUE)
+        }))
       }
       values[["pending_login"]] <- FALSE
       url <- .build_auth_url(.authorization_request = TRUE)
@@ -1696,8 +1698,11 @@ oauth_module_server_impl <- function(
         ]]()
       }
       values[["pending_login"]] <- TRUE
-      if (isTRUE(allow_skip_browser_token()) && !browser[["has_token"]]()) {
-        browser[["set"]]()
+      if (
+        isTRUE(allow_skip_browser_token()) &&
+          !browser_controller[["has_token"]]()
+      ) {
+        browser_controller[["set"]]()
       } else {
         .initiate_login()
       }
@@ -1711,7 +1716,7 @@ oauth_module_server_impl <- function(
     # session before building an authorization URL.
     # @return No return value; sends a browser-token message.
     values[["set_browser_token"]] <- function() {
-      browser[["set"]]()
+      browser_controller[["set"]]()
     }
 
     # Module value helper: clear the browser token cookie.
@@ -1719,14 +1724,14 @@ oauth_module_server_impl <- function(
     # outside the built-in logout flow.
     # @return No return value; clears browser and server token state.
     values[["clear_browser_token"]] <- function() {
-      browser[["clear"]]()
+      browser_controller[["clear"]]()
     }
 
     # Module value helper: report browser-token availability.
     # Used by app code to decide whether an auth URL can be built yet.
     # @return `TRUE` when a browser token is available, otherwise `FALSE`.
     values[["has_browser_token"]] <- function() {
-      browser[["has_token"]]()
+      browser_controller[["has_token"]]()
     }
 
     # Module value helper: build the next authorization URL.
@@ -1743,7 +1748,7 @@ oauth_module_server_impl <- function(
       if (!.is_authenticated_now()) {
         .advance_auth_epoch()
       }
-      browser[["with_fresh_token"]](.build_auth_url)
+      browser_controller[["with_fresh_token"]](.build_auth_url)
     }
 
     # Module value helper: request a login redirect.
@@ -1847,7 +1852,7 @@ oauth_module_server_impl <- function(
       values[["error_description"]] <- NULL
       values[["error_uri"]] <- NULL
       auth_operations[["force_oidc_reauth"]] <- force_oidc_reauth
-      browser[["clear"]]()
+      browser_controller[["clear"]]()
       .request_login()
     }
     values[["reauthorize"]] <- function() .reauthorize()
@@ -1886,9 +1891,9 @@ oauth_module_server_impl <- function(
             values[["error_description"]] <- NULL
             values[["error_uri"]] <- NULL
             values[["token_stale"]] <- FALSE
-            browser[["clear"]]()
+            browser_controller[["clear"]]()
             # A later manual login still needs a fresh browser binding.
-            browser[["set"]]()
+            browser_controller[["set"]]()
             if (!is.null(tok)) {
               # Async revocation follows module async setting
               use_async_revocation <- isTRUE(async)
@@ -1973,7 +1978,7 @@ oauth_module_server_impl <- function(
       session,
       values,
       callback_config,
-      browser,
+      browser_controller,
       auth_operations,
       hooks = list(
         begin = .begin_auth_operation,
@@ -2028,7 +2033,7 @@ oauth_module_server_impl <- function(
           values[["pending_callback"]] <- NULL
           return(invisible(NULL))
         }
-        if (!is.null(pc) && browser[["has_token"]]()) {
+        if (!is.null(pc) && browser_controller[["has_token"]]()) {
           values[["pending_callback"]] <- NULL
           pending_type <- pc[["type"]] %||%
             if (!is.null(pc[["normalized_response"]])) {
@@ -2083,7 +2088,7 @@ oauth_module_server_impl <- function(
         if (
           isTRUE(allow_skip_browser_token()) &&
             isTRUE(shiny::isolate(values[["pending_login"]])) &&
-            browser[["has_token"]]()
+            browser_controller[["has_token"]]()
         ) {
           # Guard against running during callback processing
           qs <- tryCatch(

@@ -4567,7 +4567,7 @@ test_that("deferred JARM resume ignores partial matches in pending callback payl
         "state"
       )
 
-      browser[["defer"]](list(
+      browser_controller[["defer"]](list(
         type_hint = "error",
         normalized_response = list(
           type_hint = "error",
