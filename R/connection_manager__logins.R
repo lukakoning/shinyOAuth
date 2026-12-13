@@ -30,14 +30,6 @@ connection_manager_logins <- function(
   client_for <- ownership[["client_for"]]
   check_client_fingerprint <- ownership[["check_client_fingerprint"]]
 
-  prune_pending <- function() {
-    now <- as.numeric(Sys.time())
-    for (id in ls(state[["pending"]], all.names = TRUE)) {
-      if (state[["pending"]][[id]][["context"]][["expires_at"]] <= now) {
-        connection_router_cancel(manager, id)
-      }
-    }
-  }
   launch_queue <- new.env(parent = emptyenv())
   reauthorization_queue <- new.env(parent = emptyenv())
   # Other sessions for this owner may disconnect while this session waits
@@ -75,51 +67,16 @@ connection_manager_logins <- function(
     launch[["client"]]
   }
 
-  make_context <- function(
-    client_name,
-    verified,
-    replacement = NULL,
-    client = client_for(client_name, check = FALSE),
-    fingerprint = check_client_fingerprint(client_name, client)
-  ) {
-    context <- list(
-      version = 1L,
-      manager = state[["id"]],
-      transaction = random_urlsafe(32L),
-      client = client_name,
-      fingerprint = fingerprint,
-      retention = manager[["retention"]],
-      owner = if (manager[["retention"]] == "shiny") {
-        "shiny"
-      } else {
-        verified[["id"]]
-      },
-      generation = if (manager[["retention"]] == "shiny") {
-        "shiny"
-      } else {
-        verified[["generation"]]
-      },
-      expires_at = min(
-        verified[["expires_at"]],
-        as.numeric(Sys.time()) + client@state_payload_max_age
-      )
-    )
-    if (!is.null(replacement)) {
-      context[["requested_scopes"]] <- replacement[["scopes"]]
-      context[["accepted_extra_scopes"]] <- replacement[["extra_scopes"]]
-      context[["target_limits"]] <- replacement[["target_limits"]]
-      context[["replaces_connection_id"]] <- replacement[["id"]]
-    }
-    authorization_context_json(context)
-    context
-  }
-
   prepare <- function(client_name, replacement_context = NULL) {
     login_generation()
     verified <- guard(touch = TRUE)
-    client <- client_for(client_name, check = FALSE)
-    fingerprint <- check_client_fingerprint(client_name, client)
-    prune_pending()
+    client <- client_for(client_name)
+    now <- as.numeric(Sys.time())
+    for (id in ls(state[["pending"]], all.names = TRUE)) {
+      if (state[["pending"]][[id]][["context"]][["expires_at"]] <= now) {
+        connection_router_cancel(manager, id)
+      }
+    }
     queued <- reauthorization_queue[[client_name]]
     if (!is.null(queued)) {
       if (!is.null(replacement_context) && validate(queued)) {
@@ -137,12 +94,7 @@ connection_manager_logins <- function(
       err_token("Pending connection capacity reached")
     }
     context <- replacement_context %||%
-      make_context(
-        client_name,
-        verified,
-        client = client,
-        fingerprint = fingerprint
-      )
+      connection_login_context(manager, client_name, client, verified)
     launch_entry <- NULL
     if (identical(client@smart[["launch"]], "ehr")) {
       launch_entry <- launch_queue[[client_name]]
@@ -346,7 +298,14 @@ connection_manager_logins <- function(
     )
     # Serialization must succeed before ending the current authorization.
     # prepare() uses this same constructor when the module starts the login.
-    context <- make_context(client_name, guard(), replacement)
+    client <- client_for(client_name)
+    context <- connection_login_context(
+      manager,
+      client_name,
+      client,
+      guard(),
+      replacement
+    )
     preflight_reauthorization(
       record[["client"]],
       scopes = replacement[["scopes"]],
@@ -457,6 +416,61 @@ connection_manager_logins <- function(
     cancel_owner_pending = cancel_owner_pending,
     release_queues = release_queues
   )
+}
+
+
+# 2 Bind the owner and grant to a login ----------------------------------------
+
+#' Build a managed login transaction
+#'
+#' Bind the login to the checked registration, owner and expiry. Check
+#' serialization before queueing work or disconnecting a grant.
+#'
+#' @param manager Connection manager with locked client registrations.
+#' @param client_name Name of the client in the manager.
+#' @param client Registered client after its configuration check.
+#' @param verified Verified owner and deadline.
+#' @param replacement Replacement limits or NULL for a new grant.
+#' @return The transaction context to validate when the login returns.
+#' @keywords internal
+#' @noRd
+connection_login_context <- function(
+  manager,
+  client_name,
+  client,
+  verified,
+  replacement = NULL
+) {
+  context <- list(
+    version = 1L,
+    manager = manager[["state"]][["id"]],
+    transaction = random_urlsafe(32L),
+    client = client_name,
+    fingerprint = manager[["fingerprints"]][[client_name]],
+    retention = manager[["retention"]],
+    owner = if (manager[["retention"]] == "shiny") {
+      "shiny"
+    } else {
+      verified[["id"]]
+    },
+    generation = if (manager[["retention"]] == "shiny") {
+      "shiny"
+    } else {
+      verified[["generation"]]
+    },
+    expires_at = min(
+      verified[["expires_at"]],
+      as.numeric(Sys.time()) + client@state_payload_max_age
+    )
+  )
+  if (!is.null(replacement)) {
+    context[["requested_scopes"]] <- replacement[["scopes"]]
+    context[["accepted_extra_scopes"]] <- replacement[["extra_scopes"]]
+    context[["target_limits"]] <- replacement[["target_limits"]]
+    context[["replaces_connection_id"]] <- replacement[["id"]]
+  }
+  authorization_context_json(context)
+  context
 }
 
 #' Choose the scope limits for a replacement login
