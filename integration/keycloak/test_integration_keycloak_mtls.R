@@ -766,6 +766,7 @@ testthat::test_that("Keycloak mTLS auth-code flow surfaces wrong certificate err
       values[["error"]] <- NULL
       values[["error_description"]] <- NULL
       values[["error_uri"]] <- NULL
+      values[["browser_token"]] <- "__SKIPPED__"
 
       values[[".process_query"]](query)
       session[["flushReact"]]()
