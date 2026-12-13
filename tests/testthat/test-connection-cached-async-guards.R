@@ -2,7 +2,7 @@ test_that("cached async token snapshots cannot bypass documented SDK ownership g
   local_options(shinyOAuth.skip_browser_token = TRUE)
   local_mocked_bindings(
     revoke_token = function(...) invisible(NULL),
-    refresh_token_dispatch = function(client, token, scope_request, ...) {
+    coordinate_refresh = function(client, token, scope_request, ...) {
       token@granted_scopes <- scope_request[["scopes"]]
       token@access_token <- "narrowed-access"
       token

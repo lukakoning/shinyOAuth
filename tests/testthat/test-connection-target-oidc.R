@@ -54,7 +54,7 @@ test_that("optional OIDC permissions remain narrowed on the wire and in stored p
       body = charToRaw(jsonlite::toJSON(body, auto_unbox = TRUE))
     )
   })
-  fresh <- refresh_token_dispatch(client, initial, target_request = request)
+  fresh <- coordinate_refresh(client, initial, target_request = request)
   expect_setequal(fresh@granted_scopes, scopes)
   committed <- token_target_commit(client, initial, bundle, fresh, request)
   restored <- token_target_bundle_decode(
@@ -170,7 +170,7 @@ test_that("refresh consent survives explicit scope evidence without inventing pe
   bundle <- token_target_bundle(client, token)
   expect_true("offline_access" %in% bundle[["limits"]][["api"]])
   request <- token_target_request(client, limits = bundle[["limits"]])
-  fresh <- refresh_token_dispatch(client, token, target_request = request)
+  fresh <- coordinate_refresh(client, token, target_request = request)
   committed <- token_target_commit(client, token, bundle, fresh, request)
   restored <- token_target_bundle_decode(
     client,
@@ -184,7 +184,7 @@ test_that("refresh consent survives explicit scope evidence without inventing pe
     limits = restored[["limits"]],
     scopes = granted
   )
-  fresh <- refresh_token_dispatch(client, fresh, target_request = request)
+  fresh <- coordinate_refresh(client, fresh, target_request = request)
   narrowed <- token_target_commit(client, token, restored, fresh, request)
   expect_false("offline_access" %in% narrowed[["targets"]][["limits"]][["api"]])
   expect_error(

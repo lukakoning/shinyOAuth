@@ -76,7 +76,7 @@ for (form in c(FALSE, TRUE)) {
     )
     expect_setequal(token@granted_scopes, c("repo", "gist"))
     expect_true(token@granted_scopes_verified)
-    refreshed <- refresh_token_dispatch(client, token)
+    refreshed <- coordinate_refresh(client, token)
     expect_setequal(refreshed@granted_scopes, c("repo", "gist"))
     expect_true(refreshed@granted_scopes_verified)
   })

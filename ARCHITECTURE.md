@@ -82,7 +82,7 @@ expiry deadlines and retry timing. Retained connections use the manager's
 owner, credential reservations and revision-checked store operations. Both
 controllers validate scope and target choices before claiming a refresh.
 Keep the caller's explicit request separate from permissions inferred for an
-automatic refresh. Forward only a validated request to `refresh_token_dispatch()`.
+automatic refresh. Forward only a validated request to `coordinate_refresh()`.
 
 Code exchange and refresh use `send_token_request()` for client authentication,
 headers, transport and the HTTP span. Each grant builds its own parameters

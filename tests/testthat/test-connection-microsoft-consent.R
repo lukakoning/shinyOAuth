@@ -45,7 +45,7 @@ microsoft_consent_fixture <- function(client) {
 
 test_that("Microsoft prior consent remains honest evidence without widening operations", {
   local_options(shinyOAuth.skip_browser_token = FALSE)
-  dispatch <- refresh_token_dispatch
+  dispatch <- coordinate_refresh
   for (managed in c(FALSE, TRUE)) {
     for (partial in c(FALSE, TRUE)) {
       client <- microsoft_consent_client(
@@ -58,7 +58,7 @@ test_that("Microsoft prior consent remains honest evidence without widening oper
       finish <- NULL
       returned <- if (partial) "read" else "read write"
       local_mocked_bindings(
-        refresh_token_dispatch = function(...) {
+        coordinate_refresh = function(...) {
           if (hold_refresh) {
             promises::promise(function(resolve, reject) {
               finish <<- resolve
@@ -267,7 +267,7 @@ test_that("Microsoft API narrowing fails before using refresh credentials", {
     client <- microsoft_consent_client()
     f <- microsoft_consent_fixture(client)
     calls <- 0L
-    local_mocked_bindings(refresh_token_dispatch = function(...) {
+    local_mocked_bindings(coordinate_refresh = function(...) {
       calls <<- calls + 1L
       stop("must not send")
     })

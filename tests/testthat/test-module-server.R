@@ -1810,7 +1810,7 @@ test_that("oauth_module_server clears token and sets error when proactive refres
 
       # Force refresh_token() to error as if ID token validation failed.
       with_mocked_bindings(
-        refresh_token_dispatch = function(
+        coordinate_refresh = function(
           oauth_client,
           token,
           async = FALSE,
@@ -1880,7 +1880,7 @@ test_that("oauth_module_server refresh failure with auto_redirect queues reauth"
       session[["flushReact"]]()
 
       with_mocked_bindings(
-        refresh_token_dispatch = function(
+        coordinate_refresh = function(
           oauth_client,
           token,
           async = FALSE,

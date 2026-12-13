@@ -214,7 +214,7 @@ test_that("manager batches reuse duplicate outcomes across targets and records",
     })
     local_mocked_bindings(Sys.time = function() now, .package = "base")
     local_mocked_bindings(
-      refresh_token_dispatch = function(client, token, target_request, ...) {
+      coordinate_refresh = function(client, token, target_request, ...) {
         token@access_token <- if (
           identical(target_request[["scopes"]], "s16")
         ) {

@@ -81,7 +81,7 @@ test_that("optional Microsoft aliases recognize responses without establishing p
         static
       )
       request <- token_target_request(client, limits = bundle[["limits"]])
-      fresh <- refresh_token_dispatch(client, token, target_request = request)
+      fresh <- coordinate_refresh(client, token, target_request = request)
       committed <- token_target_commit(client, token, bundle, fresh, request)
       expect_identical(
         token_target_bundle_decode(
@@ -111,7 +111,7 @@ test_that("optional Microsoft aliases recognize responses without establishing p
     bundle <- token_target_bundle(client, token)
     returned <- "read items/read"
     request <- token_target_request(client, limits = bundle[["limits"]])
-    fresh <- refresh_token_dispatch(client, token, target_request = request)
+    fresh <- coordinate_refresh(client, token, target_request = request)
     committed <- token_target_commit(client, token, bundle, fresh, request)
     expect_identical(
       committed[["targets"]][["limits"]][["api"]],

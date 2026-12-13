@@ -326,7 +326,7 @@ connection_manager_refresh <- function(
       )
     }
     result <- tryCatch(
-      refresh_token_dispatch(
+      coordinate_refresh(
         record[["client"]],
         request[["source"]],
         async = async,

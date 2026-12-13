@@ -37,7 +37,7 @@ test_that("rejected target credentials are discarded when the module clears auth
         complete <- NULL
         revoked <- list()
         local_mocked_bindings(
-          refresh_token_dispatch = function(..., async = FALSE) {
+          coordinate_refresh = function(..., async = FALSE) {
             if (async) {
               promises::promise(function(resolve, reject) {
                 complete <<- resolve

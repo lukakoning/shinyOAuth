@@ -482,7 +482,7 @@ module_refresh_controller <- function(
       TRUE
     }
     result <- tryCatch(
-      refresh_token_dispatch(
+      coordinate_refresh(
         client,
         token,
         async = async,

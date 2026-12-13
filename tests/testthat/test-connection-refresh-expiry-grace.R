@@ -5,7 +5,7 @@ test_that("on-demand refresh survives ordinary expiry only within its owned grac
   local_mocked_bindings(Sys.time = function() now, .package = "base")
   revoked <- character()
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) pending[["promise"]],
+    coordinate_refresh = function(...) pending[["promise"]],
     revoke_token = function(client, token, token_kind, ...) {
       revoked <<- c(revoked, token_kind)
       invisible(NULL)
@@ -96,7 +96,7 @@ test_that("a blocking refresh cannot outlive the access token grace period", {
   revoked <- character()
   local_mocked_bindings(Sys.time = function() now, .package = "base")
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       now <<- now + 7
       manager_test_token(access = "late", refresh = "rotated")
     },

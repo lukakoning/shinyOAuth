@@ -1,7 +1,7 @@
 test_that("authentication-age expiry starts a fresh grant while explicit replacement retains narrowing", {
   local_options(shinyOAuth.skip_browser_token = TRUE)
   local_mocked_bindings(
-    refresh_token_dispatch = function(
+    coordinate_refresh = function(
       client,
       token,
       scope_request = NULL,
@@ -82,7 +82,7 @@ test_that("single-module reauthorization preserves its accepted scope limit", {
     revoke_token = function(...) {
       revoked <<- revoked + 1L
     },
-    refresh_token_dispatch = function(client, token, scope_request, ...) {
+    coordinate_refresh = function(client, token, scope_request, ...) {
       expect_identical(scope_request[["scopes"]], "read")
       manager_test_token()
     }
@@ -141,7 +141,7 @@ test_that("managed replacement preserves restrictions after uncertain refresh", 
   f <- manager_test_fixture()
   cookie <- manager_test_cookie(f)
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       stop("synthetic transport interruption")
     },
     revoke_token = function(...) stop("reauthorization must not revoke")
@@ -294,7 +294,7 @@ test_that("reauthorization discards late refresh without upstream revocation", {
   resolve <- NULL
   revoked <- 0L
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       promises::promise(function(resolve_, reject_) {
         resolve <<- resolve_
       })
@@ -336,7 +336,7 @@ test_that("managed reauthorization routes the selected connection's scope limit"
   resolve <- NULL
   revoked <- 0L
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       promises::promise(function(resolve_, reject_) {
         resolve <<- resolve_
       })

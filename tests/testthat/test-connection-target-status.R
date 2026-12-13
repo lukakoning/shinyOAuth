@@ -50,7 +50,7 @@ test_that("target status reads track each token without acquiring or refreshing"
   )
   acquisitions <- 0L
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       acquisitions <<- acquisitions + 1L
       token <- manager_test_token(access = "secondary-access")
       token@granted_scopes <- "extra"

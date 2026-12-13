@@ -31,7 +31,7 @@ test_that("failed target refresh preserves every old credential until opted-in c
   bundle[["tokens"]][["second"]] <- child
   revoked <- character()
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       stop(refresh_outcome_error(
         simpleError("transport ended after provider consumed renewal"),
         "possibly_consumed"

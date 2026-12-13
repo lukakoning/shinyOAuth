@@ -15,7 +15,7 @@ test_that("refresh failure revokes original credentials only after local access 
           calls <- character()
           read_local_token <- NULL
           local_mocked_bindings(
-            refresh_token_dispatch = function(...) {
+            coordinate_refresh = function(...) {
               error <- refresh_outcome_error(
                 simpleError("synthetic refresh failure"),
                 outcome

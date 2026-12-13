@@ -160,7 +160,7 @@ test_that("refresh applies location overrides before scope and context acceptanc
     patient = "local-patient",
     scope = "user/Patient.r"
   ))
-  narrowed <- refresh_token_dispatch(
+  narrowed <- coordinate_refresh(
     client,
     initial,
     scope_request = refresh_scope_request(client, initial, "user/Patient.r")

@@ -71,7 +71,7 @@ test_that("proactive jitter leaves time to refresh with a fractional lead", {
                "positive refresh_lead_seconds")
   args[["refresh_lead_seconds"]] <- 0.1
   calls <- 0L
-  local_mocked_bindings(refresh_token_dispatch = function(...) {
+  local_mocked_bindings(coordinate_refresh = function(...) {
     calls <<- calls + 1L
     manager_test_token("fresh")
   })

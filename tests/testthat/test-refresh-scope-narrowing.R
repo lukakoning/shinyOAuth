@@ -163,7 +163,7 @@ for (omitted in c(FALSE, TRUE)) {
         seen <<- req[["body"]][["data"]]
         narrowing_response(req, if (omitted) NULL else "read")
       })
-      result <- refresh_token_dispatch(
+      result <- coordinate_refresh(
         client,
         token,
         scope_request = refresh_scope_request(client, token, "read", "read")
@@ -260,7 +260,7 @@ test_that("OIDC narrowing retains permission for required UserInfo before exchan
     requests <<- requests + 1L
   })
   expect_error(
-    refresh_token_dispatch(
+    coordinate_refresh(
       client,
       token,
       scope_request = list(
@@ -446,7 +446,7 @@ for (scope in c("read write", "admin", "write")) {
       }
     )
     error <- tryCatch(
-      refresh_token_dispatch(
+      coordinate_refresh(
         client,
         token,
         scope_request = refresh_scope_request(client, token, "read", "read")
@@ -471,7 +471,7 @@ test_that("introspection cannot restore permissions outside the requested limit"
     }
   )
   expect_error(
-    refresh_token_dispatch(
+    coordinate_refresh(
       client,
       token,
       introspect = TRUE,
@@ -506,7 +506,7 @@ test_that("SMART narrowing uses interaction coverage and keeps explicit response
   local_mocked_bindings(req_with_retry = function(req, ...) {
     narrowing_response(req, paste(scopes, collapse = " "))
   })
-  result <- refresh_token_dispatch(client, token, scope_request = request)
+  result <- coordinate_refresh(client, token, scope_request = request)
   expect_setequal(result@granted_scopes, scopes)
   expect_true(result@granted_scopes_verified)
   expect_no_error(validate_refresh_scope_grant(client, scopes, request))
@@ -634,16 +634,16 @@ test_that("different pending scope requests cannot join one refresh flight", {
   deferred <- promises::promise(function(resolve, reject) {
     finish <<- resolve
   })
-  local_mocked_bindings(refresh_token_impl = function(...) deferred)
+  local_mocked_bindings(exchange_refresh_token = function(...) deferred)
   request <- refresh_scope_request(client, token, "read")
-  p <- refresh_token_dispatch(
+  p <- coordinate_refresh(
     client,
     token,
     async = TRUE,
     scope_request = request
   )
   expect_identical(
-    refresh_token_dispatch(
+    coordinate_refresh(
       client,
       token,
       async = TRUE,
@@ -652,7 +652,7 @@ test_that("different pending scope requests cannot join one refresh flight", {
     p
   )
   expect_error(
-    refresh_token_dispatch(
+    coordinate_refresh(
       client,
       token,
       async = TRUE,
@@ -675,7 +675,7 @@ test_that("disconnect prevents a pending narrowed grant from being installed", {
   finish <- NULL
   revoked <- 0L
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       promises::promise(function(resolve, reject) {
         finish <<- resolve
       })

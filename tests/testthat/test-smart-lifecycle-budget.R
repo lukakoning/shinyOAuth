@@ -98,7 +98,7 @@ test_that("SMART scope budgets survive callback, replacement and narrowing", {
       }
     )
     response_scopes <- scopes[-length(scopes)]
-    narrowed <- refresh_token_dispatch(
+    narrowed <- coordinate_refresh(
       client,
       token,
       scope_request = refresh_scope_request(client, token, response_scopes)

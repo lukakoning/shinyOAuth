@@ -287,7 +287,7 @@ test_that("async refresh failure with auto_redirect queues reauth", {
       session[["flushReact"]]()
 
       with_mocked_bindings(
-        refresh_token_dispatch = function(
+        coordinate_refresh = function(
           oauth_client,
           token,
           async = TRUE,

@@ -10,7 +10,7 @@ for (async in c(FALSE, TRUE)) {
       )
       f <- manager_test_fixture()
       calls <- 0L
-      local_mocked_bindings(refresh_token_dispatch = function(...) {
+      local_mocked_bindings(coordinate_refresh = function(...) {
         calls <<- calls + 1L
         fresh <- manager_test_token(
           paste0("renewed", calls),
@@ -143,7 +143,7 @@ test_that("queued automatic refreshes recheck the cooldown after asynchronous fa
   f <- manager_test_fixture()
   calls <- 0L
   reject_refresh <- NULL
-  local_mocked_bindings(refresh_token_impl = function(...) {
+  local_mocked_bindings(exchange_refresh_token = function(...) {
     calls <<- calls + 1L
     promises::promise(function(resolve, reject) {
       reject_refresh <<- reject
@@ -196,7 +196,7 @@ test_that("proactive manager refresh wakes at the deadline before the next poll"
   f <- manager_test_fixture()
   cookie <- manager_test_cookie(f)
   calls <- 0L
-  local_mocked_bindings(refresh_token_dispatch = function(...) {
+  local_mocked_bindings(coordinate_refresh = function(...) {
     calls <<- calls + 1L
     manager_test_token("renewed", "rotated")
   })

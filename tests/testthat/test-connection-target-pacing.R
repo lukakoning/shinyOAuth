@@ -135,10 +135,10 @@ test_that("managed target pacing follows lifetime with stable and rotating crede
   )
   calls <- 0L
   lifetime <- 10
-  dispatch <- refresh_token_dispatch
+  dispatch <- coordinate_refresh
   local_mocked_bindings(
     revoke_token = function(...) invisible(NULL),
-    refresh_token_dispatch = function(oauth_client, token, async = FALSE, ...) {
+    coordinate_refresh = function(oauth_client, token, async = FALSE, ...) {
       result <- dispatch(oauth_client, token, async = FALSE, ...)
       if (async) promises::promise_resolve(result) else result
     },
@@ -278,7 +278,7 @@ test_that("managed target success pacing uses the configured refresh lead", {
   manager <- oauth_connections(list(a = client), "https://app.example")
   oauth_connections_ui(shiny::fluidPage("Pacing"), "health", manager)
   calls <- 0L
-  local_mocked_bindings(refresh_token_impl = function(...) {
+  local_mocked_bindings(exchange_refresh_token = function(...) {
     calls <<- calls + 1L
     token <- manager_test_token(refresh = "synthetic-refresh")
     token@expires_at <- as.numeric(now) + 10

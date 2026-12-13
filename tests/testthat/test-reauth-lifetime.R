@@ -100,7 +100,7 @@ test_that("token refresh does not extend reauthentication lifetime", {
         )
 
         with_mocked_bindings(
-          refresh_token_dispatch = function(...) {
+          coordinate_refresh = function(...) {
             if (isTRUE(async_mode)) {
               promises::promise_resolve(refreshed)
             } else {
@@ -360,7 +360,7 @@ test_that("refresh failure across the login deadline still forces OIDC login", {
       current <- values[["connection"]]()
       with_mocked_bindings(
         expect_error(current[["refresh"]]()),
-        refresh_token_dispatch = function(...) {
+        coordinate_refresh = function(...) {
           values[["auth_started_at"]] <- as.numeric(Sys.time()) - 70
           stop("provider unavailable")
         },

@@ -279,7 +279,7 @@ test_that("warning replay failures cannot lose rejected response credentials", {
         .shinyOAuth_async_wrapped = TRUE,
         value = value,
         warnings = if (
-          identical(args[["function_name"]], "refresh_token_impl")
+          identical(args[["function_name"]], "exchange_refresh_token")
         ) {
           list(simpleWarning("synthetic worker diagnostic"))
         } else {
@@ -335,7 +335,7 @@ test_that("late HTTP rejection respects logout and replacement cleanup intent", 
           evaluate <- function() {
             eval(expr, list2env(args, parent = globalenv()))
           }
-          if (identical(args[["function_name"]], "refresh_token_impl")) {
+          if (identical(args[["function_name"]], "exchange_refresh_token")) {
             promises::promise(function(resolve, reject) {
               complete <<- function() resolve(evaluate())
             })

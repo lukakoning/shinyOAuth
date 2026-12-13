@@ -51,7 +51,7 @@ test_that("resource and refresh helpers preserve released named arguments", {
   expect_identical(preferred[["headers"]], legacy[["headers"]])
   expect_identical(preferred[["options"]], legacy[["options"]])
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) list(...),
+    coordinate_refresh = function(...) list(...),
     .package = "shinyOAuth"
   )
   expect_identical(

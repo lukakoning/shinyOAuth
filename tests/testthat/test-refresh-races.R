@@ -39,7 +39,7 @@ test_that("proactive async refresh may trigger multiple attempts but settles to 
       # Count refresh attempts and alternate returned access tokens
       calls <- 0L
       token_after <- with_mocked_bindings(
-        refresh_token_dispatch = function(
+        coordinate_refresh = function(
           oauth_client,
           token,
           async = TRUE,
@@ -140,7 +140,7 @@ test_that("expiry watcher defers clearing token while refresh is in progress", {
       # Track refresh calls and simulate a slow IdP (~2s response)
       calls <- 0L
       result <- with_mocked_bindings(
-        refresh_token_dispatch = function(
+        coordinate_refresh = function(
           oauth_client,
           token,
           async = TRUE,
@@ -222,7 +222,7 @@ test_that("short-lived refreshed tokens do not cause a refresh storm", {
     expr = {
       calls <- 0L
       with_mocked_bindings(
-        refresh_token_dispatch = function(...) {
+        coordinate_refresh = function(...) {
           calls <<- calls + 1L
           OAuthToken(
             access_token = paste0("new-", calls),
@@ -274,7 +274,7 @@ test_that("persistent refresh failures use bounded retries", {
     expr = {
       calls <- 0L
       with_mocked_bindings(
-        refresh_token_dispatch = function(...) {
+        coordinate_refresh = function(...) {
           calls <<- calls + 1L
           stop("persistent provider failure")
         },

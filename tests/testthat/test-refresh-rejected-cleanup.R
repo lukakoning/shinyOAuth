@@ -60,7 +60,7 @@ test_that("ordinary and narrowed refreshes retain rejected credentials for their
                 messages = list(),
                 warnings = if (
                   failure == "replay" &&
-                    identical(args[["function_name"]], "refresh_token_impl")
+                    identical(args[["function_name"]], "exchange_refresh_token")
                 ) {
                   list(simpleWarning("worker warning promoted in parent"))
                 } else {

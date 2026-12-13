@@ -70,7 +70,7 @@ test_that("logout invalidates pending refresh and releases its flag", {
     ),
     expr = {
       with_mocked_bindings(
-        refresh_token_dispatch = function(...) refresh[["promise"]],
+        coordinate_refresh = function(...) refresh[["promise"]],
         revoke_token = function(oauth_client, token, token_kind, ...) {
           revoked <<- c(
             revoked,
@@ -141,7 +141,7 @@ test_that("old refresh failure cannot clear a replacement login", {
       with_mocked_bindings(
         prepare_client_for_worker = function(client) client,
         async_dispatch = function(...) login[["promise"]],
-        refresh_token_dispatch = function(...) refresh[["promise"]],
+        coordinate_refresh = function(...) refresh[["promise"]],
         revoke_token = function(...) invisible(NULL),
         .package = "shinyOAuth",
         {
@@ -222,7 +222,7 @@ test_that("refresh completion requires the same source token", {
     ),
     expr = {
       with_mocked_bindings(
-        refresh_token_dispatch = function(...) refresh[["promise"]],
+        coordinate_refresh = function(...) refresh[["promise"]],
         revoke_token = function(...) invisible(NULL),
         .package = "shinyOAuth",
         {
@@ -283,7 +283,7 @@ test_that("reauthentication invalidates a pending refresh", {
     ),
     expr = {
       with_mocked_bindings(
-        refresh_token_dispatch = function(...) {
+        coordinate_refresh = function(...) {
           dispatched <<- dispatched + 1L
           refresh[["promise"]]
         },

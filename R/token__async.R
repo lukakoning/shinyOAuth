@@ -33,6 +33,7 @@ dispatch_token_async <- function(
   parent_extra = list(),
   worker_extra = list()
 ) {
+  is_refresh <- function_name %in% c("refresh_token", "exchange_refresh_token")
   captured_shiny_session <- shiny_session
   captured_trace_id <- trace_id
   parent_shiny_session <- normalize_shiny_session_context(shiny_session)
@@ -100,7 +101,7 @@ dispatch_token_async <- function(
       args = list(
         function_name = function_name,
         call_args = call_args,
-        dpop_state = if (function_name == "refresh_token_impl") {
+        dpop_state = if (function_name == "exchange_refresh_token") {
           dpop_worker_nonce(client, call_args[["token"]])
         },
         captured_trace_id = captured_trace_id,
@@ -144,7 +145,7 @@ dispatch_token_async <- function(
           }
           if (
             isTRUE(call_args[[".capture_rejected"]]) &&
-              function_name %in% c("refresh_token", "refresh_token_impl") &&
+              is_refresh &&
               S7::S7_inherits(rejected, OAuthToken)
           ) {
             rejected <- structure(
@@ -186,8 +187,7 @@ dispatch_token_async <- function(
         return(value)
       }
       if (
-        function_name %in%
-          c("refresh_token", "refresh_token_impl") &&
+        is_refresh &&
           !isTRUE(call_args[[".capture_rejected"]])
       ) {
         validate_refresh_delivery(value, call_args[["token"]])

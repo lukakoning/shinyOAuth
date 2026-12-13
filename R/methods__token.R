@@ -843,13 +843,28 @@ refresh_token <- function(
     "client",
     "oauth_client"
   )
-  refresh_token_dispatch(oauth_client, token, async, introspect, shiny_session)
+  coordinate_refresh(oauth_client, token, async, introspect, shiny_session)
 }
 
-# The manager supplies an explicit, validated scope request. Legacy refresh
-# calls keep their original public interface. Generic OAuth retains known scopes;
-# SMART refreshes explicitly request a limit only after the grant narrows.
-refresh_token_dispatch <- function(
+#' Coordinate refreshes of one credential
+#'
+#' Allow concurrent callers to share a pending refresh only if they requested
+#' the same policy. Release the reservation on success or failure.
+#'
+#' @param oauth_client Client that owns the token.
+#' @param token Current token set.
+#' @param async Whether to dispatch to a worker.
+#' @param introspect Optional request for additional introspection.
+#' @param shiny_session Optional session context for tracing.
+#' @param scope_request Optional limit on the refreshed scopes.
+#' @param target_request Optional resource and scope selection.
+#' @param .capture_rejected Allow the owner to retire credentials rejected
+#'   during validation.
+#' @return The refreshed token set, a private cleanup result or a promise for
+#'   either.
+#' @keywords internal
+#' @noRd
+coordinate_refresh <- function(
   oauth_client,
   token,
   async = FALSE,
@@ -877,49 +892,34 @@ refresh_token_dispatch <- function(
     )
     scope_request <- NULL
   }
-  target_request <- validate_token_target_request(oauth_client, target_request)
-  if (!is.null(target_request) && !is.null(scope_request)) {
-    err_config("Conflicting refresh scope requests")
-  }
-  scope_request <- validate_refresh_scope_request(
+  policy <- validate_refresh_policy(
     oauth_client,
     token,
-    scope_request
+    async,
+    introspect,
+    scope_request,
+    target_request
   )
-  if (!(is.logical(async) && length(async) == 1L && !is.na(async))) {
-    err_input("`async` must be a single non-NA logical.")
-  }
-  if (
-    !is.null(introspect) &&
-      !(is.logical(introspect) &&
-        length(introspect) == 1L &&
-        !is.na(introspect))
-  ) {
-    err_input("`introspect` must be NULL or a single non-NA logical.")
-  }
   if (!is_valid_string(token@refresh_token)) {
     err_input("No refresh token available")
   }
-  effective_introspect <- isTRUE(oauth_client@introspect) || isTRUE(introspect)
   key <- refresh_flight_key(oauth_client, token)
   flights <- refresh_flights[["active"]]
   active <- flights[[key]]
-  policy_options <- capture_async_options()
+  request <- list(
+    client = oauth_client,
+    token = token,
+    policy = policy,
+    capture_rejected = .capture_rejected,
+    options = capture_async_options()
+  )
   if (!is.null(active)) {
     if (!isTRUE(async) || is.null(active[["promise"]])) {
       err_token(
         "Refresh already in progress; await the outstanding async refresh"
       )
     }
-    if (
-      !identical(active[["client"]], oauth_client) ||
-        !identical(active[["token"]], token) ||
-        !identical(active[["introspect"]], effective_introspect) ||
-        !identical(active[["scope_request"]], scope_request) ||
-        !identical(active[["target_request"]], target_request) ||
-        !identical(active[["capture_rejected"]], .capture_rejected) ||
-        !identical(active[["options"]], policy_options)
-    ) {
+    if (!identical(active[["request"]], request)) {
       err_token(
         "Refresh already in progress with different token or validation settings"
       )
@@ -928,13 +928,7 @@ refresh_token_dispatch <- function(
   }
 
   flight <- new.env(parent = emptyenv())
-  flight[["client"]] <- oauth_client
-  flight[["token"]] <- token
-  flight[["introspect"]] <- effective_introspect
-  flight[["scope_request"]] <- scope_request
-  flight[["target_request"]] <- target_request
-  flight[["capture_rejected"]] <- .capture_rejected
-  flight[["options"]] <- policy_options
+  flight[["request"]] <- request
   flights[[key]] <- flight
   release <- function() {
     # An older completion must never remove a newer operation's lock.
@@ -945,25 +939,16 @@ refresh_token_dispatch <- function(
   deferred <- FALSE
   on.exit(if (!deferred) release(), add = TRUE)
   result <- tryCatch(
-    {
-      args <- list(
-        oauth_client = oauth_client,
-        token = token,
-        async = async,
-        introspect = effective_introspect,
-        shiny_session = shiny_session
-      )
-      if (!is.null(scope_request)) {
-        args[["scope_request"]] <- scope_request
-      }
-      if (!is.null(target_request)) {
-        args[["target_request"]] <- target_request
-      }
-      if (isTRUE(.capture_rejected)) {
-        args[[".capture_rejected"]] <- TRUE
-      }
-      do.call(refresh_token_impl, args)
-    },
+    exchange_refresh_token(
+      oauth_client = oauth_client,
+      token = token,
+      async = async,
+      introspect = policy[["introspect"]],
+      shiny_session = shiny_session,
+      scope_request = policy[["scope_request"]],
+      target_request = policy[["target_request"]],
+      .capture_rejected = isTRUE(.capture_rejected)
+    ),
     error = function(e) stop(refresh_outcome_error(e, "not_consumed"))
   )
   if (isTRUE(async) && promises::is.promise(result)) {

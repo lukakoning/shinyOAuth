@@ -71,18 +71,28 @@ with_refresh_outcome <- function(expr, outcome) {
 
 # 3 Refresh and validate the response ------------------------------------------
 
-refresh_token_impl <- function(
+#' Check refresh options and scope limits
+#'
+#' Apply the same checks before sharing a pending refresh and before sending the
+#' grant, including inside a worker.
+#'
+#' @param oauth_client Client that owns the token.
+#' @param token Current token set.
+#' @param async Whether to dispatch to a worker.
+#' @param introspect Optional request for additional introspection.
+#' @param scope_request Optional limit on the refreshed scopes.
+#' @param target_request Optional resource and scope selection.
+#' @return The validated scope, target and introspection settings.
+#' @keywords internal
+#' @noRd
+validate_refresh_policy <- function(
   oauth_client,
   token,
-  async = FALSE,
-  introspect = NULL,
-  shiny_session = NULL,
-  scope_request = NULL,
-  target_request = NULL,
-  .capture_rejected = FALSE
+  async,
+  introspect,
+  scope_request,
+  target_request
 ) {
-  S7::check_is_S7(oauth_client, OAuthClient)
-  S7::check_is_S7(token, OAuthToken)
   target_request <- validate_token_target_request(oauth_client, target_request)
   if (!is.null(target_request) && !is.null(scope_request)) {
     err_config("Conflicting refresh scope requests")
@@ -95,13 +105,57 @@ refresh_token_impl <- function(
   if (!is_scalar_logical(async)) {
     err_input("`async` must be a single non-NA logical.")
   }
-  if (
-    !is.null(introspect) &&
-      !is_scalar_logical(introspect)
-  ) {
+  if (!is.null(introspect) && !is_scalar_logical(introspect)) {
     err_input("`introspect` must be NULL or a single non-NA logical.")
   }
-  effective_introspect <- isTRUE(oauth_client@introspect) || isTRUE(introspect)
+  list(
+    scope_request = scope_request,
+    target_request = target_request,
+    introspect = isTRUE(oauth_client@introspect) || isTRUE(introspect)
+  )
+}
+
+#' Exchange a refresh token and validate the response
+#'
+#' Dispatch once when requested. A worker runs the exchange locally without
+#' acquiring a second reservation.
+#'
+#' @param oauth_client Client that owns the token.
+#' @param token Current token set.
+#' @param async Whether to dispatch to a worker.
+#' @param introspect Optional request for additional introspection.
+#' @param shiny_session Optional session context for tracing.
+#' @param scope_request Optional limit on the refreshed scopes.
+#' @param target_request Optional resource and scope selection.
+#' @param .capture_rejected Allow the owner to retire credentials rejected
+#'   during validation.
+#' @return The refreshed token set, a private cleanup result or a promise for
+#'   either.
+#' @keywords internal
+#' @noRd
+exchange_refresh_token <- function(
+  oauth_client,
+  token,
+  async = FALSE,
+  introspect = NULL,
+  shiny_session = NULL,
+  scope_request = NULL,
+  target_request = NULL,
+  .capture_rejected = FALSE
+) {
+  S7::check_is_S7(oauth_client, OAuthClient)
+  S7::check_is_S7(token, OAuthToken)
+  policy <- validate_refresh_policy(
+    oauth_client,
+    token,
+    async,
+    introspect,
+    scope_request,
+    target_request
+  )
+  scope_request <- policy[["scope_request"]]
+  target_request <- policy[["target_request"]]
+  effective_introspect <- policy[["introspect"]]
   auth_client <- endpoint_auth_client(oauth_client, "token")
 
   async_attr <- isTRUE(tryCatch(
@@ -121,7 +175,7 @@ refresh_token_impl <- function(
     with_trace_id(trace_id, {
       if (isTRUE(async)) {
         return(dispatch_token_async(
-          function_name = "refresh_token_impl",
+          function_name = "exchange_refresh_token",
           call_args = list(
             oauth_client = oauth_client,
             token = token,

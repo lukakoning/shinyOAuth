@@ -20,7 +20,7 @@ test_that("target staleness follows primary expiry independently of secondary re
       fail_refresh <- FALSE
       dispatches <- 0L
       local_mocked_bindings(revoke_token = function(...) invisible(NULL))
-      local_mocked_bindings(refresh_token_dispatch = function(
+      local_mocked_bindings(coordinate_refresh = function(
         oauth_client,
         token,
         async = FALSE,

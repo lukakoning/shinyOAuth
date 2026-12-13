@@ -350,7 +350,7 @@ test_that("scope declaration forms agree through exchange, acquisition and resto
         expect_setequal(token@granted_scopes, scopes[["calendar"]])
         bundle <- token_target_bundle(client, token)
         request <- token_target_request(client, "contacts", bundle[["limits"]])
-        fresh <- refresh_token_dispatch(client, token, target_request = request)
+        fresh <- coordinate_refresh(client, token, target_request = request)
         expect_setequal(fresh@granted_scopes, scopes[["contacts"]])
         committed <- token_target_commit(client, token, bundle, fresh, request)
         key <- openssl::rand_bytes(32L)
@@ -408,7 +408,7 @@ test_that("scope declaration forms agree through exchange, acquisition and resto
         }
         omit_required <- TRUE
         error <- tryCatch(
-          refresh_token_dispatch(
+          coordinate_refresh(
             client,
             restored[["token"]],
             target_request = request
@@ -551,7 +551,7 @@ test_that("Microsoft static consent expansion respects the shared aggregate budg
   for (managed in c(FALSE, TRUE)) {
     local_options(shinyOAuth.skip_browser_token = TRUE)
     local_mocked_bindings(
-      refresh_token_dispatch = function(...) {
+      coordinate_refresh = function(...) {
         target_test_token(
           c(contacts, "https://contacts.example/extra"),
           "oversized",
@@ -663,7 +663,7 @@ test_that("two target responses share one rotating credential in the single modu
   local_mocked_bindings(revoke_token = function(...) invisible(NULL))
   client <- target_test_client()
   requests <- list()
-  local_mocked_bindings(refresh_token_dispatch = function(
+  local_mocked_bindings(coordinate_refresh = function(
     client,
     token,
     target_request,
@@ -740,7 +740,7 @@ test_that("managed targets persist encrypted responses, rotate atomically and re
   f <- target_test_manager()
   cookie <- manager_test_cookie(f)
   requests <- list()
-  local_mocked_bindings(refresh_token_dispatch = function(
+  local_mocked_bindings(coordinate_refresh = function(
     client,
     token,
     target_request,
@@ -877,7 +877,7 @@ test_that("RFC 8707 and Microsoft contract servers receive resource-specific req
     )
     bundle <- token_target_bundle(client, token)
     request <- token_target_request(client, "contacts", bundle[["limits"]])
-    fresh <- refresh_token_dispatch(client, token, target_request = request)
+    fresh <- coordinate_refresh(client, token, target_request = request)
     expect_identical(fresh@access_token, "at-2")
     expect_identical(
       fresh@granted_scopes,
@@ -980,7 +980,7 @@ test_that("different targets queue and matching async accessors share one refres
     requests <- list()
     completions <- list()
     local_mocked_bindings(
-      refresh_token_dispatch = function(client, token, target_request, ...) {
+      coordinate_refresh = function(client, token, target_request, ...) {
         i <- length(requests) + 1L
         requests[[i]] <<- list(
           refresh = token@refresh_token,
@@ -1076,7 +1076,7 @@ test_that("optional target rejection preserves siblings but uncertain rotation e
   for (managed in c(FALSE, TRUE)) {
     outcome <- new.env(parent = emptyenv())
     outcome[["value"]] <- "not_consumed"
-    local_mocked_bindings(refresh_token_dispatch = function(...) {
+    local_mocked_bindings(coordinate_refresh = function(...) {
       stop(refresh_outcome_error(
         simpleError("synthetic provider failure"),
         outcome[["value"]]
@@ -1140,7 +1140,7 @@ test_that("logout discards an in-flight target and every queued acquisition", {
     resolve <- NULL
     requests <- 0L
     local_mocked_bindings(
-      refresh_token_dispatch = function(...) {
+      coordinate_refresh = function(...) {
         requests <<- requests + 1L
         promises::promise(function(resolve_, reject_) {
           resolve <<- resolve_
@@ -1219,7 +1219,7 @@ test_that("HTTP refresh keeps bound transport and sends an application request o
   refreshes <- 0L
   requests <- list()
   local_mocked_bindings(
-    refresh_token_dispatch = function(client, token, target_request, ...) {
+    coordinate_refresh = function(client, token, target_request, ...) {
       refreshes <<- refreshes + 1L
       fresh <- target_test_token(
         target_request[["scopes"]],
@@ -1361,7 +1361,7 @@ test_that("request validation precedes token acquisition and runs configure once
       }
       local_mocked_bindings(
         refresh_token = refresh,
-        refresh_token_dispatch = refresh,
+        coordinate_refresh = refresh,
         req_with_retry = function(req, ...) {
           requests[[length(requests) + 1L]] <<- req
           httr2::response(req[["url"]], status = 200L)
@@ -1459,7 +1459,7 @@ test_that("request acquisition rechecks authorization after configure", {
     refreshes <- 0L
     requests <- 0L
     local_mocked_bindings(
-      refresh_token_dispatch = function(...) {
+      coordinate_refresh = function(...) {
         refreshes <<- refreshes + 1L
       },
       req_with_retry = function(...) {
@@ -1638,7 +1638,7 @@ test_that("cached target rotations do not rerun consumers and primary expiry kee
   local_options(shinyOAuth.skip_browser_token = TRUE)
   client <- target_test_client()
   local_mocked_bindings(
-    refresh_token_dispatch = function(client, token, target_request, ...) {
+    coordinate_refresh = function(client, token, target_request, ...) {
       target_test_token(
         target_request[["scopes"]],
         paste0(target_request[["target"]], "-new"),
@@ -1699,7 +1699,7 @@ test_that("target cleanup revokes child access tokens and one shared refresh cre
   for (managed in c(FALSE, TRUE)) {
     revoked <- list()
     local_mocked_bindings(
-      refresh_token_dispatch = function(client, token, target_request, ...) {
+      coordinate_refresh = function(client, token, target_request, ...) {
         target_test_token(
           target_request[["scopes"]],
           "contacts-child",
@@ -1777,7 +1777,7 @@ test_that("disconnect reports incomplete child revocation in results and audit e
         shinyOAuth.otel_tracing_enabled = FALSE
       )
       local_mocked_bindings(
-        refresh_token_dispatch = function(client, token, target_request, ...) {
+        coordinate_refresh = function(client, token, target_request, ...) {
           target_test_token(
             target_request[["scopes"]],
             "contacts-child",
@@ -1867,7 +1867,7 @@ test_that("disconnect reports incomplete child revocation in results and audit e
 test_that("retiring a child access alias removes only that target", {
   f <- target_test_manager()
   cookie <- manager_test_cookie(f)
-  local_mocked_bindings(refresh_token_dispatch = function(
+  local_mocked_bindings(coordinate_refresh = function(
     client,
     token,
     target_request,
@@ -1938,7 +1938,7 @@ test_that("target acquisition crosses a real async worker with its declared poli
   srv <- webfakes::local_app_process(app)
   client <- target_test_client(base = sub("/$", "", srv[["url"]]()))
   result <- NULL
-  pending <- refresh_token_dispatch(
+  pending <- coordinate_refresh(
     client,
     target_test_token(),
     async = TRUE,
@@ -2011,7 +2011,7 @@ test_that("queued targets and late refresh delivery respect authentication age b
   complete <- NULL
   revoked <- character()
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       calls <<- calls + 1L
       promises::promise(function(resolve, reject) {
         complete <<- resolve
@@ -2194,7 +2194,7 @@ test_that("secondary acquisitions validate signed OIDC identity continuity", {
       ))
     )
   })
-  fresh <- refresh_token_dispatch(client, source, target_request = request)
+  fresh <- coordinate_refresh(client, source, target_request = request)
   expect_identical(fresh@id_token_validated, TRUE)
   expect_identical(fresh@original_id_token, original)
   expect_identical(fresh@id_token_claims[["sub"]], "alice")
@@ -2207,14 +2207,14 @@ test_that("secondary acquisitions validate signed OIDC identity continuity", {
   )) {
     response_id <- sign(utils::modifyList(claims, change))
     error <- tryCatch(
-      refresh_token_dispatch(client, source, target_request = request),
+      coordinate_refresh(client, source, target_request = request),
       error = identity
     )
     expect_s3_class(error, "shinyOAuth_id_token_error")
   }
   response_id <- sign(claims, other_key)
   error <- tryCatch(
-    refresh_token_dispatch(client, source, target_request = request),
+    coordinate_refresh(client, source, target_request = request),
     error = identity
   )
   expect_s3_class(error, "shinyOAuth_id_token_error")
@@ -2275,7 +2275,7 @@ test_that("non-forced queued target reads reuse only a currently usable cache", 
       requests <- character()
       completions <- list()
       local_mocked_bindings(
-        refresh_token_dispatch = function(client, token, target_request, ...) {
+        coordinate_refresh = function(client, token, target_request, ...) {
           requests <<- c(requests, target_request[["target"]])
           i <- length(requests)
           promises::promise(function(resolve, reject) {
@@ -2396,7 +2396,7 @@ test_that("interleaved target consumers await current ownership without another 
       calls <- 0L
       completions <- list()
       local_mocked_bindings(
-        refresh_token_dispatch = function(...) {
+        coordinate_refresh = function(...) {
           calls <<- calls + 1L
           i <- calls
           promises::promise(function(resolve, reject) {
@@ -2494,7 +2494,7 @@ test_that("interleaved target consumers await current ownership without another 
 test_that("an event-bound write runs once on first target acquisition", {
   calls <- 0L
   local_mocked_bindings(
-    refresh_token_dispatch = function(client, token, target_request, ...) {
+    coordinate_refresh = function(client, token, target_request, ...) {
       target_test_token(target_request[["scopes"]], "contacts", "rotated")
     },
     perform_resource_req = function(...) {

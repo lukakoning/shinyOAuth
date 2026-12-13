@@ -128,7 +128,7 @@ test_that("explicit refresh narrowing retains negotiated offline access on the w
     },
     .package = "shinyOAuth"
   )
-  refreshed <- refresh_token_dispatch(client, token, scope_request = request)
+  refreshed <- coordinate_refresh(client, token, scope_request = request)
   expect_identical(as.character(seen[["grant_type"]]), "refresh_token")
   expect_setequal(
     strsplit(utils::URLdecode(as.character(seen[["scope"]])), " ")[[1L]],
@@ -141,7 +141,7 @@ test_that("explicit refresh narrowing retains negotiated offline access on the w
   policy <- automatic_refresh_policy(client, refreshed, TRUE, retained)
   expect_setequal(policy[["scopes"]], scopes)
   next_request <- refresh_scope_request(client, refreshed, policy[["scopes"]])
-  renewed <- refresh_token_dispatch(
+  renewed <- coordinate_refresh(
     client,
     refreshed,
     scope_request = next_request

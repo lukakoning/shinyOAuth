@@ -256,7 +256,7 @@ test_that("Retry-After survives a real refresh worker without retaining its resp
   client <- retry_after_test_client(base = sub("/$", "", server[["url"]]()))
   result <- NULL
   promises::then(
-    refresh_token_dispatch(
+    coordinate_refresh(
       client,
       manager_test_token(),
       async = TRUE,
