@@ -168,3 +168,130 @@ consume_callback_record <- function(
     )
   )
 }
+
+
+# 2 Validate the transaction before exchange -----------------------------------
+
+#' Verify the record for a code exchange
+#'
+#' Check the binding and transaction again for a prefetched record. Only a
+#' direct callback needs to consume the record here.
+#'
+#' @param oauth_client Client that initiated the login.
+#' @param payload Validated state payload.
+#' @param shiny_session Captured Shiny session context or NULL.
+#' @param state_store_values An already consumed record, or NULL for direct
+#'   callbacks.
+#' @param browser_token Binding presented by the browser.
+#' @param transaction_context Verified transaction context or NULL.
+#' @return The validated, consumed record.
+#' @keywords internal
+#' @noRd
+validate_callback_transaction <- function(
+  oauth_client,
+  payload,
+  shiny_session,
+  state_store_values,
+  browser_token,
+  transaction_context
+) {
+  state_store_preconsumed <- !is.null(state_store_values)
+  if (is.null(state_store_values)) {
+    state_store_values <- lookup_callback_record(
+      oauth_client,
+      payload,
+      shiny_session,
+      NULL
+    )
+  }
+
+  state_reference_verify_record(oauth_client, payload, state_store_values)
+  state_record_verify_authorization_context(
+    state_store_values,
+    payload[["transaction_context_digest"]]
+  )
+  if (
+    !identical(
+      state_store_values[["transaction_context"]],
+      transaction_context
+    )
+  ) {
+    err_invalid_state(
+      "Managed authorization requires its verified transaction context"
+    )
+  }
+
+  verify_callback_browser(
+    oauth_client,
+    payload,
+    shiny_session,
+    NULL,
+    state_store_values,
+    browser_token,
+    rethrow_with_context
+  )
+  if (!isTRUE(state_store_preconsumed)) {
+    state_store_values <- consume_callback_record(
+      oauth_client,
+      payload,
+      shiny_session,
+      NULL,
+      state_store_values,
+      transaction_context
+    )
+  }
+  state_store_values
+}
+
+#' Report PKCE and nonce validation failures consistently
+#'
+#' Trace the check at its original point in the exchange and propagate the
+#' failure with the current trace.
+#'
+#' @param oauth_client Client that initiated the login.
+#' @param payload Validated state payload.
+#' @param shiny_session Optional session context.
+#' @param phase Validation step for the trace and audit log.
+#' @param expr Validation expression evaluated inside the span.
+#' @return The result of the check.
+#' @keywords internal
+#' @noRd
+with_callback_validation <- function(
+  oauth_client,
+  payload,
+  shiny_session,
+  phase,
+  expr
+) {
+  tryCatch(
+    with_otel_span(
+      "shinyOAuth.callback.validate",
+      expr,
+      attributes = otel_client_attributes(
+        client = oauth_client,
+        shiny_session = shiny_session,
+        phase = paste0("callback.", phase)
+      )
+    ),
+    error = function(e) {
+      try(
+        audit_event(
+          "callback_validation_failed",
+          context = list(
+            provider = oauth_client@provider@name %||% NA_character_,
+            issuer = oauth_client@provider@issuer %||% NA_character_,
+            client_id_digest = string_digest(oauth_client@client_id),
+            state_digest = string_digest(
+              payload[["state"]] %||% NA_character_
+            ),
+            error_class = paste(class(e), collapse = ", "),
+            phase = phase
+          ),
+          shiny_session = shiny_session
+        ),
+        silent = TRUE
+      )
+      rethrow_with_context(e)
+    }
+  )
+}

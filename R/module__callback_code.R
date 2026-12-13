@@ -416,43 +416,11 @@ module_code_callback <- function(
                           .transaction_context = managed_context[["json"]]
                         )
                       } else {
-                        # Use namespace-qualified calls to avoid passing function closures to mirai
-                        # (functions carry their enclosing environments, causing serialization overhead)
-                        async_dispatch(
-                          expr = quote({
-                            .ns <- asNamespace("shinyOAuth")
-                            if (!is.null(dpop_state)) {
-                              attr(
-                                client_for_worker,
-                                "shinyOAuth.dpop_nonce"
-                              ) <- dpop_state
-                            }
-                            # Restore shinyOAuth.* options in the async worker
-                            .ns[["with_trace_id"]](captured_trace_id, {
-                              .ns[["with_async_options"]](
-                                captured_async_options,
-                                {
-                                  # Set async context so errors include session info with is_async = TRUE
-                                  .ns[["with_async_session_context"]](
-                                    captured_shiny_session,
-                                    {
-                                      .ns[["handle_callback_internal"]](
-                                        oauth_client = client_for_worker,
-                                        code = code,
-                                        payload = state,
-                                        browser_token = captured_browser_token,
-                                        decrypted_payload = pre_payload,
-                                        state_store_values = pre_state,
-                                        shiny_session = captured_shiny_session,
-                                        .transaction_context = captured_managed_context
-                                      )
-                                    }
-                                  )
-                                }
-                              )
-                            })
-                          }),
-                          args = list(
+                        dispatch_module_callback(
+                          client,
+                          id,
+                          callback_parent[["headers"]],
+                          worker_args = list(
                             captured_trace_id = captured_trace_id,
                             captured_async_options = captured_async_options,
                             captured_shiny_session = captured_shiny_session,
@@ -466,18 +434,6 @@ module_code_callback <- function(
                             ]],
                             pre_payload = pre_payload,
                             pre_state = pre_state
-                          ),
-                          otel_context = list(
-                            headers = callback_parent[["headers"]],
-                            worker_span_name = "shinyOAuth.callback.worker",
-                            shiny_session = captured_shiny_session,
-                            attributes = otel_client_attributes(
-                              client = client,
-                              module_id = id,
-                              shiny_session = captured_shiny_session,
-                              async = TRUE,
-                              phase = "callback.worker"
-                            )
                           )
                         )
                       }
@@ -623,5 +579,71 @@ prepare_module_callback_record <- function(
       transaction_context
     ),
     error = fail
+  )
+}
+
+#' Dispatch a prepared callback to the worker
+#'
+#' Resolve functions from the package namespace in the worker. Only the captured
+#' inputs cross the process boundary.
+#'
+#' @param client Client used to describe the worker span.
+#' @param id Module identifier.
+#' @param headers Trace headers from the parent span.
+#' @param worker_args Explicitly captured, serializable inputs for the code
+#'   exchange.
+#' @return A promise for the exchange result.
+#' @keywords internal
+#' @noRd
+dispatch_module_callback <- function(client, id, headers, worker_args) {
+  # Use namespace-qualified calls to avoid passing function closures to mirai
+  # (functions carry their enclosing environments, causing serialization overhead)
+  async_dispatch(
+    expr = quote({
+      .ns <- asNamespace("shinyOAuth")
+      if (!is.null(dpop_state)) {
+        attr(
+          client_for_worker,
+          "shinyOAuth.dpop_nonce"
+        ) <- dpop_state
+      }
+      # Restore shinyOAuth.* options in the async worker
+      .ns[["with_trace_id"]](captured_trace_id, {
+        .ns[["with_async_options"]](
+          captured_async_options,
+          {
+            # Set async context so errors include session info with is_async = TRUE
+            .ns[["with_async_session_context"]](
+              captured_shiny_session,
+              {
+                .ns[["handle_callback_internal"]](
+                  oauth_client = client_for_worker,
+                  code = code,
+                  payload = state,
+                  browser_token = captured_browser_token,
+                  decrypted_payload = pre_payload,
+                  state_store_values = pre_state,
+                  shiny_session = captured_shiny_session,
+                  .transaction_context = captured_managed_context
+                )
+              }
+            )
+          }
+        )
+      })
+    }),
+    args = worker_args,
+    otel_context = list(
+      headers = headers,
+      worker_span_name = "shinyOAuth.callback.worker",
+      shiny_session = worker_args[["captured_shiny_session"]],
+      attributes = otel_client_attributes(
+        client = client,
+        module_id = id,
+        shiny_session = worker_args[["captured_shiny_session"]],
+        async = TRUE,
+        phase = "callback.worker"
+      )
+    )
   )
 }

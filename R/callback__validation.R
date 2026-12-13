@@ -148,99 +148,29 @@ handle_callback_internal <- function(
         silent = TRUE
       )
 
-      # Retrieve state_info from state store ---------------------------------------
-      # State is the key; value is a list with browser_token, pkce_code_verifier, nonce
-      state_store_preconsumed <- !is.null(state_store_values)
-      if (is.null(state_store_values)) {
-        state_store_values <- lookup_callback_record(
-          oauth_client,
-          payload,
-          shiny_session,
-          NULL
-        )
-      }
-
-      state_reference_verify_record(oauth_client, payload, state_store_values)
-      state_record_verify_authorization_context(
-        state_store_values,
-        payload[["transaction_context_digest"]]
-      )
-      if (
-        !identical(
-          state_store_values[["transaction_context"]],
-          .transaction_context
-        )
-      ) {
-        err_invalid_state(
-          "Managed authorization requires its verified transaction context"
-        )
-      }
-
-      verify_callback_browser(
+      state_store_values <- validate_callback_transaction(
         oauth_client,
         payload,
         shiny_session,
-        NULL,
         state_store_values,
         browser_token,
-        rethrow_with_context
+        .transaction_context
       )
-      if (!isTRUE(state_store_preconsumed)) {
-        state_store_values <- consume_callback_record(
-          oauth_client,
-          payload,
-          shiny_session,
-          NULL,
-          state_store_values,
-          .transaction_context
-        )
-      }
       audit_callback_validation_success(oauth_client, payload, shiny_session)
       if (!is.null(.on_state_validated)) {
         .on_state_validated(payload)
       }
 
-      # Swap code for token --------------------------------------------------------
-
-      # Now we can call the token endpoint to swap the code for token(s)
-
-      # Verify PKCE code verifier is present if needed
       code_verifier <- state_store_values[["pkce_code_verifier"]]
-      tryCatch(
-        with_otel_span(
-          "shinyOAuth.callback.validate",
-          {
-            # validate_code_verifier() throws on invalid input; no return value check
-            # needed since the function either succeeds or aborts.
-            if (isTRUE(oauth_client@provider@use_pkce)) {
-              validate_code_verifier(code_verifier)
-            }
-          },
-          attributes = otel_client_attributes(
-            client = oauth_client,
-            shiny_session = shiny_session,
-            phase = "callback.pkce_verifier_validation"
-          )
-        ),
-        error = function(e) {
-          try(
-            audit_event(
-              "callback_validation_failed",
-              context = list(
-                provider = oauth_client@provider@name %||% NA_character_,
-                issuer = oauth_client@provider@issuer %||% NA_character_,
-                client_id_digest = string_digest(oauth_client@client_id),
-                state_digest = string_digest(
-                  payload[["state"]] %||% NA_character_
-                ),
-                error_class = paste(class(e), collapse = ", "),
-                phase = "pkce_verifier_validation"
-              ),
-              shiny_session = shiny_session
-            ),
-            silent = TRUE
-          )
-          rethrow_with_context(e)
+      with_callback_validation(
+        oauth_client,
+        payload,
+        shiny_session,
+        "pkce_verifier_validation",
+        {
+          if (isTRUE(oauth_client@provider@use_pkce)) {
+            validate_code_verifier(code_verifier)
+          }
         }
       )
 
@@ -254,73 +184,13 @@ handle_callback_internal <- function(
       )
       # Perform token exchange
       token_request_started_at <- as.numeric(Sys.time())
-      token_set <- tryCatch(
-        {
-          exchange_args <- list(
-            client = oauth_client,
-            code = code,
-            code_verifier = code_verifier,
-            shiny_session = shiny_session
-          )
-          if (!is.null(target_request)) {
-            exchange_args[["target_request"]] <- target_request
-          }
-          ts <- do.call(
-            call_with_optional_shiny_session,
-            c(list(swap_code_for_token_set), exchange_args)
-          )
-          ts <- token_target_response(oauth_client, ts, target_request)
-          try(
-            audit_event(
-              "token_exchange",
-              context = list(
-                provider = oauth_client@provider@name %||% NA_character_,
-                issuer = oauth_client@provider@issuer %||% NA_character_,
-                client_id_digest = string_digest(oauth_client@client_id),
-                code_digest = string_digest(code),
-                used_pkce = isTRUE(oauth_client@provider@use_pkce),
-                received_id_token = isTRUE(is_valid_string(
-                  ts[["id_token"]] %||% NA_character_
-                )),
-                received_refresh_token = isTRUE(is_valid_string(
-                  ts[["refresh_token"]] %||% NA_character_
-                )),
-                expires_in_synthesized = !(is.numeric(ts[["expires_in"]]) &&
-                  is.finite(ts[["expires_in"]]))
-              ),
-              shiny_session = shiny_session
-            ),
-            silent = TRUE
-          )
-          ts
-        },
-        error = function(e) {
-          try(
-            audit_event(
-              "token_exchange_error",
-              context = list(
-                provider = oauth_client@provider@name %||% NA_character_,
-                issuer = oauth_client@provider@issuer %||% NA_character_,
-                client_id_digest = string_digest(oauth_client@client_id),
-                code_digest = string_digest(code),
-                error_class = paste(class(e), collapse = ", ")
-              ),
-              shiny_session = shiny_session
-            ),
-            silent = TRUE
-          )
-          rethrow_with_context(e)
-        }
+      token_set <- exchange_callback_code(
+        oauth_client,
+        code,
+        code_verifier,
+        shiny_session,
+        target_request
       )
-
-      # Note that token_set is a named list with various fields; may include:
-      # - access_token
-      # - token_type
-      # - expires_in
-      # - refresh_token
-      # - scope
-      # - id_token
-      # - ... plus any extra fields returned by the provider
 
       # Capture provider parameters before verify_token_set() adds internal
       # metadata. Only the accepted token is returned to the caller below.
@@ -332,49 +202,14 @@ handle_callback_internal <- function(
       token_set <- apply_missing_token_type_policy(oauth_client, token_set)
       verify_token_type_allowlist(oauth_client, token_set)
 
-      # Verify token ---------------------------------------------------------------
-      #
-      # Validate ID token signature/claims (including nonce) BEFORE fetching
-      # userinfo. This ensures cryptographic validation occurs before making
-      # external calls or exposing PII via userinfo endpoint.
-
-      # Verify nonce is present if needed
       nonce <- state_store_values[["nonce"]]
-      tryCatch(
-        with_otel_span(
-          "shinyOAuth.callback.validate",
-          {
-            # validate_oidc_nonce() throws on invalid input; no return value check
-            # needed since the function either succeeds or aborts.
-            if (oauth_client@provider@use_nonce) {
-              validate_oidc_nonce(nonce)
-            }
-          },
-          attributes = otel_client_attributes(
-            client = oauth_client,
-            shiny_session = shiny_session,
-            phase = "callback.nonce_validation"
-          )
-        ),
-        error = function(e) {
-          try(
-            audit_event(
-              "callback_validation_failed",
-              context = list(
-                provider = oauth_client@provider@name %||% NA_character_,
-                issuer = oauth_client@provider@issuer %||% NA_character_,
-                client_id_digest = string_digest(oauth_client@client_id),
-                state_digest = string_digest(
-                  payload[["state"]] %||% NA_character_
-                ),
-                error_class = paste(class(e), collapse = ", "),
-                phase = "nonce_validation"
-              ),
-              shiny_session = shiny_session
-            ),
-            silent = TRUE
-          )
-          rethrow_with_context(e)
+      with_callback_validation(
+        oauth_client,
+        payload,
+        shiny_session,
+        "nonce_validation",
+        {
+          if (oauth_client@provider@use_nonce) validate_oidc_nonce(nonce)
         }
       )
 
@@ -636,7 +471,90 @@ handle_callback_internal <- function(
 }
 
 
-# 2 Recover trace context ------------------------------------------------------
+# 2 Exchange a validated authorization code ------------------------------------
+
+#' Redeem the validated code and record the result
+#'
+#' Apply the requested resource target before reporting the outcome of the
+#' exchange.
+#'
+#' @param oauth_client Client for the transaction.
+#' @param code Authorization code.
+#' @param code_verifier Validated verifier or NULL.
+#' @param shiny_session Optional session context.
+#' @param target_request Optional request for a resource target.
+#' @return Token response with target metadata.
+#' @keywords internal
+#' @noRd
+exchange_callback_code <- function(
+  oauth_client,
+  code,
+  code_verifier,
+  shiny_session,
+  target_request
+) {
+  tryCatch(
+    {
+      exchange_args <- list(
+        client = oauth_client,
+        code = code,
+        code_verifier = code_verifier,
+        shiny_session = shiny_session
+      )
+      if (!is.null(target_request)) {
+        exchange_args[["target_request"]] <- target_request
+      }
+      ts <- do.call(
+        call_with_optional_shiny_session,
+        c(list(swap_code_for_token_set), exchange_args)
+      )
+      ts <- token_target_response(oauth_client, ts, target_request)
+      try(
+        audit_event(
+          "token_exchange",
+          context = list(
+            provider = oauth_client@provider@name %||% NA_character_,
+            issuer = oauth_client@provider@issuer %||% NA_character_,
+            client_id_digest = string_digest(oauth_client@client_id),
+            code_digest = string_digest(code),
+            used_pkce = isTRUE(oauth_client@provider@use_pkce),
+            received_id_token = isTRUE(is_valid_string(
+              ts[["id_token"]] %||% NA_character_
+            )),
+            received_refresh_token = isTRUE(is_valid_string(
+              ts[["refresh_token"]] %||% NA_character_
+            )),
+            expires_in_synthesized = !(is.numeric(ts[["expires_in"]]) &&
+              is.finite(ts[["expires_in"]]))
+          ),
+          shiny_session = shiny_session
+        ),
+        silent = TRUE
+      )
+      ts
+    },
+    error = function(e) {
+      try(
+        audit_event(
+          "token_exchange_error",
+          context = list(
+            provider = oauth_client@provider@name %||% NA_character_,
+            issuer = oauth_client@provider@issuer %||% NA_character_,
+            client_id_digest = string_digest(oauth_client@client_id),
+            code_digest = string_digest(code),
+            error_class = paste(class(e), collapse = ", ")
+          ),
+          shiny_session = shiny_session
+        ),
+        silent = TRUE
+      )
+      rethrow_with_context(e)
+    }
+  )
+}
+
+
+# 3 Recover trace context ------------------------------------------------------
 
 #' Recover callback parent tracing context
 #'
