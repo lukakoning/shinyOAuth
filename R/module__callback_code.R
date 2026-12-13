@@ -320,20 +320,11 @@ create_code_handler <- function(
 
               res |>
                 promises::then(function(raw) {
-                  # Retain credentials before replay: strict warning policy
-                  # can reject an otherwise successful worker result.
-                  tok <- if (
-                    is.list(raw) && isTRUE(raw[[".shinyOAuth_async_wrapped"]])
-                  ) {
-                    raw[["value"]]
-                  } else {
-                    raw
-                  }
                   tok <- tryCatch(
                     replay_async_conditions(raw),
                     error = function(e) {
                       hooks[["discard"]](
-                        tok,
+                        async_result_for_cleanup(raw),
                         shiny_session = captured_shiny_session,
                         cleanup = managed_cleanup,
                         operation_epoch = login_operation[["epoch"]]

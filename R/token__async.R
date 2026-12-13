@@ -134,15 +134,7 @@ dispatch_token_async <- function(
       value <- tryCatch(
         replay_async_conditions(value),
         error = function(error) {
-          # A replayed warning can become an error in the parent (warn = 2).
-          # Preserve the private cleanup handoff even when replay itself fails.
-          rejected <- if (
-            is.list(value) && isTRUE(value[[".shinyOAuth_async_wrapped"]])
-          ) {
-            value[["value"]]
-          } else {
-            value
-          }
+          rejected <- async_result_for_cleanup(value)
           if (
             isTRUE(call_args[[".capture_rejected"]]) &&
               is_refresh &&

@@ -262,6 +262,24 @@ async_dispatch <- function(expr, args, .timeout = NULL, otel_context = NULL) {
 
 ## 1.2 Replay and worker preparation -------------------------------------------
 
+#' Recover the worker value after condition replay fails
+#'
+#' A warning promoted to an error can hide a successful login or refresh.
+#' Recover the credentials for cleanup without signalling conditions a second
+#' time.
+#'
+#' @param result Resolved value from an `async_dispatch()` promise.
+#' @return The original worker value, including any rejected refresh details.
+#' @keywords internal
+#' @noRd
+async_result_for_cleanup <- function(result) {
+  if (is.list(result) && isTRUE(result[[".shinyOAuth_async_wrapped"]])) {
+    result[["value"]]
+  } else {
+    result
+  }
+}
+
 #' Replay captured async conditions and unwrap the result
 #'
 #' Re-emits warnings and messages captured by `async_dispatch()` and then
@@ -381,8 +399,10 @@ dispatch_in_current_process <- function(expr, args, ...) {
 warn_async_worker_fallback <- function() {
   warn_pkg(
     "Async operation fell back to synchronous execution",
-    c("!" = "Client components are not worker-safe or could not be serialized.",
-      "i" = "Custom JWKS caches must explicitly declare worker_safe = TRUE and reconnect resources inside each operation"),
+    c(
+      "!" = "Client components are not worker-safe or could not be serialized.",
+      "i" = "Custom JWKS caches must explicitly declare worker_safe = TRUE and reconnect resources inside each operation"
+    ),
     class = "shinyOAuth_async_serialization_fallback",
     .frequency = "once",
     .frequency_id = "shinyOAuth-async-serialization-fallback"
