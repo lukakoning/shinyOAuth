@@ -314,3 +314,33 @@ test_that("OAuth endpoint overrides preserve unrelated discovery capabilities", 
   expect_false(provider@infer_oidc_from_issuer)
   expect_false(provider@id_token_required)
 })
+
+test_that("discovery defaults distinguish absent flags from false and malformed values", {
+  metadata <- oauth_metadata()
+  local_mocked_bindings(
+    .discover_fetch_response = function(req, issuer) list(),
+    .discover_parse_json = function(resp) metadata,
+    .package = "shinyOAuth"
+  )
+  issuer <- metadata[["issuer"]]
+  provider <- oauth_provider_oauth_discover(issuer)
+  expect_true(provider@request_uri_parameter_supported)
+  expect_false(provider@request_parameter_supported)
+
+  metadata[["request_uri_parameter_supported"]] <- FALSE
+  expect_false(
+    oauth_provider_oauth_discover(issuer)@request_uri_parameter_supported
+  )
+  for (field in c(
+    "request_uri_parameter_supported",
+    "require_pushed_authorization_requests"
+  )) {
+    metadata[[field]] <- "false"
+    expect_error(
+      oauth_provider_oauth_discover(issuer),
+      field,
+      class = "shinyOAuth_parse_error"
+    )
+    metadata[[field]] <- NULL
+  }
+})

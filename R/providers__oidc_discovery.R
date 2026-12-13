@@ -789,6 +789,33 @@ read_discovery_document <- function(
   invisible(TRUE)
 }
 
+#' Parse discovery boolean metadata with an explicit default
+#'
+#' Used by [oauth_provider_oidc_discover()] for optional booleans whose
+#' omission has a defined OpenID Connect default.
+#'
+#' @param disc Parsed discovery document.
+#' @param field Field name to read.
+#' @param default Logical scalar returned when the metadata is omitted.
+#' @return `TRUE` or `FALSE`.
+#' @keywords internal
+#' @noRd
+discovery_boolean <- function(disc, field, default = FALSE) {
+  if (!is_scalar_logical(default)) {
+    err_input("default must be a single non-NA logical")
+  }
+
+  value <- disc[[field]]
+  if (is.null(value)) {
+    return(default)
+  }
+  if (!is_scalar_logical(value)) {
+    err_parse(sprintf("Discovery %s must be a JSON boolean", field))
+  }
+
+  value
+}
+
 #' Read authorization and token request capabilities
 #'
 #' Apply the discovery defaults for request objects and response modes. Keep the
@@ -800,7 +827,7 @@ read_discovery_document <- function(
 #' @noRd
 discovery_request_metadata <- function(disc) {
   list(
-    par_required = .discover_parse_optional_boolean(
+    par_required = discovery_boolean(
       disc,
       "require_pushed_authorization_requests"
     ),
@@ -816,21 +843,21 @@ discovery_request_metadata <- function(disc) {
       disc,
       "request_object_encryption_enc_values_supported"
     ),
-    signed_request_object_required = .discover_parse_optional_boolean(
+    signed_request_object_required = discovery_boolean(
       disc,
       "require_signed_request_object"
     ),
-    request_parameter_supported = .discover_parse_nullable_boolean(
+    request_parameter_supported = discovery_boolean(
       disc,
       "request_parameter_supported",
       default = FALSE
     ),
-    request_uri_parameter_supported = .discover_parse_nullable_boolean(
+    request_uri_parameter_supported = discovery_boolean(
       disc,
       "request_uri_parameter_supported",
       default = TRUE
     ),
-    request_uri_registration_required = .discover_parse_nullable_boolean(
+    request_uri_registration_required = discovery_boolean(
       disc,
       "require_request_uri_registration",
       default = FALSE
@@ -847,7 +874,7 @@ discovery_request_metadata <- function(disc) {
       disc,
       "dpop_signing_alg_values_supported"
     ),
-    authorization_response_iss_parameter_supported = .discover_parse_optional_boolean(
+    authorization_response_iss_parameter_supported = discovery_boolean(
       disc,
       "authorization_response_iss_parameter_supported"
     )
@@ -1074,7 +1101,7 @@ discovery_userinfo_algorithms <- function(disc, allowed) {
 
   par_url <- disc[["pushed_authorization_request_endpoint"]] %||% NA_character_
 
-  par_required <- .discover_parse_optional_boolean(
+  par_required <- discovery_boolean(
     disc,
     "require_pushed_authorization_requests"
   )
@@ -1460,55 +1487,6 @@ discovery_userinfo_algorithms <- function(disc, allowed) {
   out[!vapply(out, is.null, logical(1))]
 }
 
-#' Parse an optional discovery boolean field
-#'
-#' Used by [oauth_provider_oidc_discover()] and its helper functions when
-#' discovery metadata contains optional boolean feature flags.
-#'
-#' @param disc Parsed discovery document.
-#' @param field Field name to read.
-#' @return `TRUE` or `FALSE`.
-#' @keywords internal
-#' @noRd
-.discover_parse_optional_boolean <- function(disc, field) {
-  value <- disc[[field]]
-  if (is.null(value)) {
-    return(FALSE)
-  }
-  if (!is.logical(value) || length(value) != 1L || is.na(value)) {
-    err_parse(sprintf("Discovery %s must be a JSON boolean", field))
-  }
-
-  value
-}
-
-#' Parse discovery boolean metadata with an explicit default
-#'
-#' Used by [oauth_provider_oidc_discover()] for optional booleans whose
-#' omission has a defined OpenID Connect default.
-#'
-#' @param disc Parsed discovery document.
-#' @param field Field name to read.
-#' @param default Logical scalar returned when the metadata is omitted.
-#' @return `TRUE` or `FALSE`.
-#' @keywords internal
-#' @noRd
-.discover_parse_nullable_boolean <- function(disc, field, default) {
-  if (!is.logical(default) || length(default) != 1L || is.na(default)) {
-    err_input("default must be a single non-NA logical")
-  }
-
-  value <- disc[[field]]
-  if (is.null(value)) {
-    return(default)
-  }
-  if (!is.logical(value) || length(value) != 1L || is.na(value)) {
-    err_parse(sprintf("Discovery %s must be a JSON boolean", field))
-  }
-
-  value
-}
-
 #' Read certificate binding support and trusted mTLS endpoint aliases
 #'
 #' Reject malformed aliases immediately. Keep a diagnostic for each disallowed
@@ -1543,7 +1521,7 @@ discovery_mtls_metadata <- function(disc, allowed_hosts) {
   list(
     values = list(
       mtls_endpoint_aliases = aliases[trusted],
-      mtls_client_certificate_bound_access_tokens = .discover_parse_optional_boolean(
+      mtls_client_certificate_bound_access_tokens = discovery_boolean(
         disc,
         "tls_client_certificate_bound_access_tokens"
       )
