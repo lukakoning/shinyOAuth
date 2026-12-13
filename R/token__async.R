@@ -140,25 +140,14 @@ dispatch_token_async <- function(
               is_refresh &&
               S7::S7_inherits(rejected, OAuthToken)
           ) {
-            rejected <- structure(
-              list(
-                error = refresh_outcome_error(
-                  error,
-                  if (
-                    identical(
-                      rejected@refresh_token,
-                      call_args[["token"]]@refresh_token
-                    )
-                  ) {
-                    "not_consumed"
-                  } else {
-                    "consumed"
-                  }
-                ),
-                token = rejected
-              ),
-              class = "shinyOAuth_rejected_refresh"
+            outcome <- refresh_rotation_outcome(
+              call_args[["token"]]@refresh_token,
+              rejected@refresh_token
             )
+            return(rejected_refresh(
+              refresh_outcome_error(error, outcome),
+              rejected
+            ))
           }
           if (!inherits(rejected, "shinyOAuth_rejected_refresh")) {
             stop(error)

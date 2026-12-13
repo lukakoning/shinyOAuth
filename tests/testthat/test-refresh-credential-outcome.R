@@ -60,6 +60,25 @@ test_that("refresh failures report the renewal credential lifecycle", {
   expect_identical(error[["refresh_credential_outcome"]], "not_consumed")
 })
 
+test_that("late delivery only permits retry with an unchanged refresh token", {
+  previous <- OAuthToken(access_token = "old", refresh_token = "original")
+  for (replacement in c("original", "rotated")) {
+    late <- OAuthToken(
+      access_token = "late",
+      refresh_token = replacement,
+      expires_at = as.numeric(Sys.time()) - 1
+    )
+    error <- expect_error(
+      validate_refresh_delivery(late, previous),
+      class = "shinyOAuth_token_error"
+    )
+    expect_identical(
+      refresh_credential_retryable(error),
+      identical(replacement, "original")
+    )
+  }
+})
+
 test_that("refresh lifecycle errors survive async dispatch and replay", {
   skip_if_not_installed("mirai")
   skip_if_not_installed("promises")

@@ -39,15 +39,29 @@ refresh_credential_retryable <- function(error) {
   identical(error[["refresh_credential_outcome"]], "not_consumed")
 }
 
+# Compare the effective credentials, including an unchanged token when
+# the provider omits a replacement. A rotated credential cannot be retried.
+refresh_rotation_outcome <- function(previous, current) {
+  if (identical(previous, current)) "not_consumed" else "consumed"
+}
+
+# Only authorization owners opt into this private result. Credentials never
+# become fields on a condition, audit event or public rejection.
+rejected_refresh <- function(error, token) {
+  structure(
+    list(error = error, token = token),
+    class = "shinyOAuth_rejected_refresh"
+  )
+}
+
 validate_refresh_delivery <- function(token, previous) {
   tryCatch(
     validate_token_acceptance_deadline(token),
     error = function(e) {
-      outcome <- if (identical(token@refresh_token, previous@refresh_token)) {
-        "not_consumed"
-      } else {
-        "consumed"
-      }
+      outcome <- refresh_rotation_outcome(
+        previous@refresh_token,
+        token@refresh_token
+      )
       stop(refresh_outcome_error(e, outcome))
     }
   )
@@ -57,12 +71,7 @@ with_refresh_outcome <- function(expr, outcome) {
   tryCatch(force(expr), error = function(e) {
     error <- refresh_outcome_error(e, outcome[["value"]])
     if (!is.null(outcome[["rejected_token"]])) {
-      # Only authorization owners opt into this private result. Credentials
-      # never become fields on a condition, audit event or public rejection.
-      return(structure(
-        list(error = error, token = outcome[["rejected_token"]]),
-        class = "shinyOAuth_rejected_refresh"
-      ))
+      return(rejected_refresh(error, outcome[["rejected_token"]]))
     }
     stop(error)
   })

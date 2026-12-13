@@ -48,25 +48,21 @@ parse_refresh_response <- function(
     tok[["scope"]]
   )
   extra_fields <- token_response_extra_fields(tok)
-  outcome[["value"]] <- if (
-    is_valid_string(tok[["refresh_token"]]) &&
-      !identical(tok[["refresh_token"]], token@refresh_token)
-  ) {
-    "consumed"
-  } else {
-    "not_consumed"
-  }
+  effective_refresh <- tok[["refresh_token"]] %||% token@refresh_token
+  outcome[["value"]] <- refresh_rotation_outcome(
+    token@refresh_token,
+    effective_refresh
+  )
   if (
     isTRUE(capture_rejected) &&
       is_valid_access_token(tok[["access_token"]])
   ) {
     # Retain usable credentials before lifetime, type, identity or scope
     # validation can reject a response that has already rotated the grant.
-    cleanup_refresh <- tok[["refresh_token"]] %||% token@refresh_token
     outcome[["rejected_token"]] <- OAuthToken(
       access_token = tok[["access_token"]],
-      refresh_token = if (is_valid_string(cleanup_refresh)) {
-        cleanup_refresh
+      refresh_token = if (is_valid_string(effective_refresh)) {
+        effective_refresh
       } else {
         NA_character_
       },
