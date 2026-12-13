@@ -24,6 +24,9 @@
   request now hides DPoP proofs and access tokens. shinyOAuth requires httr2
   1.2.0 or later.
 
+* shinyOAuth now rejects `httr2::obfuscated()` headers on older httr2
+  versions that would send the encoded text unchanged.
+
 * Form-encoded token responses and SMART launch queries preserve literal quotes
   in parameter values across supported httr2 versions.
 

@@ -177,9 +177,11 @@ test_that("resource_req rejects NULL and non-string URLs", {
 })
 
 test_that("resource_req reports the same invalid URL for ordinary and secret headers", {
-  skip_if_not("secret_value" %in% getNamespaceExports("httr2"))
-  secret_value <- getExportedValue("httr2", "secret_value")
-  for (value in list("fixture", secret_value("fixture"))) {
+  values <- list("fixture")
+  if ("secret_value" %in% getNamespaceExports("httr2")) {
+    values[[2L]] <- getExportedValue("httr2", "secret_value")("fixture")
+  }
+  for (value in values) {
     expect_error(
       resource_req("tok", NA_character_, headers = list(`X-App` = value)),
       "url must be a non-empty string", class = "shinyOAuth_input_error"
