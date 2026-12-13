@@ -99,10 +99,7 @@ test_that("single-module reauthorization preserves its accepted scope limit", {
       values[["token"]] <- token
       previous <- values[["connection"]]()
       values[["reauthorize"]]()
-      session[["setInputs"]](
-        shinyOAuth_sid = browser_ack[["token"]],
-        shinyOAuth_cookie_ack = list(requestId = browser_ack[["id"]])
-      )
+      acknowledge_browser_cookie(session, browser_ack)
       poll_for_async(function() length(redirects) > 0L, session)
       expect_null(values[["connection"]]())
       expect_identical(previous[["has_scopes"]]("read"), FALSE)

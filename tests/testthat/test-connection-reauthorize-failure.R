@@ -101,10 +101,7 @@ test_that("fresh callback failures retain verified replacement policy on retry",
             )
             redirects <<- list()
             values[["reauthorize"]]()
-            session[["setInputs"]](
-              shinyOAuth_sid = browser_ack[["token"]],
-              shinyOAuth_cookie_ack = list(requestId = browser_ack[["id"]])
-            )
+            acknowledge_browser_cookie(session, browser_ack)
             poll_for_async(function() length(redirects) > 0L, session)
             retry_url <- redirects[[length(redirects)]]
             if (is.list(retry_url)) {

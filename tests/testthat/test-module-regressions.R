@@ -93,12 +93,7 @@ test_that("pending login ignores partial matches in query params", {
 
       # A mirrored value alone cannot resume a newly requested login.
       expect_false(isTRUE(values[["auto_redirected"]]))
-      session[["setInputs"]](
-        shinyOAuth_sid = browser_ack[["token"]],
-        shinyOAuth_cookie_ack = list(
-          requestId = browser_ack[["id"]]
-        )
-      )
+      acknowledge_browser_cookie(session, browser_ack)
       for (i in seq_len(5)) {
         later::run_now()
         session[["flushReact"]]()

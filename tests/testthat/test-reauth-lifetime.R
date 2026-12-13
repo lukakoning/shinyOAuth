@@ -310,10 +310,7 @@ test_that("a verified denial preserves forced login in a new session", {
       url <<- x
     })
     browser <<- browser_ack[["token"]]
-    session[["setInputs"]](
-      shinyOAuth_sid = browser,
-      shinyOAuth_cookie_ack = list(requestId = browser_ack[["id"]])
-    )
+    acknowledge_browser_cookie(session, browser_ack)
     poll_for_async(function() !is.null(url), session)
     expect_identical(parse_query_param(url, "max_age"), "0")
     state <<- parse_query_param(url, "state")
@@ -327,10 +324,7 @@ test_that("a verified denial preserves forced login in a new session", {
     promises::then(values[["build_auth_url"]](), function(x) {
       url <<- x
     })
-    session[["setInputs"]](
-      shinyOAuth_sid = browser_ack[["token"]],
-      shinyOAuth_cookie_ack = list(requestId = browser_ack[["id"]])
-    )
+    acknowledge_browser_cookie(session, browser_ack)
     poll_for_async(function() !is.null(url), session)
     expect_identical(parse_query_param(url, "max_age"), "0")
   })

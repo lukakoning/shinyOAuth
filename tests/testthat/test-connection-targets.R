@@ -130,10 +130,7 @@ test_that("target reauthorization starts ordinary login without prior grant hist
           values[["reauthorize"]]()
           expect_identical(values[["pending_login"]], TRUE)
           expect_null(auth_operations[["reauth_scopes"]])
-          session[["setInputs"]](
-            shinyOAuth_sid = browser_ack[["token"]],
-            shinyOAuth_cookie_ack = list(requestId = browser_ack[["id"]])
-          )
+          acknowledge_browser_cookie(session, browser_ack)
           poll_for_async(function() length(redirects) > 0L, session)
           url <- redirects[[1L]]
           expect_setequal(

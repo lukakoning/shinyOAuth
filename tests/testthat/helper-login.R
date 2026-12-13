@@ -35,6 +35,22 @@ parse_query_param <- function(url, name, decode = FALSE) {
 
 valid_browser_token <- function() paste(rep("ab", 64), collapse = "")
 
+#' Confirm the current browser cookie in a module test
+#'
+#' Send the browser token and its matching request ID in a single input update.
+#'
+#' @param session Mock Shiny session.
+#' @param browser_ack Pending cookie request from the login module.
+#' @return The result of the mock session input update.
+#' @keywords internal
+#' @noRd
+acknowledge_browser_cookie <- function(session, browser_ack) {
+  session[["setInputs"]](
+    shinyOAuth_sid = browser_ack[["token"]],
+    shinyOAuth_cookie_ack = list(requestId = browser_ack[["id"]])
+  )
+}
+
 build_dummy_jwt <- function(payload = list(sub = "user1")) {
   header <- list(alg = "none", typ = "JWT")
   encoded_header <- shinyOAuth:::base64url_encode(charToRaw(jsonlite::toJSON(

@@ -333,12 +333,7 @@ test_that("manual sync login succeeds with browser-token protection enabled", {
       promises::then(values[["build_auth_url"]](), function(value) {
         url <<- value
       })
-      session[["setInputs"]](
-        shinyOAuth_sid = browser_ack[["token"]],
-        shinyOAuth_cookie_ack = list(
-          requestId = browser_ack[["id"]]
-        )
-      )
+      acknowledge_browser_cookie(session, browser_ack)
       for (i in seq_len(8)) {
         later::run_now()
         session[["flushReact"]]()
