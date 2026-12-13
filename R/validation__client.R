@@ -322,83 +322,35 @@ client_state_store_problem <- function(self) {
     )
   }
 
-  # Duck-type state_store: require [["get"]], [["set"]], and [["remove"]]; [["info"]] optional
-  has_get <- !is.null(self@state_store[["get"]]) &&
-    is.function(self@state_store[["get"]])
-  has_set <- !is.null(self@state_store[["set"]]) &&
-    is.function(self@state_store[["set"]])
-  has_remove <- !is.null(self@state_store[["remove"]]) &&
-    is.function(self@state_store[["remove"]])
-  if (!isTRUE(has_get && has_set && has_remove)) {
+  store <- self@state_store
+  if (
+    !is.function(store[["get"]]) ||
+      !is.function(store[["set"]]) ||
+      !is.function(store[["remove"]])
+  ) {
     return(paste(
       "OAuthClient: state_store must implement cachem methods:",
-      "$get(key, missing)",
-      "$set(key, value)",
-      "$remove(key)",
-      sep = " "
+      "$get(key, missing) $set(key, value) $remove(key)"
     ))
   }
-
-  # Robustness: verify method signatures/compatibility.
-  # - [["get"]] must accept a named `missing` argument (or `...`).
-  #   Validated via formals inspection (no probe-call) to avoid triggering
-  #   side-effects in stateful backends or test wrappers.
-  get_formals <- try(formals(self@state_store[["get"]]), silent = TRUE)
-  get_args <- if (!inherits(get_formals, "try-error")) {
-    names(get_formals)
-  } else {
-    character()
-  }
-  if (!("..." %in% get_args || "missing" %in% get_args)) {
+  if (!cache_method_accepts(store[["get"]], "missing")) {
     return(
       "OAuthClient: state_store$get must accept argument 'missing' (expected signature get(key, missing = NULL))"
     )
   }
-
-  # - [["set"]] must accept (key, value) either explicitly or via "..."
-  #   (do not probe-call to avoid side-effects)
-  set_formals <- try(formals(self@state_store[["set"]]), silent = TRUE)
-  set_args <- if (!inherits(set_formals, "try-error")) {
-    names(set_formals)
-  } else {
-    character()
-  }
-  if (
-    !("..." %in% set_args || ("key" %in% set_args && "value" %in% set_args))
-  ) {
+  if (!cache_method_accepts(store[["set"]], c("key", "value"))) {
     return("OAuthClient: state_store$set must accept (key, value)")
   }
-
-  # - [["remove"]] must accept a key (explicitly or via "...")
-  rm_formals <- try(formals(self@state_store[["remove"]]), silent = TRUE)
-  rm_args <- if (!inherits(rm_formals, "try-error")) {
-    names(rm_formals)
-  } else {
-    character()
-  }
-  # remove() is called positionally; require at least one parameter (any name) or allow ...
-  if (!("..." %in% rm_args || length(rm_args) >= 1L)) {
+  if (!cache_method_accepts(store[["remove"]])) {
     return("OAuthClient: state_store$remove must accept (key)")
   }
-
-  # Optional [["take"]] for atomic state consumption (preferred for shared stores)
-  # Validated via formals inspection (no probe-call) to avoid triggering
-  # side-effects in stateful backends or test wrappers.
   if (
-    !is.null(self@state_store[["take"]]) &&
-      is.function(self@state_store[["take"]])
+    is.function(store[["take"]]) &&
+      !cache_method_accepts(store[["take"]], "missing")
   ) {
-    take_formals <- try(formals(self@state_store[["take"]]), silent = TRUE)
-    take_args <- if (!inherits(take_formals, "try-error")) {
-      names(take_formals)
-    } else {
-      character()
-    }
-    if (!("..." %in% take_args || "missing" %in% take_args)) {
-      return(
-        "OAuthClient: state_store$take must accept argument 'missing' (expected signature take(key, missing = NULL))"
-      )
-    }
+    return(
+      "OAuthClient: state_store$take must accept argument 'missing' (expected signature take(key, missing = NULL))"
+    )
   }
   NULL
 }

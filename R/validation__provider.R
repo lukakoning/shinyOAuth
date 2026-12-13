@@ -430,76 +430,33 @@ provider_token_auth_problem <- function(self) {
 #' @keywords internal
 #' @noRd
 provider_jwks_cache_problem <- function(self) {
-  has_get <- !is.null(self@jwks_cache[["get"]]) &&
-    is.function(self@jwks_cache[["get"]])
-  has_set <- !is.null(self@jwks_cache[["set"]]) &&
-    is.function(self@jwks_cache[["set"]])
-  if (!isTRUE(has_get && has_set)) {
-    return(
-      paste(
-        "OAuthProvider: jwks_cache must provide $get(key, missing=NULL) and",
-        "$set(key, value) methods"
-      )
-    )
+  cache <- self@jwks_cache
+  if (!is.function(cache[["get"]]) || !is.function(cache[["set"]])) {
+    return(paste(
+      "OAuthProvider: jwks_cache must provide $get(key, missing=NULL) and",
+      "$set(key, value) methods"
+    ))
   }
-  jget_formals <- try(formals(self@jwks_cache[["get"]]), silent = TRUE)
-  jget_args <- if (!inherits(jget_formals, "try-error")) {
-    names(jget_formals)
-  } else {
-    character()
-  }
-  if (!("..." %in% jget_args || "missing" %in% jget_args)) {
+  if (!cache_method_accepts(cache[["get"]], "missing")) {
     return(
       "OAuthProvider: jwks_cache$get must accept argument 'missing' (expected signature get(key, missing = NULL))"
     )
   }
-  jset_formals <- try(formals(self@jwks_cache[["set"]]), silent = TRUE)
-  jset_args <- if (!inherits(jset_formals, "try-error")) {
-    names(jset_formals)
-  } else {
-    character()
-  }
-  if (
-    !("..." %in% jset_args || ("key" %in% jset_args && "value" %in% jset_args))
-  ) {
+  if (!cache_method_accepts(cache[["set"]], c("key", "value"))) {
     return("OAuthProvider: jwks_cache$set must accept (key, value)")
   }
   if (
-    !is.null(self@jwks_cache[["remove"]]) &&
-      is.function(self@jwks_cache[["remove"]])
+    is.function(cache[["remove"]]) && !cache_method_accepts(cache[["remove"]])
   ) {
-    jrm_formals <- try(formals(self@jwks_cache[["remove"]]), silent = TRUE)
-    jrm_args <- if (!inherits(jrm_formals, "try-error")) {
-      names(jrm_formals)
-    } else {
-      character()
-    }
-    if (!("..." %in% jrm_args || length(jrm_args) >= 1L)) {
-      return(
-        "OAuthProvider: jwks_cache$remove must accept (key) when provided"
-      )
-    }
+    return("OAuthProvider: jwks_cache$remove must accept (key) when provided")
   }
   if (
-    !is.null(self@jwks_cache[["set_if_absent"]]) &&
-      is.function(self@jwks_cache[["set_if_absent"]])
+    is.function(cache[["set_if_absent"]]) &&
+      !cache_method_accepts(cache[["set_if_absent"]], c("key", "value", "ttl"))
   ) {
-    jsia_formals <- try(
-      formals(self@jwks_cache[["set_if_absent"]]),
-      silent = TRUE
+    return(
+      "OAuthProvider: jwks_cache$set_if_absent must accept (key, value, ttl = NULL) when provided"
     )
-    jsia_args <- if (!inherits(jsia_formals, "try-error")) {
-      names(jsia_formals)
-    } else {
-      character()
-    }
-    if (
-      !("..." %in% jsia_args || all(c("key", "value", "ttl") %in% jsia_args))
-    ) {
-      return(
-        "OAuthProvider: jwks_cache$set_if_absent must accept (key, value, ttl = NULL) when provided"
-      )
-    }
   }
 
   if (!isTRUE(self@jwks_pin_mode %in% c("any", "all"))) {

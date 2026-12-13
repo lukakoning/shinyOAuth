@@ -155,7 +155,9 @@ custom_cache <- function(
   if (!is.null(take_if_equal) && !is.function(take_if_equal)) {
     err_input("custom_cache: take_if_equal must be a function")
   }
-  if (!is.logical(worker_safe) || length(worker_safe) != 1L || is.na(worker_safe)) {
+  if (
+    !is.logical(worker_safe) || length(worker_safe) != 1L || is.na(worker_safe)
+  ) {
     err_input("custom_cache: worker_safe must be TRUE or FALSE")
   }
   # Validate required functions
@@ -271,4 +273,15 @@ custom_cache <- function(
     worker_safe,
     take_if_equal
   )
+}
+
+
+# 2 Cache method validation ----------------------------------------------------
+
+# Inspect signatures without calling a stateful backend. Every method takes
+# at least one argument. Only named arguments constrain the formal names,
+# so remove(key) also accepts a differently named positional parameter.
+cache_method_accepts <- function(method, named = character()) {
+  args <- tryCatch(names(formals(method)), error = function(e) NULL)
+  length(args) > 0L && ("..." %in% args || all(named %in% args))
 }

@@ -7,60 +7,42 @@ test_that("OAuthClient rejects state_store with incompatible signatures", {
     id_token_validation = FALSE
   )
 
-  # 1) get() missing the `missing` argument
-  bad_get <- list(
-    get = function(key) NULL, # no 'missing'
-    set = function(key, value) invisible(NULL),
-    remove = function(key) invisible(NULL)
-  )
-  expect_error(
-    oauth_client(
-      provider = prov,
-      client_id = "x",
-      client_secret = "y",
-      redirect_uri = "http://localhost/redirect",
-      state_store = bad_get,
-      state_entropy = 32,
-      state_key = random_urlsafe(64)
-    ),
-    regexp = "state_store\\$get must accept argument 'missing'"
-  )
-
-  # 2) set() missing value argument
-  bad_set <- list(
-    get = function(key, missing = NULL) missing,
-    set = function(key) invisible(NULL), # no value
-    remove = function(key) invisible(NULL)
-  )
-  expect_error(
-    oauth_client(
-      provider = prov,
-      client_id = "x",
-      client_secret = "y",
-      redirect_uri = "http://localhost/redirect",
-      state_store = bad_set,
-      state_entropy = 32,
-      state_key = random_urlsafe(64)
-    ),
-    regexp = "state_store\\$set must accept \\(?key, value\\)?"
-  )
-
-  # 3) remove() missing key arg
-  bad_rm <- list(
+  client_with_store <- function(
     get = function(key, missing = NULL) missing,
     set = function(key, value) invisible(NULL),
-    remove = function() invisible(NULL) # no key param
-  )
-  expect_error(
+    remove = function(key) invisible(NULL),
+    take = NULL
+  ) {
     oauth_client(
       provider = prov,
       client_id = "x",
       client_secret = "y",
       redirect_uri = "http://localhost/redirect",
-      state_store = bad_rm,
+      state_store = list(get = get, set = set, remove = remove, take = take),
       state_entropy = 32,
       state_key = random_urlsafe(64)
-    ),
-    regexp = "state_store\\$remove must accept \\(?key\\)?"
+    )
+  }
+  expect_error(
+    client_with_store(get = function(key) NULL),
+    "state_store\\$get must accept argument 'missing'"
   )
+  expect_error(
+    client_with_store(set = function(key) NULL),
+    "state_store\\$set must accept \\(key, value\\)"
+  )
+  expect_error(
+    client_with_store(remove = function() NULL),
+    "state_store\\$remove must accept \\(key\\)"
+  )
+  expect_error(
+    client_with_store(take = function(key) NULL),
+    "state_store\\$take must accept argument 'missing'"
+  )
+  expect_silent(client_with_store(
+    get = function(...) stop("unexpected cache read"),
+    set = function(...) stop("unexpected cache write"),
+    remove = function(id) stop("unexpected cache removal"),
+    take = function(...) stop("unexpected cache consumption")
+  ))
 })
