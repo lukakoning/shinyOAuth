@@ -199,6 +199,23 @@ module_browser_controller <- function(
     invisible(NULL)
   }
 
+  # A browser token can resume only a callback queued for this login and
+  # binding. Remove it before delivery so a second input cannot replay it.
+  take_pending_callback <- function() {
+    callback <- values[["pending_callback"]]
+    if (is.null(callback)) {
+      return(NULL)
+    }
+    current <- isTRUE(auth_operations[["session_active"]]) &&
+      identical(callback[["auth_epoch"]], auth_operations[["epoch"]]) &&
+      identical(callback[["browser_generation"]], browser_ack[["generation"]])
+    if (current && !is_valid_string(values[["browser_token"]])) {
+      return(NULL)
+    }
+    values[["pending_callback"]] <- NULL
+    if (current) callback
+  }
+
   with_fresh_browser_token <- function(body) {
     values[["pending_callback"]] <- NULL
     browser_ack[["generation"]] <- browser_ack[["generation"]] + 1L
@@ -335,6 +352,7 @@ module_browser_controller <- function(
     set = set_browser_token,
     clear = clear_browser_token,
     defer = defer_callback,
+    take_pending = take_pending_callback,
     with_fresh_token = with_fresh_browser_token,
     has_token = function() is_valid_string(values[["browser_token"]])
   )

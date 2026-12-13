@@ -287,7 +287,9 @@ for (invalidated in c(
   "auth_epoch",
   "browser_generation",
   "session",
-  "missing"
+  "missing_epoch",
+  "missing_type",
+  "unknown_type"
 )) {
   for (kind in c("code", "error", "jarm")) {
     test_that(paste("stale deferred", kind, "is rejected for", invalidated), {
@@ -328,8 +330,13 @@ for (invalidated in c(
             browser_ack[["generation"]] <- browser_ack[["generation"]] + 1L
           } else if (identical(invalidated, "session")) {
             auth_operations[["session_active"]] <- FALSE
-          } else {
+          } else if (identical(invalidated, "missing_epoch")) {
             values[["pending_callback"]][["auth_epoch"]] <- NULL
+          } else if (identical(invalidated, "missing_type")) {
+            values[["pending_callback"]][["type_hint"]] <- kind
+            values[["pending_callback"]][["type"]] <- NULL
+          } else {
+            values[["pending_callback"]][["type"]] <- "unknown"
           }
           with_mocked_bindings(
             revalidate_cached_jarm_response = function(...) {

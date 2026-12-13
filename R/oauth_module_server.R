@@ -676,44 +676,19 @@ start_login_module <- function(
     shiny::observeEvent(
       values[["browser_token"]],
       {
-        pc <- shiny::isolate(values[["pending_callback"]])
-        if (
-          !is.null(pc) &&
-            (!isTRUE(auth_operations[["session_active"]]) ||
-              !identical(pc[["auth_epoch"]], auth_operations[["epoch"]]) ||
-              !identical(
-                pc[["browser_generation"]],
-                browser_ack[["generation"]]
-              ))
-        ) {
-          values[["pending_callback"]] <- NULL
-          return(invisible(NULL))
-        }
-        if (!is.null(pc) && browser_controller[["has_token"]]()) {
-          values[["pending_callback"]] <- NULL
-          pending_type <- pc[["type"]] %||%
-            if (!is.null(pc[["normalized_response"]])) {
-              "jarm"
-            } else if (!is.null(pc[["code"]])) {
-              "code"
-            } else if (!is.null(pc[["error"]])) {
-              "error"
-            } else {
-              NULL
-            }
-
-          if (identical(pending_type, "jarm")) {
-            handlers[["resume_jarm"]](
-              normalized_response = pc[["normalized_response"]] %||% NULL,
-              decrypted_payload = pc[["decrypted_payload"]] %||% NULL,
-              phase = "callback_response_resume",
-              drop_response = isTRUE(pc[["drop_response"]] %||% FALSE)
-            )
-          } else if (identical(pending_type, "error")) {
-            handlers[["error"]](pc)
-          } else {
-            handlers[["code"]](pc)
-          }
+        callback <- browser_controller[["take_pending"]]()
+        type <- callback[["type"]]
+        if (identical(type, "jarm")) {
+          handlers[["resume_jarm"]](
+            normalized_response = callback[["normalized_response"]],
+            decrypted_payload = callback[["decrypted_payload"]],
+            phase = "callback_response_resume",
+            drop_response = isTRUE(callback[["drop_response"]])
+          )
+        } else if (identical(type, "error")) {
+          handlers[["error"]](callback)
+        } else if (identical(type, "code")) {
+          handlers[["code"]](callback)
         }
       },
       ignoreInit = FALSE
