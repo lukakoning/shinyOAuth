@@ -265,6 +265,7 @@ test_that("reauthentication invalidates a pending refresh", {
   cli <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   refresh <- make_deferred_promise()
   stale_revocations <- 0L
+  dispatched <- 0L
 
   shiny::testServer(
     app = oauth_module_server,
@@ -273,14 +274,17 @@ test_that("reauthentication invalidates a pending refresh", {
       client = cli,
       auto_redirect = FALSE,
       async = TRUE,
-      reauth_after_seconds = 1,
+      reauth_after_seconds = 60,
       refresh_proactively = TRUE,
       refresh_lead_seconds = 4000,
-      refresh_check_interval = 100
+      refresh_check_interval_ms = 100
     ),
     expr = {
       with_mocked_bindings(
-        refresh_token_dispatch = function(...) refresh[["promise"]],
+        refresh_token_dispatch = function(...) {
+          dispatched <<- dispatched + 1L
+          refresh[["promise"]]
+        },
         revoke_token = function(oauth_client, token, token_kind, ...) {
           if (identical(token@access_token, "stale")) {
             stale_revocations <<- stale_revocations + 1L
@@ -289,12 +293,16 @@ test_that("reauthentication invalidates a pending refresh", {
         },
         .package = "shinyOAuth",
         {
-          values[["auth_started_at"]] <- as.numeric(Sys.time()) - 10
+          values[["auth_started_at"]] <- as.numeric(Sys.time())
           values[["token"]] <- OAuthToken(
             access_token = "source",
             refresh_token = "source-refresh",
             expires_at = as.numeric(Sys.time()) + 3600
           )
+          poll_for_async(function() dispatched > 0L, session)
+          expect_identical(dispatched, 1L)
+          expect_true(values[["refresh_in_progress"]])
+          values[["auth_started_at"]] <- as.numeric(Sys.time()) - 70
           poll_for_async(
             function() identical(values[["error"]], "reauth_required"),
             session
@@ -306,6 +314,7 @@ test_that("reauthentication invalidates a pending refresh", {
             expires_at = as.numeric(Sys.time()) + 3600
           ))
           poll_for_async(function() stale_revocations == 2L, session)
+          expect_identical(stale_revocations, 2L)
         }
       )
 

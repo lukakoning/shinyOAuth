@@ -3,6 +3,9 @@
 * A managed `$request(refresh = TRUE)` no longer reruns its Shiny observer
   when it refreshes a token. This could send the same write twice.
 
+* With `reauth_after_seconds`, OpenID Connect still requires a fresh login
+  after a denied sign-in or a refresh failure at the login deadline.
+
 * Managed sign-ins, connection checks, and token refreshes do less repeated
   work. In apps where many users have saved connections, checking one user's
   connections is also faster. Connections still check the current redirect

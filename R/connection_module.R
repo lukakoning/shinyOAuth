@@ -361,7 +361,17 @@ module_refresh_controller <- function(
         operations[["retired_refresh_snapshot"]] <- retained
         values[["token"]] <- retained
       }
-      keep_targets <- !is.null(target) && refresh_credential_retryable(error)
+      expired <- module_authorization_expired(
+        values,
+        indefinite_session,
+        reauth_after_seconds
+      )
+      if (expired) {
+        operations[["force_oidc_reauth"]] <- provider_uses_oidc(client@provider)
+      }
+      keep_targets <- !expired &&
+        !is.null(target) &&
+        refresh_credential_retryable(error)
       if (!indefinite_session && !keep_targets) {
         values[["token"]] <- NULL
         values[["targets"]] <- NULL

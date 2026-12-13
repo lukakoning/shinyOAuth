@@ -812,11 +812,16 @@ oauth_module_server_impl <- function(
     # consent is denied in a new callback session. Call only after browser binding
     # and single-use state validation, never merely after decrypting state.
     .retain_reauthorization_policy <- function(payload) {
+      if (!is.null(.managed) || !is.null(values[["token"]])) {
+        return(invisible(NULL))
+      }
+      # A callback can start a new Shiny session, even after a denial.
+      if (identical(payload_requested_max_age(payload), 0)) {
+        auth_operations[["force_oidc_reauth"]] <- TRUE
+      }
       if (
-        !is.null(.managed) ||
-          !is.null(values[["token"]]) ||
-          (is.null(payload[["configured_scopes"]]) &&
-            is.null(payload[["accepted_extra_scopes"]]))
+        is.null(payload[["configured_scopes"]]) &&
+          is.null(payload[["accepted_extra_scopes"]])
       ) {
         return(invisible(NULL))
       }
