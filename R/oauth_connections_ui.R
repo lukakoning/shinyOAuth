@@ -321,7 +321,7 @@ connection_entry_location <- function(uri, query) {
   fields <- decode_form_pairs(query, "Owner recovery")
   marked <- names(fields) %in%
     c(
-      oauth_module_callback_query_keys,
+      oauth_callback_query_keys,
       oauth_callback_rejection_param,
       connection_owner_recovery_param,
       shiny_request_object_param

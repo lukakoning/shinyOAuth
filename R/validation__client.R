@@ -116,7 +116,7 @@ client_redirect_problem <- function(self) {
     any(
       names(fixed) %in%
         c(
-          oauth_module_callback_query_keys,
+          oauth_callback_query_keys,
           "response",
           "scope",
           shiny_request_object_param,

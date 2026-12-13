@@ -20,7 +20,7 @@ test_that("fixed redirect values must decode and match the registered URI", {
 
 test_that("client configuration rejects reserved fixed callback query names", {
   for (key in c(
-    oauth_module_callback_query_keys,
+    oauth_callback_query_keys,
     "response",
     "scope",
     "%73tate",

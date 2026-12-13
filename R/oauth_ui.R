@@ -81,7 +81,11 @@ oauth_ui <- function(
   app_base_path = "/"
 ) {
   oauth_ui_impl(
-    base_ui, id, client, request_uri_resolver, clients,
+    base_ui,
+    id,
+    client,
+    request_uri_resolver,
+    clients,
     app_base_path = app_base_path
   )
 }
@@ -117,8 +121,10 @@ oauth_ui_impl <- function(
   if (!is.null(app_base_path)) {
     if (
       !is_valid_string(app_base_path) ||
-        !startsWith(app_base_path, "/") || startsWith(app_base_path, "//") ||
-        !endsWith(app_base_path, "/") || grepl("[?#[:space:][:cntrl:]]", app_base_path)
+        !startsWith(app_base_path, "/") ||
+        startsWith(app_base_path, "//") ||
+        !endsWith(app_base_path, "/") ||
+        grepl("[?#[:space:][:cntrl:]]", app_base_path)
     ) {
       err_config("app_base_path must be an absolute application directory path")
     }
@@ -133,7 +139,10 @@ oauth_ui_impl <- function(
       err_config("All callbacks must be inside app_base_path")
     }
     if (!is.null(app_base_path)) {
-      relative <- substring(oauth_form_post_redirect_path(configured), nchar(app_base_path) + 1L)
+      relative <- substring(
+        oauth_form_post_redirect_path(configured),
+        nchar(app_base_path) + 1L
+      )
       if (grepl("/", relative, fixed = TRUE)) {
         nested_paths <- c(
           nested_paths,
@@ -145,9 +154,12 @@ oauth_ui_impl <- function(
     if (
       !inherits(store, "cache_mem") &&
         !isTRUE(getOption("shinyOAuth.allow_non_atomic_state_store")) &&
-        (!is.function(store[["take"]]) || !is.function(store[["set_if_absent"]]))
+        (!is.function(store[["take"]]) ||
+          !is.function(store[["set_if_absent"]]))
     ) {
-      err_config("OAuth callback store requires atomic take and set_if_absent methods")
+      err_config(
+        "OAuth callback store requires atomic take and set_if_absent methods"
+      )
     }
   }
   if (is.null(request_uri_resolver)) {
@@ -201,7 +213,9 @@ oauth_ui_impl <- function(
       is.null(registry) &&
         identical(req[["REQUEST_METHOD"]], "GET") &&
         oauth_get_query_is_callback(
-          req[["QUERY_STRING"]] %||% "", client, request_uri_resolver(req)
+          req[["QUERY_STRING"]] %||% "",
+          client,
+          request_uri_resolver(req)
         )
     ) {
       if (is.null(client)) {
@@ -285,7 +299,7 @@ oauth_ui_impl <- function(
 
 oauth_get_query_is_callback <- function(query, client = NULL, uri = NULL) {
   keys <- setdiff(
-    oauth_module_callback_query_keys,
+    oauth_callback_query_keys,
     c(oauth_form_post_handle_param, oauth_form_post_id_param)
   )
   any(vapply(
