@@ -335,7 +335,9 @@ oauth_module_server_impl <- function(
     )
   }
   if (refresh_proactively && refresh_lead_seconds == 0) {
-    err_input("Use positive refresh_lead_seconds or disable refresh_proactively.")
+    err_input(
+      "Use positive refresh_lead_seconds or disable refresh_proactively."
+    )
   }
   if (
     !(is.numeric(refresh_check_interval) &&
@@ -3905,6 +3907,88 @@ oauth_module_server_impl <- function(
         new_epoch = TRUE
       )
 
+      # Sync, local fallback and worker results share the same ownership check.
+      complete_login <- function(tok, shiny_session = NULL) {
+        if (!isTRUE(.auth_operation_can_apply(login_operation, "login"))) {
+          .finish_auth_operation(login_operation, "login")
+          .revoke_stale_credentials(
+            tok,
+            shiny_session = shiny_session,
+            cleanup = managed_cleanup,
+            operation_epoch = login_operation[["epoch"]]
+          )
+        } else {
+          .accept_login_token(
+            tok,
+            managed_context,
+            callback_target_limits,
+            callback_scope_narrowed,
+            callback_requested_scopes,
+            operation_epoch = login_operation[["epoch"]],
+            shiny_session = shiny_session
+          )
+          values[["error"]] <- NULL
+          values[["error_description"]] <- NULL
+          values[["error_uri"]] <- NULL
+          values[["token_stale"]] <- FALSE
+          .clear_browser_token()
+          # Immediately re-issue a fresh browser token so that
+          # subsequent manual logins can redirect on the first click.
+          .set_browser_token()
+          # A successful login completes any prior reauth cycle
+          values[["reauth_triggered"]] <- FALSE
+          auth_operations[["force_oidc_reauth"]] <- FALSE
+          .finish_auth_operation(login_operation, "login")
+        }
+        if (!is.null(callback_parent)) {
+          otel_end_async_parent(callback_parent, status = "ok")
+        }
+        invisible(NULL)
+      }
+
+      fail_login <- function(e, worker = FALSE) {
+        failure_phase <- tryCatch(e[["phase"]], error = function(...) NULL) %||%
+          if (worker) "async_token_exchange" else "sync_token_exchange"
+        if (!is.null(callback_parent)) {
+          otel_end_async_parent(callback_parent, status = "error", error = e)
+        }
+        if (!isTRUE(.auth_operation_can_apply(login_operation, "login"))) {
+          .finish_auth_operation(login_operation, "login")
+          return(invisible(NULL))
+        }
+        clear_failed_binding()
+        .set_error(
+          oauth_module_callback_failure_error_code(e),
+          e,
+          phase = failure_phase
+        )
+        try(
+          {
+            context <- list(
+              provider = client@provider@name %||% NA_character_,
+              issuer = client@provider@issuer %||% NA_character_,
+              client_id_digest = string_digest(client@client_id),
+              phase = failure_phase,
+              error_class = paste(class(e), collapse = ", ")
+            )
+            if (worker) {
+              context[["mirai_error_type"]] <- classify_mirai_error(e) %||%
+                NA_character_
+            }
+            audit_event(
+              "login_failed",
+              context = context,
+              shiny_session = if (worker) captured_shiny_session else NULL
+            )
+          },
+          silent = TRUE
+        )
+        .finish_auth_operation(login_operation, "login")
+        if (isTRUE(getOption("shinyOAuth.debug", FALSE))) {
+          rlang::abort(message = conditionMessage(e), parent = e)
+        }
+      }
+
       tryCatch(
         {
           managed_context <- oauth_module_managed_context(
@@ -4393,181 +4477,20 @@ oauth_module_server_impl <- function(
                         stop(e)
                       }
                     )
-                    if (
-                      !isTRUE(.auth_operation_can_apply(
-                        login_operation,
-                        "login"
-                      ))
-                    ) {
-                      .finish_auth_operation(login_operation, "login")
-                      .revoke_stale_credentials(
-                        tok,
-                        shiny_session = captured_shiny_session,
-                        cleanup = managed_cleanup,
-                        operation_epoch = login_operation[["epoch"]]
-                      )
-                      if (!is.null(callback_parent)) {
-                        otel_end_async_parent(callback_parent, status = "ok")
-                      }
-                      return(invisible(NULL))
-                    }
-                    .accept_login_token(
-                      tok,
-                      managed_context,
-                      callback_target_limits,
-                      callback_scope_narrowed,
-                      callback_requested_scopes,
-                      operation_epoch = login_operation[["epoch"]],
-                      shiny_session = captured_shiny_session
-                    )
-                    values[["error"]] <- NULL
-                    values[["error_description"]] <- NULL
-                    values[["error_uri"]] <- NULL
-                    values[["token_stale"]] <- FALSE
-                    .clear_browser_token()
-                    # Immediately re-issue a fresh browser token so that
-                    # subsequent manual logins can redirect on the first click.
-                    .set_browser_token()
-                    # A successful login completes any prior reauth cycle
-                    values[["reauth_triggered"]] <- FALSE
-                    auth_operations[["force_oidc_reauth"]] <- FALSE
-                    .finish_auth_operation(login_operation, "login")
-                    if (!is.null(callback_parent)) {
-                      otel_end_async_parent(callback_parent, status = "ok")
-                    }
+                    complete_login(tok, captured_shiny_session)
                   }) |>
-                  promises::catch(function(e) {
-                    failure_phase <- tryCatch(
-                      e[["phase"]],
-                      error = function(...) NULL
-                    ) %||%
-                      "async_token_exchange"
-                    if (!is.null(callback_parent)) {
-                      otel_end_async_parent(
-                        callback_parent,
-                        status = "error",
-                        error = e
-                      )
-                    }
-                    if (
-                      !isTRUE(.auth_operation_can_apply(
-                        login_operation,
-                        "login"
-                      ))
-                    ) {
-                      .finish_auth_operation(login_operation, "login")
-                      return(invisible(NULL))
-                    }
-                    clear_failed_binding()
-                    .set_error(
-                      oauth_module_callback_failure_error_code(e),
-                      e,
-                      phase = failure_phase
-                    )
-                    try(
-                      audit_event(
-                        "login_failed",
-                        context = list(
-                          provider = client@provider@name %||% NA_character_,
-                          issuer = client@provider@issuer %||% NA_character_,
-                          client_id_digest = string_digest(client@client_id),
-                          phase = failure_phase,
-                          error_class = paste(class(e), collapse = ", "),
-                          mirai_error_type = classify_mirai_error(e) %||%
-                            NA_character_
-                        ),
-                        shiny_session = captured_shiny_session
-                      ),
-                      silent = TRUE
-                    )
-                    .finish_auth_operation(login_operation, "login")
-                    if (isTRUE(getOption("shinyOAuth.debug", FALSE))) {
-                      rlang::abort(message = conditionMessage(e), parent = e)
-                    }
-                  }) |>
+                  promises::catch(function(e) fail_login(e, worker = TRUE)) |>
                   promises::finally(function() {
                     if (!is.null(managed_cleanup)) managed_cleanup[["finish"]]()
                   })
                 cleanup_deferred <- TRUE
               } else {
-                if (
-                  !isTRUE(.auth_operation_can_apply(
-                    login_operation,
-                    "login"
-                  ))
-                ) {
-                  .finish_auth_operation(login_operation, "login")
-                  .revoke_stale_credentials(
-                    res,
-                    cleanup = managed_cleanup,
-                    operation_epoch = login_operation[["epoch"]]
-                  )
-                  return(invisible(NULL))
-                }
-                .accept_login_token(
-                  res,
-                  managed_context,
-                  callback_target_limits,
-                  callback_scope_narrowed,
-                  callback_requested_scopes,
-                  operation_epoch = login_operation[["epoch"]]
-                )
-                values[["error"]] <- NULL
-                values[["error_description"]] <- NULL
-                values[["error_uri"]] <- NULL
-                values[["token_stale"]] <- FALSE
-                .clear_browser_token()
-                # Immediately re-issue a fresh browser token so that
-                # subsequent manual logins can redirect on the first click.
-                .set_browser_token()
-                # Reset reauth guard on successful sync login
-                values[["reauth_triggered"]] <- FALSE
-                auth_operations[["force_oidc_reauth"]] <- FALSE
-                .finish_auth_operation(login_operation, "login")
-                if (!is.null(callback_parent)) {
-                  otel_end_async_parent(callback_parent, status = "ok")
-                }
+                complete_login(res)
               }
             }
           )
         },
-        error = function(e) {
-          failure_phase <- tryCatch(
-            e[["phase"]],
-            error = function(...) NULL
-          ) %||%
-            "sync_token_exchange"
-          if (!is.null(callback_parent)) {
-            otel_end_async_parent(callback_parent, status = "error", error = e)
-          }
-          if (!isTRUE(.auth_operation_can_apply(login_operation, "login"))) {
-            .finish_auth_operation(login_operation, "login")
-            return(invisible(NULL))
-          }
-          clear_failed_binding()
-          .set_error(
-            oauth_module_callback_failure_error_code(e),
-            e,
-            phase = failure_phase
-          )
-          try(
-            audit_event(
-              "login_failed",
-              context = list(
-                provider = client@provider@name %||% NA_character_,
-                issuer = client@provider@issuer %||% NA_character_,
-                client_id_digest = string_digest(client@client_id),
-                phase = failure_phase,
-                error_class = paste(class(e), collapse = ", ")
-              )
-            ),
-            silent = TRUE
-          )
-          .finish_auth_operation(login_operation, "login")
-          if (isTRUE(getOption("shinyOAuth.debug", FALSE))) {
-            rlang::abort(message = conditionMessage(e), parent = e)
-          }
-        }
+        error = fail_login
       )
 
       invisible(NULL)
@@ -4873,7 +4796,10 @@ oauth_module_server_impl <- function(
             if (now >= exp) {
               values[["token_stale"]] <- TRUE
             } else {
-              wake_ms <- min(wake_ms, shiny_timer_delay_ms(exp - now, minimum_ms = 1))
+              wake_ms <- min(
+                wake_ms,
+                shiny_timer_delay_ms(exp - now, minimum_ms = 1)
+              )
             }
           }
         }
