@@ -290,32 +290,11 @@ module_callback_router <- function(
     # initiating browser. Shared callback handlers check browser binding
     # before consuming it, including deferred and async callbacks.
 
-    if (identical(form_post_payload[["type"]], "error")) {
-      clear_oauth_module_callback_query(
-        session,
-        tab_title_replacement,
-        tab_title_cleaning
-      )
-      handlers[["error"]](
-        error = form_post_payload[["error"]],
-        error_description = form_post_payload[["error_description"]],
-        error_uri = form_post_payload[["error_uri"]],
-        state = form_post_payload[["state"]],
-        iss = form_post_payload[["iss"]] %||% NULL,
-        decrypted_payload = form_post_state_payload,
-        state_store_values = NULL
-      )
-      return(invisible(NULL))
-    }
-
-    handlers[["code"]](
-      code = form_post_payload[["code"]],
-      state = form_post_payload[["state"]],
-      iss = form_post_payload[["iss"]] %||% NULL,
-      decrypted_payload = form_post_state_payload,
-      state_store_values = NULL
+    handlers[["deliver"]](
+      form_post_payload,
+      type = form_post_payload[["type"]],
+      decrypted_payload = form_post_state_payload
     )
-    invisible(NULL)
   }
 
   # The URL observer and test hook use the same session router.
@@ -553,35 +532,11 @@ module_callback_router <- function(
       }
     }
 
-    # If provider returned an OAuth error response, surface it and abort.
-    # Per RFC 6749 section 4.1.2.1 the authorization server may include
-    # error and error_description parameters instead of a code.
-    if (!is.null(query[["error"]])) {
-      # Clear sensitive callback params even on failure paths to reduce
-      # leak risk via referrers, browser history, or logs.
-      clear_oauth_module_callback_query(
-        session,
-        tab_title_replacement,
-        tab_title_cleaning
-      )
-      handlers[["error"]](
-        error = query[["error"]],
-        error_description = query[["error_description"]],
-        error_uri = query[["error_uri"]],
-        state = query[["state"]],
-        iss = query[["iss"]] %||% NULL
-      )
-      return(invisible(NULL))
-    }
-
-    # If we're on the callback step, handle immediately and stop here
-    if (!is.null(query[["code"]])) {
-      handlers[["code"]](
-        code = query[["code"]],
-        state = query[["state"]],
-        iss = query[["iss"]] %||% NULL
-      )
-      return(invisible(NULL))
+    if (!is.null(query[["error"]]) || !is.null(query[["code"]])) {
+      return(handlers[["deliver"]](
+        query,
+        type = if (!is.null(query[["error"]])) "error" else "code"
+      ))
     }
 
     # Otherwise, initiate authentication via automatic redirect.

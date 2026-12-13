@@ -98,6 +98,47 @@ module_callback_handlers <- function(
     enforce_issuer = check_callback_issuer
   )
 
+  # Only protocol fields come from the response. The transport supplies the
+  # response type and any verified state separately from browser input.
+  deliver <- function(
+    response,
+    type,
+    decrypted_payload = NULL,
+    drop_response = FALSE,
+    callback_validated = FALSE
+  ) {
+    if (identical(type, "error")) {
+      clear_oauth_module_callback_query(
+        session,
+        tab_title_replacement,
+        tab_title_cleaning,
+        drop_response = drop_response
+      )
+      handle_error_response(list(
+        type = "error",
+        error = response[["error"]],
+        error_description = response[["error_description"]],
+        error_uri = response[["error_uri"]],
+        state = response[["state"]],
+        iss = response[["iss"]],
+        decrypted_payload = decrypted_payload,
+        state_store_values = NULL
+      ))
+    } else {
+      handle_code(list(
+        type = "code",
+        code = response[["code"]],
+        state = response[["state"]],
+        iss = response[["iss"]],
+        decrypted_payload = decrypted_payload,
+        state_store_values = NULL,
+        drop_response = drop_response,
+        callback_validated = callback_validated
+      ))
+    }
+    invisible(NULL)
+  }
+
   # Internal helper: recheck a cached normalized JARM response before it is
   # resumed from the POST bridge or a pending callback wait.
   resume_cached_jarm_response <- function(
@@ -157,33 +198,13 @@ module_callback_handlers <- function(
       return(invisible(NULL))
     }
 
-    if (identical(normalized[["type"]], "error")) {
-      clear_oauth_module_callback_query(
-        session,
-        tab_title_replacement,
-        tab_title_cleaning,
-        drop_response = drop_response
-      )
-      handle_error_response(
-        error = normalized[["error"]],
-        error_description = normalized[["error_description"]],
-        error_uri = normalized[["error_uri"]],
-        state = normalized[["state"]],
-        iss = normalized[["iss"]] %||% NULL,
-        decrypted_payload = decrypted_payload
-      )
-      return(invisible(NULL))
-    }
-
-    handle_code(
-      code = normalized[["code"]],
-      state = normalized[["state"]],
-      iss = normalized[["iss"]] %||% NULL,
+    deliver(
+      normalized,
+      type = normalized[["type"]],
       decrypted_payload = decrypted_payload,
       drop_response = drop_response,
       callback_validated = TRUE
     )
-    invisible(NULL)
   }
 
   # Internal helper: validate one JARM callback response and dispatch the
@@ -355,43 +376,18 @@ module_callback_handlers <- function(
     invisible(NULL)
   }
 
-  # Internal helper: handle a provider-supplied error callback after state
-  # validation. The router passes `?error=...` callbacks here.
-  # @param error Provider-supplied OAuth error code.
-  # @param error_description Optional provider-supplied description.
-  # @param error_uri Optional provider-supplied documentation URL.
-  # @param state Callback state value.
-  # @param iss Optional callback issuer.
-  # @return No return value; either records module error state or stages
-  #   pending callback work.
-  handle_error_response <- function(
-    error,
-    error_description,
-    error_uri,
-    state,
-    iss = NULL,
-    decrypted_payload = NULL,
-    state_store_values = NULL
-  ) {
-    if (!isTRUE(check_callback_issuer(iss))) {
+  # Wait for the browser before consuming state or surfacing provider text.
+  handle_error_response <- function(callback) {
+    if (!isTRUE(check_callback_issuer(callback[["iss"]]))) {
       return(invisible(NULL))
     }
-
-    # Mirror the code-callback path: wait for the browser token before
-    # consuming state or surfacing provider-controlled error text.
     if (!is_valid_string(values[["browser_token"]])) {
-      browser[["defer"]](list(
-        type = "error",
-        error = error,
-        error_description = error_description,
-        error_uri = error_uri,
-        state = state,
-        iss = iss,
-        decrypted_payload = decrypted_payload,
-        state_store_values = state_store_values
-      ))
+      browser[["defer"]](callback)
       return(invisible(NULL))
     }
+    state <- callback[["state"]]
+    decrypted_payload <- callback[["decrypted_payload"]]
+    state_store_values <- callback[["state_store_values"]]
 
     # Security: treat provider error callbacks as valid only when state is
     # present and can be successfully validated/consumed.
@@ -485,10 +481,13 @@ module_callback_handlers <- function(
     # State validated and consumed: now surface provider error.
     # Keep the raw value in deferred state so replay/resume paths preserve
     # provider error context, but sanitize before surfacing it to callers.
-    error_uri <- sanitize_callback_error_uri(error_uri, client@provider)
-    values[["error"]] <- error
+    error_uri <- sanitize_callback_error_uri(
+      callback[["error_uri"]],
+      client@provider
+    )
+    values[["error"]] <- callback[["error"]]
     values[["error_description"]] <- if (allow_expose_error_body()) {
-      sanitize_diagnostic_text(error_description)
+      sanitize_diagnostic_text(callback[["error_description"]])
     } else {
       NULL
     }
@@ -713,6 +712,7 @@ module_callback_handlers <- function(
   }
 
   list(
+    deliver = deliver,
     code = handle_code,
     error = handle_error_response,
     jarm = handle_jarm_response,

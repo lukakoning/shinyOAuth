@@ -710,27 +710,9 @@ start_login_module <- function(
               drop_response = isTRUE(pc[["drop_response"]] %||% FALSE)
             )
           } else if (identical(pending_type, "error")) {
-            handlers[["error"]](
-              error = pc[["error"]],
-              error_description = pc[["error_description"]],
-              error_uri = pc[["error_uri"]],
-              state = pc[["state"]],
-              iss = pc[["iss"]] %||% NULL,
-              decrypted_payload = pc[["decrypted_payload"]] %||% NULL,
-              state_store_values = pc[["state_store_values"]] %||% NULL
-            )
+            handlers[["error"]](pc)
           } else {
-            handlers[["code"]](
-              pc[["code"]],
-              pc[["state"]],
-              pc[["iss"]] %||% NULL,
-              decrypted_payload = pc[["decrypted_payload"]] %||% NULL,
-              state_store_values = pc[["state_store_values"]] %||% NULL,
-              drop_response = isTRUE(pc[["drop_response"]] %||% FALSE),
-              callback_validated = isTRUE(
-                pc[["callback_validated"]] %||% FALSE
-              )
-            )
+            handlers[["code"]](pc)
           }
         }
       },

@@ -351,3 +351,25 @@ for (invalidated in c(
     })
   }
 }
+
+test_that("deferred query callbacks only retain public response fields", {
+  local_options(shinyOAuth.skip_browser_token = FALSE)
+  client <- make_test_client(response_mode = "query")
+  shiny::testServer(
+    oauth_module_server,
+    args = list(id = "auth", client = client, auto_redirect = FALSE),
+    {
+      values[[".process_query"]](paste0(
+        "?code=abc&state=state&type=error&callback_validated=TRUE",
+        "&drop_response=TRUE&decrypted_payload=unused&state_store_values=unused"
+      ))
+      pending <- values[["pending_callback"]]
+      expect_identical(pending[["type"]], "code")
+      expect_identical(pending[["code"]], "abc")
+      expect_false(pending[["callback_validated"]])
+      expect_false(pending[["drop_response"]])
+      expect_null(pending[["decrypted_payload"]])
+      expect_null(pending[["state_store_values"]])
+    }
+  )
+})

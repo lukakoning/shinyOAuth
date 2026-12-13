@@ -38,15 +38,14 @@ create_code_handler <- function(
 
   # The returned function belongs to this session. Both fresh and resumed
   # callbacks arrive here after routing.
-  function(
-    code,
-    state,
-    iss = NULL,
-    decrypted_payload = NULL,
-    state_store_values = NULL,
-    drop_response = FALSE,
-    callback_validated = FALSE
-  ) {
+  function(callback) {
+    code <- callback[["code"]]
+    state <- callback[["state"]]
+    iss <- callback[["iss"]]
+    decrypted_payload <- callback[["decrypted_payload"]]
+    state_store_values <- callback[["state_store_values"]]
+    drop_response <- isTRUE(callback[["drop_response"]])
+    callback_validated <- isTRUE(callback[["callback_validated"]])
     callback_parent <- NULL
     managed_cleanup <- NULL
     cleanup_deferred <- FALSE
@@ -77,16 +76,6 @@ create_code_handler <- function(
       return(invisible(NULL))
     }
 
-    callback <- list(
-      type = "code",
-      code = code,
-      state = state,
-      iss = iss,
-      decrypted_payload = decrypted_payload,
-      state_store_values = state_store_values,
-      drop_response = drop_response,
-      callback_validated = callback_validated
-    )
     binding <- values[["browser_token"]]
     if (!is_valid_string(binding)) {
       browser[["defer"]](callback)
