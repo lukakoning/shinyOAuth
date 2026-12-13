@@ -727,8 +727,8 @@ validate_jwks <- function(
     if (!is_valid_string(kty)) {
       err_parse("JWK kty must be a non-empty character scalar")
     }
-    kid <- k[["kid"]] %||% NULL
-    if (!is.null(kid)) {
+    kid <- k[["kid"]]
+    if ("kid" %in% names(k)) {
       if (
         !is.character(kid) ||
           length(kid) != 1L ||
@@ -739,8 +739,8 @@ validate_jwks <- function(
       }
     }
     for (field in c("use", "alg")) {
-      value <- k[[field]] %||% NULL
-      if (!is.null(value) && !is_valid_string(value)) {
+      value <- k[[field]]
+      if (field %in% names(k) && !is_valid_string(value)) {
         err_parse(paste0(
           "JWK ",
           field,

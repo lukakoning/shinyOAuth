@@ -69,3 +69,22 @@ test_that("normalized contradictory operation metadata is unusable", {
     )
   }
 })
+
+test_that("JWK metadata can be absent but not JSON null", {
+  key <- jsonlite::parse_json(
+    write_test_jwk(openssl::rsa_keygen()[["pubkey"]]),
+    simplifyVector = FALSE
+  )
+  fields <- c("alg", "use", "kid")
+  key[fields] <- NULL
+  expect_no_error(validate_jwks(list(keys = list(key)), wire = TRUE))
+  for (field in fields) {
+    malformed <- key
+    malformed[field] <- list(NULL)
+    expect_error(
+      validate_jwks(list(keys = list(malformed)), wire = TRUE),
+      field,
+      class = "shinyOAuth_parse_error"
+    )
+  }
+})
