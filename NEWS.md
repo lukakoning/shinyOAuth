@@ -3,6 +3,10 @@
 * A managed `$request(refresh = TRUE)` no longer reruns its Shiny observer
   when it refreshes a token. This could send the same write twice.
 
+* `oauth_provider_oidc()` now joins the base URL and endpoint paths with
+  one slash. A missing slash could send a request to the wrong host or tenant.
+  Keep queries and fragments out of `base_url`.
+
 * With `reauth_after_seconds`, OpenID Connect still requires a fresh login
   after a denied sign-in or a refresh failure at the login deadline.
 
