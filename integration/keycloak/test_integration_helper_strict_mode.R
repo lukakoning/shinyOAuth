@@ -1,10 +1,3 @@
-if (!exists("keycloak_skip_or_fail", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 testthat::test_that("strict integration mode turns infrastructure skips into failures", {
   withr::local_envvar(c(SHINYOAUTH_INT_STRICT = "1"))
 

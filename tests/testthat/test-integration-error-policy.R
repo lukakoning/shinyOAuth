@@ -11,7 +11,7 @@ test_that("integration defaults preserve redaction and structured HTTP diagnosti
     "Integration helpers are not shipped in the package"
   )
   integration <- new.env(parent = environment())
-  sys.source(helper, envir = integration)
+  sys.source(helper, envir = integration, chdir = TRUE)
   integration[["local_test_options"]]()
   expect_false(allow_expose_error_body())
   audit <- integration[["local_keycloak_audit_events"]]()

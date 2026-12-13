@@ -2,13 +2,6 @@
 # This test verifies that audit events are correctly emitted from both
 # the main R process and a real mirai worker process.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 testthat::test_that("Shiny module async audit: events from main & worker processes logged to file", {
   skip_common()
 

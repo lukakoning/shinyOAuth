@@ -1,12 +1,5 @@
 ## Integration tests: Keycloak JWT-secured authorization responses (JARM)
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 .jarm_jwks_public_base_url <- function(port) {
   override <- Sys.getenv("SHINYOAUTH_E2E_JARM_JWKS_BASE_URL", "")
   if (nzchar(override)) {

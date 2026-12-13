@@ -1,12 +1,5 @@
 ## Integration tests: RFC 8705 mTLS client auth and certificate-bound tokens
 
-if (!exists("make_mtls_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 perform_mtls_module_login <- function(
   client,
   username = "alice",

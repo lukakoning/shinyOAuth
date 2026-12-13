@@ -1,12 +1,5 @@
 ## Integration tests: Keycloak JAR unhappy paths
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 expect_jar_auth_request_rejected <- function(
   auth_url,
   client,

@@ -5,13 +5,6 @@
 ## - RFC 7662 introspection element checks
 ## - UserInfo subject binding against validated ID tokens
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 make_protocol_confidential_client <- function(
   prov,
   scopes = c("openid", "profile", "email"),

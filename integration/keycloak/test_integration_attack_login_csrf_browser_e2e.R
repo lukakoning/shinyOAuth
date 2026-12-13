@@ -5,13 +5,6 @@
 ## in at the provider, and the app can make its own policy decision using the
 ## verified subject and userinfo claims exposed by the token.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 make_login_csrf_browser_app <- function(client, title, module_id = "auth") {
   published_auth_url <- shiny::reactiveVal(NA_character_)
   published_auth_error <- shiny::reactiveVal(NULL)

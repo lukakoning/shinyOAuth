@@ -4,13 +4,6 @@
 ## tampered after the authorization request is prepared but before the browser
 ## returns from Keycloak.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 random_browser_token_hex <- function(bytes = 64L) {
   paste0(
     sample(c(0:9, letters[1:6]), as.integer(bytes) * 2L, replace = TRUE),

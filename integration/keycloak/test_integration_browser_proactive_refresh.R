@@ -8,13 +8,6 @@
 #   4. Verifying the token's expires_at has INCREASED (proving refresh occurred)
 #   5. Verifying the refreshed token still works against live UserInfo
 
-if (!exists("keycloak_submit_browser_login", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 testthat::test_that("proactive refresh keeps session alive with short-lived tokens", {
   # Skip if Keycloak isn't reachable
   issuer <- "http://localhost:8080/realms/shinyoauth"

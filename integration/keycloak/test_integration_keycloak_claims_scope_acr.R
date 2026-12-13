@@ -3,13 +3,6 @@
 ## These tests exercise OIDC Core claims handling, RFC 6749 scope reconciliation,
 ## and required ACR enforcement against real Keycloak authorization-code tokens.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 make_validation_public_client <- function(
   prov,
   scopes = c("openid"),

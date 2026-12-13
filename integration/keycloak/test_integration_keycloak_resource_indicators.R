@@ -1,12 +1,5 @@
 ## Integration tests: live Keycloak RFC 8707 resource-indicator behavior
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 make_resource_indicator_client <- function(prov, resource) {
   shinyOAuth::oauth_client(
     provider = prov,

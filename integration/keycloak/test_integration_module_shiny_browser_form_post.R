@@ -1,12 +1,5 @@
 ## Browser E2E: form_post response mode against a live Keycloak realm
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 .read_form_post_browser_state <- function(drv) {
   jsonlite::fromJSON(drv[["get_js"]](
     "

@@ -1,12 +1,5 @@
 ## Integration tests: JWT client-assertion replay against live Keycloak
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 build_raw_par_params <- function(client) {
   scopes <- shinyOAuth:::effective_client_scopes(client)
   state <- shinyOAuth:::random_urlsafe(n = client@state_entropy %||% 64)

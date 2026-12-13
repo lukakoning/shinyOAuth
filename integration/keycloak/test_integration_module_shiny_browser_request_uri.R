@@ -1,11 +1,5 @@
 ## Integration test: Browser E2E request_uri flow against Keycloak
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
 if (!exists("keycloak_expect_callback_rejection_page", mode = "function")) {
   source(file.path(
     dirname(sys.frame(1)[["ofile"]] %||% "."),

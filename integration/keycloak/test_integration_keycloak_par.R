@@ -3,13 +3,6 @@
 ## Goal: prove the package can discover Keycloak's PAR endpoint, push the
 ## authorization request, and still complete the public-client PKCE code flow.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 testthat::test_that("Keycloak discovery keeps local HTTP PAR under the standard host policy", {
   skip_common()
   local_test_options()

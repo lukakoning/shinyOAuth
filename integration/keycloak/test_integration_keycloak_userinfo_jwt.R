@@ -1,12 +1,5 @@
 ## Integration tests: signed UserInfo JWTs from live Keycloak
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 make_userinfo_jwt_client <- function(prov) {
   shinyOAuth::oauth_client(
     provider = prov,

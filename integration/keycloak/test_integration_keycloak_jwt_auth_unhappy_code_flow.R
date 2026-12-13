@@ -4,13 +4,6 @@
 ## drive a real authorization-code login first, then assert token endpoint JWT
 ## client-auth failures are surfaced by the module and consume state.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 extract_login_callback_response <- function(login) {
   response <- login[["response"]] %||% NA_character_
 

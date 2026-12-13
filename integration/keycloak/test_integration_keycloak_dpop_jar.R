@@ -5,13 +5,6 @@
 ## rejects the combined DPoP + JAR authorization request before a code is
 ## issued, both directly and through PAR.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 query_param_names <- function(url) {
   q <- sub("^[^?]*\\?", "", url)
   if (identical(q, url) || !nzchar(q)) {

@@ -17,13 +17,6 @@
 ## They intentionally bypass the browser-cookie boundary; browser behavior is
 ## covered by the *_browser*.R and *_e2e.R tests.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 testthat::test_that("Keycloak PKCE happy path (public client)", {
   skip_common()
   local_test_options()

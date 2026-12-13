@@ -2,13 +2,6 @@
 ## These expectations document missing AS checks, not successful JAR conformance.
 ## Positive enforcement is tested independently in integration/conformance.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 valid_browser_token <- function() {
   paste(rep("ab", 64), collapse = "")
 }

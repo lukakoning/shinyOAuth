@@ -1,11 +1,5 @@
 ## Browser E2E: form_post unhappy and attacker paths against Keycloak-backed apps
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
 if (!exists("keycloak_follow_callback_rejection", mode = "function")) {
   source(file.path(
     dirname(sys.frame(1)[["ofile"]] %||% "."),

@@ -6,13 +6,6 @@
 ## The apps use different redirect URIs and state infrastructure. This fixture
 ## does not isolate browser-session binding within one deployed client.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 make_callback_swap_browser_app <- function(client, title, module_id) {
   published_auth_url <- shiny::reactiveVal(NA_character_)
 

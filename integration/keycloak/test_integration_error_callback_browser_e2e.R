@@ -4,13 +4,6 @@
 ## including issuer checks, browser-token enforcement, replay blocking, URL
 ## cleanup, and cookie metadata inspection via Chromote.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 make_error_callback_browser_app <- function(
   client,
   title,

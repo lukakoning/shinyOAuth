@@ -5,13 +5,6 @@
 ## mismatch coverage, but they do not prove the full browser-cookie boundary.
 
 # Shared helpers (auto-sourced by testthat::test_dir; explicit for standalone use)
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 callback_iss <- function(login_result) {
   parse_query_param(login_result[["callback_url"]], "iss", decode = TRUE)
 }

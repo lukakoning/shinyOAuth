@@ -2,7 +2,7 @@ integration_authorization_helpers <- function() {
   path <- test_path("..", "..", "integration", "keycloak", "helper-keycloak.R")
   skip_if_not(file.exists(path), "Integration helpers unavailable")
   env <- new.env(parent = environment())
-  sys.source(path, envir = env)
+  sys.source(path, envir = env, chdir = TRUE)
   env
 }
 
