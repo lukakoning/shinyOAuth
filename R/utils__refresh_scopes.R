@@ -218,6 +218,63 @@ authorization_extra_scope_limit <- function(client, scopes, requested) {
   scopes
 }
 
+#' Derive the permission limits for a replacement login
+#'
+#' A module can start its first login without history. A stored connection must
+#' still satisfy its permission limits if a failed refresh removed the token.
+#'
+#' @param client Client starting a new authorization.
+#' @param scopes Previously authorized scopes, or NULL before a first login.
+#' @param extra_scopes Provider grants outside the requested scopes.
+#' @param target_limits Retained scopes for individual token targets.
+#' @param narrowed Whether an empty extra scope limit must remain binding.
+#' @param requested Explicit scopes supplied to reauthorize(), if any.
+#' @param require_history Whether this login must replace an existing
+#'   authorization.
+#' @return Requested scopes, the bound on extra grants and per-target limits.
+#' @keywords internal
+#' @noRd
+authorization_replacement_limits <- function(
+  client,
+  scopes,
+  extra_scopes,
+  target_limits,
+  narrowed,
+  requested = NULL,
+  require_history = FALSE
+) {
+  target_limits <- token_target_reauthorization_limits(client, target_limits)
+  if (
+    token_targets_configured(client) &&
+      (require_history || !is.null(target_limits))
+  ) {
+    scopes <- token_target_authorization_scopes(client, target_limits)
+  }
+  if (require_history || !is.null(scopes)) {
+    scopes <- authorization_replacement_scopes(client, scopes)
+  }
+  requested <- requested %||% scopes
+  if (!length(requested)) {
+    requested <- NULL
+  }
+
+  # An empty bound forbids additional grants after narrowing. NULL leaves
+  # ordinary logins free to accept provider defaults.
+  extra_scopes <- authorization_extra_scope_limit(
+    client,
+    extra_scopes,
+    requested
+  )
+  if (!length(extra_scopes) && !narrowed) {
+    extra_scopes <- NULL
+  }
+  list(
+    scopes = requested,
+    extra_scopes = extra_scopes,
+    target_limits = target_limits
+  )
+}
+
 # Derive a replacement request from authorization history. An unscoped OAuth
 # client still omits scope; an ordinary OIDC login restores its protocol scope
 # even when the access token reported only provider-default permissions.

@@ -459,3 +459,29 @@ test_that("managed empty evidence limits survive restoration and uncertain refre
     )
   }
 })
+
+test_that("both login paths preserve empty bounds only after narrowing", {
+  client <- make_test_client(use_nonce = FALSE, scopes = character())
+  record <- list(client = client, stored = list(id = "primary"))
+  for (narrowed in c(FALSE, TRUE)) {
+    metadata <- list(
+      scopes = character(),
+      extra_scopes = character(),
+      scope_narrowed = narrowed
+    )
+    managed <- connection_replacement_limits(record, metadata)
+    standalone <- authorization_replacement_limits(
+      client,
+      character(),
+      character(),
+      NULL,
+      narrowed
+    )
+    expect_identical(managed[names(standalone)], standalone)
+    expect_null(standalone[["scopes"]])
+    expect_identical(
+      standalone[["extra_scopes"]],
+      if (narrowed) character() else NULL
+    )
+  }
+})

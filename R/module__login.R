@@ -355,58 +355,30 @@ module_login_controller <- function(
     }
     current <- values[["token"]]
     started <- values[["auth_started_at"]]
-    target_limits <- token_target_reauthorization_limits(
+    previous_extra <- auth_operations[["reauth_extra_scopes"]]
+    limits <- authorization_replacement_limits(
       client,
-      auth_operations[["target_limits"]]
-    )
-    retained_scopes <- if (
-      token_targets_configured(client) &&
-        !is.null(target_limits)
-    ) {
-      token_target_authorization_scopes(
-        client,
-        target_limits
-      )
-    } else if (!is.null(current)) {
-      authorization_retained_scopes(
-        client,
-        current,
-        auth_operations[["last_authorized_scopes"]] %||%
-          current@granted_scopes
-      )
-    } else {
-      auth_operations[["reauth_scopes"]] %||%
-        auth_operations[["last_authorized_scopes"]]
-    }
-    if (!is.null(retained_scopes)) {
-      retained_scopes <- authorization_replacement_scopes(
-        client,
-        retained_scopes
-      )
-    }
-    requested_scopes <- scopes %||% retained_scopes
-    if (!length(requested_scopes)) {
-      requested_scopes <- NULL
-    }
-    extra_scopes <- authorization_extra_scope_limit(
-      client,
-      if (!is.null(current)) {
+      scopes = if (!is.null(current)) {
+        authorization_retained_scopes(
+          client,
+          current,
+          auth_operations[["last_authorized_scopes"]] %||%
+            current@granted_scopes
+        )
+      } else {
+        auth_operations[["reauth_scopes"]] %||%
+          auth_operations[["last_authorized_scopes"]]
+      },
+      extra_scopes = if (!is.null(current)) {
         authorization_extra_scopes(client, current)
       } else {
-        auth_operations[["reauth_extra_scopes"]] %||%
-          auth_operations[["last_authorized_extra_scopes"]]
+        previous_extra %||% auth_operations[["last_authorized_extra_scopes"]]
       },
-      requested_scopes
+      target_limits = auth_operations[["target_limits"]],
+      narrowed = !is.null(previous_extra) ||
+        isTRUE(auth_operations[["last_authorized_scope_narrowed"]]),
+      requested = scopes
     )
-    # Epoch resets clear current refresh policy; retain an empty historical
-    # bound across failed callbacks and refreshes until explicit logout.
-    if (
-      !length(extra_scopes) &&
-        is.null(auth_operations[["reauth_extra_scopes"]]) &&
-        !isTRUE(auth_operations[["last_authorized_scope_narrowed"]])
-    ) {
-      extra_scopes <- NULL
-    }
     force_oidc_reauth <- isTRUE(auth_operations[["force_oidc_reauth"]]) ||
       (!indefinite_session &&
         !is.null(reauth_after_seconds) &&
@@ -417,16 +389,16 @@ module_login_controller <- function(
     if (is.null(.managed)) {
       preflight_reauthorization(
         client,
-        scopes = requested_scopes,
-        target_limits = target_limits,
-        extra_scopes = extra_scopes,
+        scopes = limits[["scopes"]],
+        target_limits = limits[["target_limits"]],
+        extra_scopes = limits[["extra_scopes"]],
         max_age = if (force_oidc_reauth) 0 else NULL
       )
     }
     lifecycle[["reauthorize"]](
-      target_limits,
-      requested_scopes,
-      extra_scopes,
+      limits[["target_limits"]],
+      limits[["scopes"]],
+      limits[["extra_scopes"]],
       force_oidc_reauth
     )
     browser_controller[["clear"]]()

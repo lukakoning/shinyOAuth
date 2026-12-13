@@ -451,40 +451,24 @@ connection_login_context <- function(
 connection_replacement_limits <- function(record, metadata) {
   client <- record[["client"]]
   token <- record[["token"]]
-  limits <- record[["targets"]][["limits"]] %||%
-    metadata[["target_limits"]]
-  limits <- token_target_reauthorization_limits(client, limits)
-  scopes <- if (token_targets_configured(client)) {
-    token_target_authorization_scopes(client, limits)
-  } else if (!is.null(token)) {
-    record[["authorization_scopes"]]
-  } else {
-    metadata[["scopes"]]
-  }
-  scopes <- authorization_replacement_scopes(client, scopes)
-  extra_scopes <- authorization_extra_scope_limit(
+  limits <- authorization_replacement_limits(
     client,
-    if (!is.null(token)) {
+    scopes = if (!is.null(token)) {
+      record[["authorization_scopes"]]
+    } else {
+      metadata[["scopes"]]
+    },
+    extra_scopes = if (!is.null(token)) {
       authorization_extra_scopes(client, token)
     } else {
       metadata[["extra_scopes"]]
     },
-    scopes
+    target_limits = record[["targets"]][["limits"]] %||%
+      metadata[["target_limits"]],
+    narrowed = isTRUE(metadata[["scope_narrowed"]]),
+    require_history = TRUE
   )
-  # Preserve an empty bound after narrowing, including an uncertain refresh.
-  # A client that has never retained scope evidence keeps ordinary login.
-  if (
-    !length(extra_scopes) &&
-      !isTRUE(metadata[["scope_narrowed"]])
-  ) {
-    extra_scopes <- NULL
-  }
-  list(
-    id = record[["stored"]][["id"]],
-    scopes = scopes,
-    extra_scopes = extra_scopes,
-    target_limits = limits
-  )
+  c(list(id = record[["stored"]][["id"]]), limits)
 }
 
 #' Determine which permissions to retain for a new connection
