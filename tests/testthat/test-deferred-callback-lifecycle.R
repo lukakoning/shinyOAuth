@@ -119,7 +119,7 @@ for (action in c("request_login", "build_auth_url", "clear_browser_token")) {
           async = TRUE
         ),
         {
-          .handle_jarm_response(callback[["response"]], transport = "query")
+          handlers[["jarm"]](callback[["response"]], transport = "query")
           expect_false(is.null(auth_operations[["active_jarm_id"]]))
           values[[action]]()
           if (identical(action, "clear_browser_token")) {
