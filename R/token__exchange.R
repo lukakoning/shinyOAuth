@@ -62,29 +62,8 @@ swap_code_for_token_set <- function(
           length(effective_client_scopes(client)) == 0L
       )
 
-      # Some providers return expires_in as a character string (e.g., form-encoded
-      # responses or JSON where the value is quoted). Convert digit-only strings to
-      # numeric prior to validation to avoid false negatives.
-      if (!is.null(token_set[["expires_in"]])) {
-        token_set[["expires_in"]] <- coerce_expires_in(
-          token_set[["expires_in"]]
-        )
-      }
-
-      otel_set_span_attributes(
-        attributes = otel_token_response_attributes(
-          token_set,
-          client = client
-        )
-      )
-
-      # Verify 'access_token' is present in response
-      if (!is_valid_string(token_set[["access_token"]])) {
-        err_token("Token response missing access_token")
-      }
-      if (!is_valid_access_token(token_set[["access_token"]])) {
-        err_token("Token response access_token contains invalid characters")
-      }
+      token_set <- normalize_token_response_lifetime(client, token_set)
+      validate_response_access_token(token_set[["access_token"]])
 
       # If ID token is required, verify it's present
       if (
@@ -95,25 +74,10 @@ swap_code_for_token_set <- function(
         err_id_token("ID token required but missing from token response")
       }
 
-      # Verify expires at is valid if present
-      if (!is.null(token_set[["expires_in"]])) {
-        if (
-          !is.numeric(token_set[["expires_in"]]) ||
-            length(token_set[["expires_in"]]) != 1L ||
-            !is.finite(token_set[["expires_in"]]) ||
-            token_set[["expires_in"]] < 0
-        ) {
-          err_token("Invalid expires_in in token response")
-        }
-
-        if (token_set[["expires_in"]] <= 0) {
-          warn_about_nonpositive_expires_in(
-            token_set[["expires_in"]],
-            phase = "exchange_code"
-          )
-        }
-      }
-
+      validate_response_lifetime(
+        token_set[["expires_in"]],
+        phase = "exchange_code"
+      )
       token_set
     },
     attributes = otel_client_attributes(
@@ -235,4 +199,79 @@ send_token_request <- function(client, params, auth_client, token, outcome) {
     context = if (refreshing) "token_refresh" else context
   )
   list(response = resp, started_at = started_at)
+}
+
+
+# 3 Common response checks -----------------------------------------------------
+
+#' Normalize and record the token lifetime
+#'
+#' Coerce digit strings before recording the response attributes. Both grants
+#' record the same diagnostics even when a later check fails.
+#'
+#' @param client Client receiving the response.
+#' @param token_set Parsed token response.
+#' @return The response with a normalized lifetime, if provided.
+#' @keywords internal
+#' @noRd
+normalize_token_response_lifetime <- function(client, token_set) {
+  if (!is.null(token_set[["expires_in"]])) {
+    token_set[["expires_in"]] <- coerce_expires_in(token_set[["expires_in"]])
+  }
+  otel_set_span_attributes(
+    attributes = otel_token_response_attributes(token_set, client = client)
+  )
+  token_set
+}
+
+#' Validate an optional token lifetime
+#'
+#' Accept an omitted lifetime. Preserve the grant-specific warning for a zero
+#' lifetime and the error context supplied by the caller.
+#'
+#' @param expires_in Normalized lifetime in seconds.
+#' @param phase Grant phase for warnings.
+#' @param context Condition context for invalid values.
+#' @return Invisible NULL.
+#' @keywords internal
+#' @noRd
+validate_response_lifetime <- function(expires_in, phase, context = list()) {
+  if (is.null(expires_in)) {
+    return(invisible(NULL))
+  }
+  if (
+    !is.numeric(expires_in) ||
+      length(expires_in) != 1L ||
+      !is.finite(expires_in) ||
+      expires_in < 0
+  ) {
+    err_token("Invalid expires_in in token response", context = context)
+  }
+  if (expires_in == 0) {
+    warn_about_nonpositive_expires_in(expires_in, phase = phase)
+  }
+  invisible(NULL)
+}
+
+#' Check the access token received from the provider
+#'
+#' Distinguish a missing token from one containing invalid characters before
+#' using it in a request.
+#'
+#' @param access_token Access token from the response.
+#' @param context Grant-specific error context.
+#' @return Invisible NULL.
+#' @keywords internal
+#' @noRd
+validate_response_access_token <- function(access_token, context = list()) {
+  if (!is_valid_string(access_token)) {
+    err_token("Token response missing access_token", context = context)
+  }
+  if (!is_valid_access_token(access_token)) {
+    err_token(
+      "Token response access_token contains invalid characters",
+      context = context
+    )
+  }
+  invisible(NULL)
 }

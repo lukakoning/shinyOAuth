@@ -313,57 +313,14 @@ exchange_refresh_token <- function(
               cnf = token@cnf
             )
           }
-          # Normalize expires_in when provided as a quoted number (form or JSON)
-          if (!is.null(tok[["expires_in"]])) {
-            tok[["expires_in"]] <- coerce_expires_in(
-              tok[["expires_in"]]
-            )
-          }
-
-          otel_set_span_attributes(
-            attributes = otel_token_response_attributes(
-              tok,
-              client = oauth_client
-            )
+          tok <- normalize_token_response_lifetime(oauth_client, tok)
+          context <- list(phase = "refresh_token")
+          validate_response_lifetime(
+            tok[["expires_in"]],
+            "refresh_token",
+            context
           )
-
-          # Validate expires_in if present (align with swap_code_for_token_set())
-          if (!is.null(tok[["expires_in"]])) {
-            if (
-              !is.numeric(tok[["expires_in"]]) ||
-                length(tok[["expires_in"]]) != 1L ||
-                !is.finite(tok[["expires_in"]]) ||
-                tok[["expires_in"]] < 0
-            ) {
-              err_token(
-                "Invalid expires_in in token response",
-                context = list(phase = "refresh_token")
-              )
-            }
-
-            if (tok[["expires_in"]] <= 0) {
-              warn_about_nonpositive_expires_in(
-                tok[["expires_in"]],
-                phase = "refresh_token"
-              )
-            }
-          }
-
-          # Verify the response contains a new access token
-          if (!is_valid_string(tok[["access_token"]])) {
-            err_token(
-              "Token response missing access_token",
-              context = list(phase = "refresh_token")
-            )
-          }
-
-          # Validate credentials immediately after refresh, before any userinfo call.
-          if (!is_valid_access_token(tok[["access_token"]])) {
-            err_token(
-              "Token response access_token contains invalid characters",
-              context = list(phase = "refresh_token")
-            )
-          }
+          validate_response_access_token(tok[["access_token"]], context)
           tok <- apply_missing_token_type_policy(oauth_client, tok)
           verify_token_type_allowlist(oauth_client, tok)
 
