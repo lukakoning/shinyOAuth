@@ -182,3 +182,198 @@ check_module_async_backend <- function(async) {
   }
   invisible(NULL)
 }
+
+
+# 2 Login policy and browser settings ------------------------------------------
+
+#' Resolve ownership of the session policy
+#'
+#' Keep automatic login, refresh and revocation under one owner. A managed
+#' module leaves these decisions to its connection manager.
+#'
+#' @param session_policy Standalone options, or NULL for a managed module.
+#' @param manager_hooks Connection manager hooks or NULL.
+#' @return Settings for the module lifecycle and expiry timers.
+#' @keywords internal
+#' @noRd
+resolve_module_session_policy <- function(session_policy, manager_hooks) {
+  oauth_module_validate_managed_hooks(manager_hooks)
+  if (is.null(manager_hooks)) {
+    return(session_policy)
+  }
+  if (!is.null(session_policy)) {
+    err_config("Managed connections own login, refresh and retention policy")
+  }
+  list(
+    auto_redirect = FALSE,
+    indefinite_session = FALSE,
+    reauth_after_seconds = NULL,
+    refresh_proactively = FALSE,
+    refresh_lead_seconds = 60,
+    refresh_check_interval = 10000,
+    revoke_on_session_end = FALSE
+  )
+}
+
+#' Check login and retention settings before starting observers
+#'
+#' Validate session lifetime, browser path and revocation prerequisites in the
+#' order reported to application authors. Resolve the public base URL for signed
+#' requests.
+#'
+#' @param client Client for the session.
+#' @param session_policy Login and retention settings.
+#' @param browser_cookie_path Path for the browser binding cookie.
+#' @param request_uri_base_url Public URL for request objects.
+#' @return The validated request object origin or NULL.
+#' @keywords internal
+#' @noRd
+validate_module_login_settings <- function(
+  client,
+  session_policy,
+  browser_cookie_path,
+  request_uri_base_url
+) {
+  if (
+    !(is.null(request_uri_base_url) ||
+      is_valid_string(request_uri_base_url))
+  ) {
+    err_input(
+      "`request_uri_base_url` must be NULL or a non-empty string."
+    )
+  }
+  auto_redirect <- session_policy[["auto_redirect"]]
+  indefinite_session <- session_policy[["indefinite_session"]]
+  reauth_after_seconds <- session_policy[["reauth_after_seconds"]]
+  revoke_on_session_end <- session_policy[["revoke_on_session_end"]]
+  if (!is_scalar_logical(auto_redirect)) {
+    err_input("`auto_redirect` must be a single non-NA logical.")
+  }
+  if (
+    !(is.null(reauth_after_seconds) ||
+      (is.numeric(reauth_after_seconds) &&
+        length(reauth_after_seconds) == 1 &&
+        is.finite(reauth_after_seconds) &&
+        reauth_after_seconds > 0))
+  ) {
+    err_input(
+      "`reauth_after_seconds` must be NULL or a single positive number."
+    )
+  }
+  if (!is_scalar_logical(indefinite_session)) {
+    err_input("`indefinite_session` must be a single non-NA logical.")
+  }
+  if (
+    !isTRUE(indefinite_session) &&
+      !is.null(reauth_after_seconds) &&
+      client_uses_smart(client) &&
+      provider_uses_oidc(client@provider)
+  ) {
+    err_config(paste(
+      "SMART clients with OIDC identity do not support remote freshness",
+      "overrides; set `reauth_after_seconds = NULL`."
+    ))
+  }
+  if (
+    !(is.null(browser_cookie_path) ||
+      is_valid_cookie_path(browser_cookie_path))
+  ) {
+    err_input(
+      paste(
+        "`browser_cookie_path` must be NULL or a cookie path that starts",
+        "with '/' and contains no semicolons or control characters."
+      )
+    )
+  }
+  if (!is_scalar_logical(revoke_on_session_end)) {
+    err_input("`revoke_on_session_end` must be a single non-NA logical.")
+  }
+
+  request_uri_base_url <- module_request_uri_origin(
+    client,
+    request_uri_base_url
+  )
+
+  if (isTRUE(revoke_on_session_end)) {
+    provider_name <- client@provider@name %||% "(unnamed)"
+    revocation_url <- client@provider@revocation_url %||% NA_character_
+    if (!is_valid_string(revocation_url)) {
+      err_config(
+        c(
+          "`revoke_on_session_end` = `TRUE` requires\nthe provider to have a `revocation_url` configured.",
+          "x" = paste0(
+            "Provider ",
+            provider_name,
+            " does not expose a revocation endpoint."
+          ),
+          "i" = "Set `revoke_on_session_end` = `FALSE` or\nconfigure the provider with a valid `revocation_url`."
+        )
+      )
+    }
+  }
+
+  request_uri_base_url
+}
+
+#' Resolve the browser binding cookie policy
+#'
+#' Explain deployment requirements when the application relaxes the default
+#' SameSite setting.
+#'
+#' @param value Cookie policy selected by the application.
+#' @return One SameSite value for the binding cookie.
+#' @keywords internal
+#' @noRd
+module_cookie_same_site <- function(value) {
+  browser_cookie_samesite <- match.arg(
+    value,
+    c("Strict", "Lax", "None")
+  )
+  if (identical(browser_cookie_samesite, "Lax")) {
+    warn_pkg(
+      "Verify browser token cookie settings",
+      c(
+        "!" = "`browser_cookie_samesite = \"Lax\"` relaxes cross-site protections for the session-binding cookie",
+        "i" = "Ensure this mode is strictly required for your deployment"
+      )
+    )
+  }
+  if (identical(browser_cookie_samesite, "None")) {
+    inform_pkg(
+      "Enforcing Secure for SameSite=None cookie",
+      c(
+        "i" = "`browser_cookie_samesite = \"None\"` requires HTTPS. The browser cookie writer will force `Secure` and error on non-HTTPS origins"
+      )
+    )
+  }
+
+  browser_cookie_samesite
+}
+
+#' Validate callback title settings
+#'
+#' Check the title options before registering any observers.
+#'
+#' @param tab_title_cleaning Whether to clear the browser title after login.
+#' @param tab_title_replacement Optional title to use after clearing the
+#'   callback.
+#' @return Invisible NULL.
+#' @keywords internal
+#' @noRd
+validate_module_tab_title <- function(
+  tab_title_cleaning,
+  tab_title_replacement
+) {
+  if (!is_scalar_logical(tab_title_cleaning)) {
+    err_input("`tab_title_cleaning` must be a single non-NA logical.")
+  }
+  if (
+    !(is.null(tab_title_replacement) ||
+      is_valid_string(tab_title_replacement))
+  ) {
+    err_input(
+      "`tab_title_replacement` must be NULL or a non-empty string."
+    )
+  }
+  invisible(NULL)
+}

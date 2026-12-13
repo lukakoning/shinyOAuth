@@ -311,166 +311,37 @@ start_login_module <- function(
   tab_title_replacement = NULL,
   binding_cookie = list(path = NULL, same_site = "Strict")
 ) {
-  oauth_module_validate_managed_hooks(manager_hooks)
-  if (is.null(manager_hooks)) {
-    auto_redirect <- session_policy[["auto_redirect"]]
-    indefinite_session <- session_policy[["indefinite_session"]]
-    reauth_after_seconds <- session_policy[["reauth_after_seconds"]]
-    refresh_proactively <- session_policy[["refresh_proactively"]]
-    refresh_lead_seconds <- session_policy[["refresh_lead_seconds"]]
-    refresh_check_interval <- session_policy[["refresh_check_interval"]]
-    revoke_on_session_end <- session_policy[["revoke_on_session_end"]]
-  } else {
-    if (!is.null(session_policy)) {
-      err_config("Managed connections own login, refresh and retention policy")
-    }
-    auto_redirect <- FALSE
-    indefinite_session <- FALSE
-    reauth_after_seconds <- NULL
-    refresh_proactively <- FALSE
-    refresh_lead_seconds <- 60
-    refresh_check_interval <- 10000
-    revoke_on_session_end <- FALSE
-  }
-
-  # 1 Module setup -------------------------------------------------------------
-
-  ## 1.1 Parameter validation --------------------------------------------------
-
+  session_policy <- resolve_module_session_policy(session_policy, manager_hooks)
   S7::check_is_S7(client, class = OAuthClient)
 
   if (!is_valid_string(id)) {
     err_input("`id` must be a single non-empty string.")
   }
   validate_module_refresh_settings(
-    refresh_proactively,
-    refresh_lead_seconds,
-    refresh_check_interval
+    session_policy[["refresh_proactively"]],
+    session_policy[["refresh_lead_seconds"]],
+    session_policy[["refresh_check_interval"]]
   )
 
   if (!is_scalar_logical(async)) {
     err_input("`async` must be a single non-NA logical.")
   }
-  if (!is_scalar_logical(tab_title_cleaning)) {
-    err_input("`tab_title_cleaning` must be a single non-NA logical.")
-  }
-  if (
-    !(is.null(tab_title_replacement) ||
-      is_valid_string(tab_title_replacement))
-  ) {
-    err_input(
-      "`tab_title_replacement` must be NULL or a non-empty string."
-    )
-  }
-  if (
-    !(is.null(request_uri_base_url) ||
-      is_valid_string(request_uri_base_url))
-  ) {
-    err_input(
-      "`request_uri_base_url` must be NULL or a non-empty string."
-    )
-  }
-  if (!is_scalar_logical(auto_redirect)) {
-    err_input("`auto_redirect` must be a single non-NA logical.")
-  }
-  if (
-    !(is.null(reauth_after_seconds) ||
-      (is.numeric(reauth_after_seconds) &&
-        length(reauth_after_seconds) == 1 &&
-        is.finite(reauth_after_seconds) &&
-        reauth_after_seconds > 0))
-  ) {
-    err_input(
-      "`reauth_after_seconds` must be NULL or a single positive number."
-    )
-  }
-  if (!is_scalar_logical(indefinite_session)) {
-    err_input("`indefinite_session` must be a single non-NA logical.")
-  }
-  if (
-    !isTRUE(indefinite_session) &&
-      !is.null(reauth_after_seconds) &&
-      client_uses_smart(client) &&
-      provider_uses_oidc(client@provider)
-  ) {
-    err_config(paste(
-      "SMART clients with OIDC identity do not support remote freshness",
-      "overrides; set `reauth_after_seconds = NULL`."
-    ))
-  }
-  browser_cookie_path <- binding_cookie[["path"]]
-  if (
-    !(is.null(browser_cookie_path) ||
-      is_valid_cookie_path(browser_cookie_path))
-  ) {
-    err_input(
-      paste(
-        "`browser_cookie_path` must be NULL or a cookie path that starts",
-        "with '/' and contains no semicolons or control characters."
-      )
-    )
-  }
-  if (!is_scalar_logical(revoke_on_session_end)) {
-    err_input("`revoke_on_session_end` must be a single non-NA logical.")
-  }
-
-  request_uri_base_url <- module_request_uri_origin(
+  validate_module_tab_title(tab_title_cleaning, tab_title_replacement)
+  request_uri_base_url <- validate_module_login_settings(
     client,
+    session_policy,
+    binding_cookie[["path"]],
     request_uri_base_url
   )
 
-  ## 1.2 Browser and async prerequisites ---------------------------------------
-
-  # Fail fast: revoke_on_session_end requires a revocation URL
-
-  if (isTRUE(revoke_on_session_end)) {
-    provider_name <- client@provider@name %||% "(unnamed)"
-    revocation_url <- client@provider@revocation_url %||% NA_character_
-    if (!is_valid_string(revocation_url)) {
-      err_config(
-        c(
-          "`revoke_on_session_end` = `TRUE` requires\nthe provider to have a `revocation_url` configured.",
-          "x" = paste0(
-            "Provider ",
-            provider_name,
-            " does not expose a revocation endpoint."
-          ),
-          "i" = "Set `revoke_on_session_end` = `FALSE` or\nconfigure the provider with a valid `revocation_url`."
-        )
-      )
-    }
-  }
-
   warn_about_browser_deployment()
-
   warn_about_missing_js_dependency()
   if (is.null(manager_hooks)) {
     warn_about_missing_form_post_ui(id, client)
   }
-
-  browser_cookie_samesite <- match.arg(
-    binding_cookie[["same_site"]],
-    c("Strict", "Lax", "None")
-  )
-  binding_cookie[["same_site"]] <- browser_cookie_samesite
-  if (identical(browser_cookie_samesite, "Lax")) {
-    warn_pkg(
-      "Verify browser token cookie settings",
-      c(
-        "!" = "`browser_cookie_samesite = \"Lax\"` relaxes cross-site protections for the session-binding cookie",
-        "i" = "Ensure this mode is strictly required for your deployment"
-      )
-    )
-  }
-  if (identical(browser_cookie_samesite, "None")) {
-    inform_pkg(
-      "Enforcing Secure for SameSite=None cookie",
-      c(
-        "i" = "`browser_cookie_samesite = \"None\"` requires HTTPS. The browser cookie writer will force `Secure` and error on non-HTTPS origins"
-      )
-    )
-  }
-
+  binding_cookie[["same_site"]] <- module_cookie_same_site(binding_cookie[[
+    "same_site"
+  ]])
   check_module_async_backend(async)
 
   # 2 Shiny module -------------------------------------------------------------
@@ -523,8 +394,8 @@ start_login_module <- function(
       values,
       manager_hooks,
       async,
-      revoke_on_session_end,
-      auto_redirect
+      session_policy[["revoke_on_session_end"]],
+      session_policy[["auto_redirect"]]
     )
     auth_operations <- lifecycle[["operations"]]
 
@@ -592,15 +463,24 @@ start_login_module <- function(
         module_id = id,
         phase = "module.init",
         extra = list(
-          oauth.auto_redirect = isTRUE(auto_redirect),
-          oauth.refresh_proactively = isTRUE(refresh_proactively),
-          oauth.revoke_on_session_end = isTRUE(revoke_on_session_end),
-          oauth.indefinite_session = isTRUE(indefinite_session),
-          oauth.reauth_after_seconds = reauth_after_seconds %||% NULL,
-          oauth.refresh_lead_seconds = refresh_lead_seconds,
-          oauth.browser_cookie_samesite = browser_cookie_samesite,
+          oauth.auto_redirect = isTRUE(session_policy[["auto_redirect"]]),
+          oauth.refresh_proactively = isTRUE(session_policy[[
+            "refresh_proactively"
+          ]]),
+          oauth.revoke_on_session_end = isTRUE(session_policy[[
+            "revoke_on_session_end"
+          ]]),
+          oauth.indefinite_session = isTRUE(session_policy[[
+            "indefinite_session"
+          ]]),
+          oauth.reauth_after_seconds = session_policy[[
+            "reauth_after_seconds"
+          ]] %||%
+            NULL,
+          oauth.refresh_lead_seconds = session_policy[["refresh_lead_seconds"]],
+          oauth.browser_cookie_samesite = binding_cookie[["same_site"]],
           oauth.browser_cookie_path_root = otel_browser_cookie_path_root(
-            browser_cookie_path
+            binding_cookie[["path"]]
           )
         )
       ),
@@ -616,7 +496,7 @@ start_login_module <- function(
       lifecycle,
       id,
       async,
-      revoke_on_session_end
+      session_policy[["revoke_on_session_end"]]
     )
 
     ## 2.3 Browser token cookie ------------------------------------------------
@@ -640,8 +520,8 @@ start_login_module <- function(
       session,
       values,
       auth_operations,
-      indefinite_session,
-      reauth_after_seconds
+      session_policy[["indefinite_session"]],
+      session_policy[["reauth_after_seconds"]]
     )
 
     ## 2.5 Authorization URL and redirection helpers ---------------------------
@@ -658,8 +538,8 @@ start_login_module <- function(
         async = async,
         managed = manager_hooks,
         request_uri_base_url = request_uri_base_url,
-        indefinite_session = indefinite_session,
-        reauth_after_seconds = reauth_after_seconds
+        indefinite_session = session_policy[["indefinite_session"]],
+        reauth_after_seconds = session_policy[["reauth_after_seconds"]]
       )
     )
 
@@ -752,7 +632,7 @@ start_login_module <- function(
     callback_config <- list(
       id = id,
       callback_module_id = callback_module_id,
-      auto_redirect = auto_redirect,
+      auto_redirect = session_policy[["auto_redirect"]],
       async = async,
       managed = manager_hooks,
       tab_title_replacement = tab_title_replacement,
@@ -899,10 +779,10 @@ start_login_module <- function(
       values,
       auth_operations,
       hooks = lifecycle,
-      indefinite_session = indefinite_session,
-      auto_redirect = auto_redirect,
-      refresh_lead_seconds = refresh_lead_seconds,
-      reauth_after_seconds = reauth_after_seconds
+      indefinite_session = session_policy[["indefinite_session"]],
+      auto_redirect = session_policy[["auto_redirect"]],
+      refresh_lead_seconds = session_policy[["refresh_lead_seconds"]],
+      reauth_after_seconds = session_policy[["reauth_after_seconds"]]
     )
     if (is.null(manager_hooks)) {
       values[["connection"]] <- module_connection_factory(
@@ -913,19 +793,19 @@ start_login_module <- function(
         lifecycle[["epoch"]],
         refresh_current_token,
         async,
-        indefinite_session,
-        reauth_after_seconds
+        session_policy[["indefinite_session"]],
+        session_policy[["reauth_after_seconds"]]
       )
     }
-    if (isTRUE(refresh_proactively)) {
+    if (isTRUE(session_policy[["refresh_proactively"]])) {
       module_proactive_refresh(
         values,
         session,
         refresh_current_token,
         auth_operations,
         async,
-        refresh_lead_seconds,
-        refresh_check_interval
+        session_policy[["refresh_lead_seconds"]],
+        session_policy[["refresh_check_interval"]]
       )
     }
 
@@ -936,10 +816,10 @@ start_login_module <- function(
       session,
       values,
       lifecycle[["expire"]],
-      indefinite_session,
-      reauth_after_seconds,
-      refresh_lead_seconds,
-      refresh_check_interval
+      session_policy[["indefinite_session"]],
+      session_policy[["reauth_after_seconds"]],
+      session_policy[["refresh_lead_seconds"]],
+      session_policy[["refresh_check_interval"]]
     )
 
     ## 2.9 Return reactive values ----------------------------------------------
