@@ -22,6 +22,9 @@
 
 * Sign-in and connections
 
+  - Completed callbacks now free duplicate slots for GET and POST. Shared
+    stores can implement `custom_cache(take_if_equal = ...)` to keep an
+    older callback from consuming a newer response.
   - Failed token exchanges now clear the completed browser transaction.
     Repeated sign-in attempts no longer accumulate its cookies.
   - Shared callback routes now honor the provider's opt-in setting for

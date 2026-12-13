@@ -11,7 +11,8 @@ custom_cache(
   take = NULL,
   info = NULL,
   set_if_absent = NULL,
-  worker_safe = FALSE
+  worker_safe = FALSE,
+  take_if_equal = NULL
 )
 }
 \arguments{
@@ -65,10 +66,16 @@ writers replacing a candidate. Other state-store writes still use \code{set}.}
 \item{worker_safe}{Logical, default \code{FALSE}. Explicitly declares that this
 backend can be serialized and used in another R process. Applies when the
 cache is used as \code{jwks_cache}; see the worker-safety requirements above.}
+
+\item{take_if_equal}{Optional function(key, expected, missing = NULL).
+Atomically compare the stored value with \code{expected} and remove and
+return it only on an exact match. If absent or different, leave the
+slot unchanged and return \code{missing}. For example, use a conditional SQL
+delete with a returning clause. This complements \code{take} for callbacks.}
 }
 \value{
 An R6 object exposing cachem-like \verb{[["get"]]/[["set"]]/[["remove"]]/[["info"]]} methods
-and the optional \verb{[["take"]]} and \verb{[["set_if_absent"]]} atomic methods.
+and optional atomic methods \code{take}, \code{set_if_absent} and \code{take_if_equal}.
 }
 \description{
 Connect shinyOAuth to a shared storage backend, such as Redis or a database,
@@ -101,6 +108,10 @@ including those in
 See the \href{https://lukakoning.github.io/shinyOAuth/articles/usage.html#multiple-r-processes}{deployment guidance}.
 For GET and POST callback bridges, including \code{\link[=oauth_ui]{oauth_ui()}}, also implement
 \code{set_if_absent} to reserve callback slots without replacing pending responses.
+For shared deployments, also supply \code{take_if_equal} to prevent an old
+callback from removing a newer response that reused its slot. Without it,
+the bridge can only try to restore a concurrent replacement if the slot
+is still empty.
 
 The backend preserves stored R values and enforces access controls, expiry
 and atomic consumption. Pending login records are encrypted. An upgrade can
@@ -164,6 +175,15 @@ my_cache <- custom_cache(
   take = function(key, missing = NULL) {
     entry <- read_entry(key)
     if (is.null(entry)) return(missing)
+    backing[["remove"]](key)
+    entry[["value"]]
+  },
+  # For multiple workers, use one conditional delete in the shared backend.
+  take_if_equal = function(key, expected, missing = NULL) {
+    entry <- read_entry(key)
+    if (is.null(entry) || !identical(entry[["value"]], expected)) {
+      return(missing)
+    }
     backing[["remove"]](key)
     entry[["value"]]
   },

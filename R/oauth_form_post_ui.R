@@ -1154,9 +1154,8 @@ oauth_form_post_store_remove_siblings <- function(client, state, id = NULL) {
   # Called only after browser-bound single-use state consumption. Cleanup is
   # best effort: stale candidates also fail the normal live-state check, and
   # the pool bounds retention even if a backend cannot remove an entry.
-  # Without compare-and-delete, a shared-store read followed by remove could
-  # delete a different transaction inserted after another worker took the slot.
-  if (!inherits(client@state_store, "cache_mem")) {
+  conditional <- client@state_store[["take_if_equal"]]
+  if (!inherits(client@state_store, "cache_mem") && !is.function(conditional)) {
     return(invisible(NULL))
   }
   namespaces <- if (!is.null(id)) {
@@ -1174,7 +1173,11 @@ oauth_form_post_store_remove_siblings <- function(client, state, id = NULL) {
           envelope <- oauth_form_post_candidate_envelope(client, sealed)
           candidate_state <- envelope[["payload"]][["state_payload"]][["state"]]
           if (identical(candidate_state, state)) {
-            client@state_store[["remove"]](key)
+            if (is.function(conditional)) {
+              conditional(key, sealed, missing = NULL)
+            } else {
+              client@state_store[["remove"]](key)
+            }
           }
         },
         error = function(e) NULL
@@ -1326,15 +1329,23 @@ oauth_form_post_store_take <- function(client, id, handle) {
     store[["get"]](key, missing = NULL),
     "form_post_store_get"
   )
-  if (!is.null(existing)) {
-    oauth_form_post_unseal_payload(client, id, handle, existing)
+  if (is.null(existing)) {
+    err_invalid_state(
+      "form_post callback handle is missing or already consumed",
+      context = list(phase = "form_post_store_take")
+    )
   }
+  decoded <- oauth_form_post_unseal_payload(client, id, handle, existing)
 
   has_take <- !is.null(store[["take"]]) && is.function(store[["take"]])
   payload <- NULL
   if (has_take) {
     payload <- tryCatch(
-      store[["take"]](key, missing = NULL),
+      if (is.function(store[["take_if_equal"]])) {
+        store[["take_if_equal"]](key, existing, missing = NULL)
+      } else {
+        store[["take"]](key, missing = NULL)
+      },
       error = function(e) {
         err_invalid_state(
           sprintf(
@@ -1404,10 +1415,46 @@ oauth_form_post_store_take <- function(client, id, handle) {
     )
   }
 
-  payload <- oauth_form_post_unseal_payload(client, id, handle, payload)
-
-  oauth_form_post_validate_handle_freshness(client, payload)
-  oauth_form_post_validate_payload(payload, client = client)
+  if (!identical(payload, existing)) {
+    # A legacy atomic take can race slot reuse. Restore only a fresh,
+    # authenticated replacement to the same vacant slot. Its sealed
+    # timestamp still limits lifetime even if the backend rounds the TTL.
+    if (
+      !is.function(store[["take_if_equal"]]) &&
+        is.function(store[["set_if_absent"]])
+    ) {
+      envelope <- oauth_form_post_candidate_envelope(client, payload)
+      if (
+        identical(envelope[["bridge_type"]], "form_post_handle") &&
+          identical(envelope[["module_id"]], id) &&
+          identical(
+            oauth_form_post_cache_key(id, envelope[["handle"]], client),
+            key
+          ) &&
+          isTRUE(oauth_form_post_validate_handle_freshness(client, envelope))
+      ) {
+        remaining <- min(
+          120,
+          client_state_payload_max_age(client),
+          client_state_store_max_age(client)
+        ) -
+          max(0, as.numeric(Sys.time()) - envelope[["stored_at"]])
+        if (remaining > 0) {
+          state_store_backend_call(
+            store[["set_if_absent"]](key, payload, ttl = ceiling(remaining)),
+            "form_post_store_set"
+          )
+        }
+      }
+    }
+    err_invalid_state(
+      "form_post callback handle mismatch",
+      context = list(phase = "form_post_store_take")
+    )
+  }
+  # The consumed bytes match the authenticated envelope read above.
+  oauth_form_post_validate_handle_freshness(client, decoded)
+  oauth_form_post_validate_payload(decoded, client = client)
 }
 
 oauth_form_post_validate_handle_freshness <- function(client, payload) {
