@@ -196,3 +196,70 @@ test_that("a malformed replacement never makes the old credential retryable", {
     expect_false(refresh_credential_retryable(error))
   }
 })
+
+test_that("a later session can reuse only a confirmed refresh credential", {
+  for (field in c("null", "123", '""', '"synthetic-refresh"', '"rotated"')) {
+    fixture <- manager_test_fixture()
+    cookie <- manager_test_cookie(fixture)
+    sent <- character()
+    local_mocked_bindings(
+      req_with_retry = function(req, ...) {
+        sent <<- c(
+          sent,
+          as.character(req[["body"]][["data"]][["refresh_token"]])
+        )
+        httr2::response(
+          url = req[["url"]],
+          status = 200L,
+          headers = list("content-type" = "application/json"),
+          body = charToRaw(paste0(
+            '{"access_token":"new","token_type":"Bearer","expires_in":3600,',
+            '"scope":"read write","refresh_token":',
+            field,
+            "}"
+          ))
+        )
+      }
+    )
+    id <- NULL
+    expected <- switch(
+      field,
+      '"synthetic-refresh"' = "synthetic-refresh",
+      '"rotated"' = "rotated",
+      NULL
+    )
+    for (attempt in 1:2) {
+      shiny::testServer(
+        session = manager_test_session(cookie),
+        function(input, output, session) {
+          ctl <- connection_manager_controller(fixture[["manager"]], session)
+        },
+        {
+          if (attempt == 1L) {
+            id <<- manager_test_accept(ctl)
+          }
+          if (is.null(expected)) {
+            expect_error(
+              ctl[["refresh"]](id),
+              if (attempt == 1L) {
+                "Connection refresh failed"
+              } else {
+                "current state"
+              }
+            )
+            row <- ctl[["read"]](id)
+            expect_identical(row[["status"]], "uncertain")
+            expect_null(row[["stored"]][["sealed"]])
+            expect_null(row[["token"]])
+          } else {
+            ctl[["refresh"]](id)
+            row <- ctl[["read"]](id)
+            expect_identical(row[["status"]], "active")
+            expect_identical(row[["token"]]@refresh_token, expected)
+          }
+        }
+      )
+    }
+    expect_identical(sent, c("synthetic-refresh", expected))
+  }
+})
