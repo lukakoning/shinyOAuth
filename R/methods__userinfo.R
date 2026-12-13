@@ -721,103 +721,36 @@ decode_userinfo_jwt <- function(
       "i" = "Signature verification is required for signed UserInfo JWTs (OIDC Core 5.3.2)"
     ))
   }
-  keys <- select_candidate_jwks(
-    jwks,
-    header_alg = alg,
-    kid = kid,
-    pins = prov@jwks_pins %||% character()
-  )
-  keys <- filter_jwks_for_alg(
-    keys,
+  checked <- verify_jwt_with_rotation(
+    jwt_str,
     alg,
-    client_rsa_signature_algorithms(oauth_client, asymmetric_algs)
-  )
-  did_force_refresh <- FALSE
-
-  # One-shot JWKS refresh-on-kid-miss: if kid is present but no candidate keys
-  # match, force-refresh JWKS once then re-select (mirrors validate_id_token()).
-  if (length(keys) == 0L && !is.null(kid)) {
-    if (
-      isTRUE(jwks_force_refresh_allowed(
-        prov@issuer,
-        prov@jwks_cache,
-        pins = prov@jwks_pins %||% character(),
-        pin_mode = prov@jwks_pin_mode %||% "any",
-        min_interval = 30,
-        issuer_match = provider_issuer_match(prov),
-        jwks_host_issuer_match = isTRUE(try(
-          prov@jwks_host_issuer_match,
-          silent = TRUE
-        )),
-        jwks_host_allow_only = {
-          ao <- try(prov@jwks_host_allow_only, silent = TRUE)
-          if (inherits(ao, "try-error")) NA_character_ else ao
-        },
-        jwks_uri_override = provider_jwks_uri(prov),
-        tls_minimum = client_tls_minimum(oauth_client)
-      ))
-    ) {
-      did_force_refresh <- TRUE
-      jwks <- try(
-        fetch_client_jwks(
+    kid,
+    jwks,
+    prov@jwks_pins %||% character(),
+    filter_keys = function(keys) {
+      filter_jwks_for_alg(
+        keys,
+        alg,
+        client_rsa_signature_algorithms(oauth_client, asymmetric_algs)
+      )
+    },
+    refresh = function() {
+      refreshed <- try(
+        force_refresh_client_jwks(
           oauth_client,
           prov@issuer,
           prov@jwks_cache,
-          force_refresh = TRUE,
           pins = prov@jwks_pins %||% character(),
           pin_mode = prov@jwks_pin_mode %||% "any",
           provider = prov
         ),
         silent = TRUE
       )
-      if (!inherits(jwks, "try-error")) {
-        keys <- select_candidate_jwks(
-          jwks,
-          header_alg = alg,
-          kid = kid,
-          pins = prov@jwks_pins %||% character()
-        )
-        keys <- filter_jwks_for_alg(
-          keys,
-          alg,
-          client_rsa_signature_algorithms(oauth_client, asymmetric_algs)
-        )
-      }
-    }
-  }
-
-  verified_key <- verify_jwt_with_jwks(jwt_str, keys, alg)
-  if (
-    is.null(verified_key) &&
-      !isTRUE(did_force_refresh)
-  ) {
-    refreshed_jwks <- try(
-      force_refresh_client_jwks(
-        oauth_client,
-        prov@issuer,
-        prov@jwks_cache,
-        pins = prov@jwks_pins %||% character(),
-        pin_mode = prov@jwks_pin_mode %||% "any",
-        provider = prov
-      ),
-      silent = TRUE
-    )
-    if (!inherits(refreshed_jwks, "try-error") && !is.null(refreshed_jwks)) {
-      keys <- select_candidate_jwks(
-        refreshed_jwks,
-        header_alg = alg,
-        kid = kid,
-        pins = prov@jwks_pins %||% character()
-      )
-      keys <- filter_jwks_for_alg(
-        keys,
-        alg,
-        client_rsa_signature_algorithms(oauth_client, asymmetric_algs)
-      )
-      verified_key <- verify_jwt_with_jwks(jwt_str, keys, alg)
-    }
-  }
-
+      if (!inherits(refreshed, "try-error")) refreshed
+    },
+    unknown_kid = NULL
+  )
+  verified_key <- checked[["verified"]]
   if (!is.null(verified_key)) {
     claims <- try(parse_jwt_payload(jwt_str), silent = TRUE)
     if (inherits(claims, "try-error")) {
@@ -852,7 +785,7 @@ decode_userinfo_jwt <- function(
     return(claims)
   }
 
-  if (length(keys) > 0L) {
+  if (checked[["candidates"]] > 0L) {
     # Candidate keys existed but none verified the signature —
     # this indicates tampering or serious misconfiguration.
     audit_userinfo_event(

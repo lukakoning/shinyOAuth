@@ -142,13 +142,20 @@ verify_jarm_signature <- function(oauth_client, jwt_str, alg, kid = NULL) {
   prov <- oauth_client@provider
 
   if (alg %in% c("HS256", "HS384", "HS512")) {
-    check_client_hmac_algorithm(oauth_client, alg, "JARM verification", err_invalid_state)
+    check_client_hmac_algorithm(
+      oauth_client,
+      alg,
+      "JARM verification",
+      err_invalid_state
+    )
     if (!is_valid_string(oauth_client@client_secret)) {
       err_invalid_state("JARM HMAC validation requires client_secret")
     }
 
     min_secret_bytes <- min_hmac_key_bytes(alg)
-    if (length(hmac_secret_bytes(oauth_client@client_secret)) < min_secret_bytes) {
+    if (
+      length(hmac_secret_bytes(oauth_client@client_secret)) < min_secret_bytes
+    ) {
       err_invalid_state(paste0(
         "JARM ",
         alg,
@@ -193,94 +200,14 @@ verify_jarm_signature <- function(oauth_client, jwt_str, alg, kid = NULL) {
     pin_mode = prov@jwks_pin_mode %||% "any",
     provider = prov
   )
-  did_force_refresh <- FALSE
-  if (!is.null(kid)) {
-    keys <- select_candidate_jwks(
-      jwks,
-      header_alg = alg,
-      kid = kid,
-      pins = prov@jwks_pins %||% character()
-    )
-    if (length(keys) == 0L) {
-      if (
-        isTRUE(jwks_force_refresh_allowed(
-          prov@issuer,
-          prov@jwks_cache,
-          pins = prov@jwks_pins %||% character(),
-          pin_mode = prov@jwks_pin_mode %||% "any",
-          min_interval = 30,
-          issuer_match = provider_issuer_match(prov),
-          jwks_host_issuer_match = isTRUE(try(
-            prov@jwks_host_issuer_match,
-            silent = TRUE
-          )),
-          jwks_host_allow_only = {
-            ao <- try(prov@jwks_host_allow_only, silent = TRUE)
-            if (inherits(ao, "try-error")) NA_character_ else ao
-          },
-          jwks_uri_override = provider_jwks_uri(prov)
-        ))
-      ) {
-        did_force_refresh <- TRUE
-        jwks <- fetch_jwks(
-          prov@issuer,
-          prov@jwks_cache,
-          force_refresh = TRUE,
-          pins = prov@jwks_pins %||% character(),
-          pin_mode = prov@jwks_pin_mode %||% "any",
-          provider = prov
-        )
-        keys <- select_candidate_jwks(
-          jwks,
-          header_alg = alg,
-          kid = kid,
-          pins = prov@jwks_pins %||% character()
-        )
-      }
-    }
-    if (length(keys) == 0L) {
-      if (isTRUE(did_force_refresh)) {
-        err_invalid_state("No provider JWKS key matches JARM kid")
-      } else {
-        err_invalid_state(
-          "No provider JWKS key matches JARM kid (JWKS refresh rate-limited)"
-        )
-      }
-    }
-  } else {
-    keys <- select_candidate_jwks(
-      jwks,
-      header_alg = alg,
-      kid = NULL,
-      pins = prov@jwks_pins %||% character()
-    )
-  }
-  keys <- filter_jwks_for_alg(
-    keys,
+  checked <- verify_jwt_with_rotation(
+    jwt_str,
     alg,
-    client_rsa_signature_algorithms(
-      oauth_client,
-      resolve_authorization_response_signing_alg(oauth_client)
-    )
-  )
-
-  verified_key <- verify_jwt_with_jwks(jwt_str, keys, alg)
-  if (is.null(verified_key) && !isTRUE(did_force_refresh)) {
-    refreshed_jwks <- force_refresh_provider_jwks(
-      prov@issuer,
-      prov@jwks_cache,
-      pins = prov@jwks_pins %||% character(),
-      pin_mode = prov@jwks_pin_mode %||% "any",
-      provider = prov
-    )
-    if (!is.null(refreshed_jwks)) {
-      keys <- select_candidate_jwks(
-        refreshed_jwks,
-        header_alg = alg,
-        kid = kid,
-        pins = prov@jwks_pins %||% character()
-      )
-      keys <- filter_jwks_for_alg(
+    kid,
+    jwks,
+    prov@jwks_pins %||% character(),
+    filter_keys = function(keys) {
+      filter_jwks_for_alg(
         keys,
         alg,
         client_rsa_signature_algorithms(
@@ -288,10 +215,26 @@ verify_jarm_signature <- function(oauth_client, jwt_str, alg, kid = NULL) {
           resolve_authorization_response_signing_alg(oauth_client)
         )
       )
-      verified_key <- verify_jwt_with_jwks(jwt_str, keys, alg)
+    },
+    refresh = function() {
+      force_refresh_provider_jwks(
+        prov@issuer,
+        prov@jwks_cache,
+        pins = prov@jwks_pins %||% character(),
+        pin_mode = prov@jwks_pin_mode %||% "any",
+        provider = prov
+      )
+    },
+    unknown_kid = function(limited) {
+      if (limited) {
+        err_invalid_state(
+          "No provider JWKS key matches JARM kid (JWKS refresh rate-limited)"
+        )
+      }
+      err_invalid_state("No provider JWKS key matches JARM kid")
     }
-  }
-
+  )
+  verified_key <- checked[["verified"]]
   if (!is.null(verified_key)) {
     return(invisible(TRUE))
   }

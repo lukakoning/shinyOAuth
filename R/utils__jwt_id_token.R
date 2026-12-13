@@ -159,123 +159,46 @@ validate_id_token <- function(
         pin_mode = pin_mode,
         provider = prov
       )
-      did_force_refresh <- FALSE
-      # Determine candidate keys with safer kid handling
-      if (!is.null(kid)) {
-        # If header has kid, try only matching keys. If none match, refresh JWKS once and try again.
-        kid_keys <- select_candidate_jwks(
-          jwks,
-          header_alg = alg,
-          kid = kid,
-          pins = pins
-        )
-        if (length(kid_keys) == 0L) {
-          if (
-            isTRUE(jwks_force_refresh_allowed(
-              issuer,
-              jwks_cache,
-              pins = pins,
-              pin_mode = pin_mode,
-              min_interval = 30,
-              issuer_match = provider_issuer_match(prov),
-              jwks_host_issuer_match = isTRUE(try(
-                prov@jwks_host_issuer_match,
-                silent = TRUE
-              )),
-              jwks_host_allow_only = {
-                ao <- try(prov@jwks_host_allow_only, silent = TRUE)
-                if (inherits(ao, "try-error")) NA_character_ else ao
-              },
-              jwks_uri_override = provider_jwks_uri(prov),
-              tls_minimum = client_tls_minimum(client)
-            ))
-          ) {
-            did_force_refresh <- TRUE
-            jwks <- fetch_client_jwks(
-              client,
-              issuer,
-              jwks_cache,
-              force_refresh = TRUE,
-              pins = pins,
-              pin_mode = pin_mode,
-              provider = prov
-            )
-            kid_keys <- select_candidate_jwks(
-              jwks,
-              header_alg = alg,
-              kid = kid,
-              pins = pins
-            )
-          }
-        }
-        if (length(kid_keys) == 0L) {
-          if (isTRUE(did_force_refresh)) {
-            err_id_token("No JWKS key matches kid")
-          } else {
-            err_id_token("No JWKS key matches kid (JWKS refresh rate-limited)")
-          }
-        }
-        keys <- kid_keys
-      } else {
-        # No kid: use usual candidate filtering (use='sig', alg preference)
-        keys <- select_candidate_jwks(
-          jwks,
-          header_alg = alg,
-          kid = NULL,
-          pins = pins
-        )
-      }
-
-      keys <- filter_jwks_for_alg(
-        keys,
+      checked <- verify_jwt_with_rotation(
+        id_token,
         alg,
-        client_rsa_signature_algorithms(client, allowed_algs)
-      )
-      keys <- filter_microsoft_jwks_for_token_issuer(
-        keys,
-        provider_issuer = issuer,
-        token_issuer = parsed_payload[["iss"]] %||% NULL,
-        token_tid = issuer_expectation[["token_tid"]]
-      )
-
-      # A provider may rotate key material while retaining the same kid. If
-      # cached candidates do not verify, refresh once under the shared throttle
-      # and retry with only the newly selected candidates.
-      verified_key <- verify_jwt_with_jwks(id_token, keys, alg)
-      if (is.null(verified_key) && !isTRUE(did_force_refresh)) {
-        refreshed_jwks <- force_refresh_client_jwks(
-          client,
-          issuer,
-          jwks_cache,
-          pins = pins,
-          pin_mode = pin_mode,
-          provider = prov
-        )
-        if (!is.null(refreshed_jwks)) {
-          did_force_refresh <- TRUE
-          keys <- select_candidate_jwks(
-            refreshed_jwks,
-            header_alg = alg,
-            kid = kid,
-            pins = pins
-          )
+        kid,
+        jwks,
+        pins,
+        filter_keys = function(keys) {
           keys <- filter_jwks_for_alg(
             keys,
             alg,
             client_rsa_signature_algorithms(client, allowed_algs)
           )
-          keys <- filter_microsoft_jwks_for_token_issuer(
+          filter_microsoft_jwks_for_token_issuer(
             keys,
             provider_issuer = issuer,
             token_issuer = parsed_payload[["iss"]] %||% NULL,
             token_tid = issuer_expectation[["token_tid"]]
           )
-          verified_key <- verify_jwt_with_jwks(id_token, keys, alg)
+        },
+        refresh = function() {
+          force_refresh_client_jwks(
+            client,
+            issuer,
+            jwks_cache,
+            pins = pins,
+            pin_mode = pin_mode,
+            provider = prov
+          )
+        },
+        unknown_kid = function(limited) {
+          if (limited) {
+            err_id_token("No JWKS key matches kid (JWKS refresh rate-limited)")
+          }
+          err_id_token("No JWKS key matches kid")
         }
-      }
+      )
+      verified_key <- checked[["verified"]]
       if (is.null(verified_key)) {
         if (
-          length(keys) == 0L &&
+          checked[["candidates"]] == 0L &&
             isTRUE(issuer_expectation[["enforce_key_issuer"]])
         ) {
           err_id_token("No Microsoft JWKS key matches token issuer scope")

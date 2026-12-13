@@ -280,7 +280,9 @@ bind_jwks_rsa_algorithms <- function(keys) {
     }
     bound <- bindings[[tp]]
     if (!is.null(bound) && !identical(bound, alg)) {
-      err_parse("JWKS assigns conflicting algorithms to the same RSA key material")
+      err_parse(
+        "JWKS assigns conflicting algorithms to the same RSA key material"
+      )
     }
     bindings[[tp]] <- alg
   }
@@ -421,6 +423,64 @@ jwk_to_pubkey <- function(jwk) {
     err_parse("Failed to parse JWK")
   }
   key
+}
+
+#' Verify a signed token across one key rotation
+#'
+#' Reselect pinned candidates and apply the same policy after a key miss or a
+#' signature failure. Keep the two failure modes distinct for ID tokens and
+#' signed authorization responses.
+#'
+#' @param jwt Compact signed token.
+#' @param alg Validated header algorithm.
+#' @param kid Optional key identifier.
+#' @param jwks Initial provider key set.
+#' @param pins Allowed key thumbprints.
+#' @param filter_keys Apply algorithm and issuer policy to the selected
+#'   candidates.
+#' @param refresh Fetch a fresh key set under the existing throttle, or return
+#'   NULL.
+#' @param unknown_kid Optional error handler for a missing identifier. Receives
+#'   whether refresh was rate limited.
+#' @return The verified key or NULL and the number of eligible candidates.
+#' @keywords internal
+#' @noRd
+verify_jwt_with_rotation <- function(
+  jwt,
+  alg,
+  kid,
+  jwks,
+  pins,
+  filter_keys,
+  refresh,
+  unknown_kid
+) {
+  keys <- select_candidate_jwks(jwks, header_alg = alg, kid = kid, pins = pins)
+  missing_id <- !is.null(unknown_kid) && !is.null(kid) && !length(keys)
+  verified <- NULL
+  if (!missing_id) {
+    keys <- filter_keys(keys)
+    verified <- verify_jwt_with_jwks(jwt, keys, alg)
+  }
+  if (is.null(verified)) {
+    fresh <- refresh()
+    if (!is.null(fresh)) {
+      keys <- select_candidate_jwks(
+        fresh,
+        header_alg = alg,
+        kid = kid,
+        pins = pins
+      )
+      if (missing_id && !length(keys)) {
+        unknown_kid(FALSE)
+      }
+      keys <- filter_keys(keys)
+      verified <- verify_jwt_with_jwks(jwt, keys, alg)
+    } else if (missing_id) {
+      unknown_kid(TRUE)
+    }
+  }
+  list(verified = verified, candidates = length(keys))
 }
 
 #' Verify a JWT against candidate JWKS keys
