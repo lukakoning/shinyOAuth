@@ -326,10 +326,7 @@ module_code_callback <- function(
                           ) {
                             otel_set_span_attributes(
                               attributes = list(
-                                shinyoauth.trace_id = payload[[
-                                  "trace_id",
-                                  exact = TRUE
-                                ]] %||%
+                                shinyoauth.trace_id = payload[["trace_id"]] %||%
                                   NULL
                               )
                             )
@@ -358,10 +355,7 @@ module_code_callback <- function(
                     )
                   }
 
-                  captured_trace_id <- pre_payload[[
-                    "trace_id",
-                    exact = TRUE
-                  ]] %||%
+                  captured_trace_id <- pre_payload[["trace_id"]] %||%
                     resolve_trace_id()
 
                   with_trace_id(

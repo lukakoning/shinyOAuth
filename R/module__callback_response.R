@@ -421,10 +421,7 @@ module_callback_handlers <- function(
                   provider = client@provider@name %||% NA_character_,
                   issuer = client@provider@issuer %||% NA_character_,
                   client_id_digest = string_digest(client@client_id),
-                  state_digest = string_digest(cached_payload[[
-                    "state",
-                    exact = TRUE
-                  ]])
+                  state_digest = string_digest(cached_payload[["state"]])
                 )
               ),
               silent = TRUE
@@ -571,10 +568,7 @@ module_callback_handlers <- function(
                     provider = client@provider@name %||% NA_character_,
                     issuer = client@provider@issuer %||% NA_character_,
                     client_id_digest = string_digest(client@client_id),
-                    state_digest = string_digest(payload[[
-                      "state",
-                      exact = TRUE
-                    ]])
+                    state_digest = string_digest(payload[["state"]])
                   )
                 ),
                 silent = TRUE

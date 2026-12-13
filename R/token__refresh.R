@@ -742,8 +742,7 @@ refresh_token_impl <- function(
               issuer = oauth_client@provider@issuer %||% NA_character_,
               client_id_digest = string_digest(oauth_client@client_id),
               refresh_token_rotated = is_valid_string(token_set[[
-                "refresh_token",
-                exact = TRUE
+                "refresh_token"
               ]]) &&
                 !identical(
                   token_set[["refresh_token"]],
@@ -751,8 +750,7 @@ refresh_token_impl <- function(
                 ),
               new_expires_at = token@expires_at,
               expires_in_synthesized = !(is.numeric(token_set[[
-                "expires_in",
-                exact = TRUE
+                "expires_in"
               ]]) &&
                 is.finite(token_set[["expires_in"]]))
             ),
