@@ -39,7 +39,7 @@
 #'
 #' @export
 oauth_provider_apple <- function(name = "apple") {
-  .discover_provider(
+  oauth_provider_oidc_discover(
     issuer = "https://appleid.apple.com",
     name = name,
     .revocation_default = "client_secret_post"

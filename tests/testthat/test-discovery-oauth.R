@@ -260,3 +260,28 @@ test_that("discovery flags missing OAuth PKCE evidence and incompatible code gra
     expect_error(discover(doc[["issuer"]]), "must include authorization_code")
   }
 })
+
+test_that("OAuth discovery accepts either spelling of the algorithm policy", {
+  metadata <- oauth_metadata()
+  local_mocked_bindings(
+    .discover_fetch_response = function(req, issuer) list(),
+    .discover_parse_json = function(resp) metadata,
+    .package = "shinyOAuth"
+  )
+  issuer <- metadata[["issuer"]]
+  current <- oauth_provider_oauth_discover(
+    issuer,
+    id_token_allowed_algs = "RS256"
+  )
+  legacy <- oauth_provider_oauth_discover(issuer, allowed_algs = "RS256")
+  expect_identical(current@allowed_algs, "RS256")
+  expect_identical(legacy@allowed_algs, current@allowed_algs)
+  expect_error(
+    oauth_provider_oauth_discover(
+      issuer,
+      id_token_allowed_algs = "RS256",
+      allowed_algs = "ES256"
+    ),
+    class = "shinyOAuth_input_error"
+  )
+})

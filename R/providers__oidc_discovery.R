@@ -159,21 +159,82 @@ oauth_provider_oidc_discover <- function(
   allowed_algs = NULL,
   id_token_profile = c("oidc", "fapi2")
 ) {
-  args <- as.list(match.call())[-1L]
-  if (".oauth_only" %in% names(args)) {
+  if (".oauth_only" %in% ...names()) {
     err_input("Unsupported discovery argument")
   }
-  args <- lapply(args, eval, envir = parent.frame())
-  do.call(.discover_provider, args)
+  id_token_profile <- match.arg(id_token_profile)
+  allowed_algs <- resolve_argument_alias(
+    id_token_allowed_algs,
+    allowed_algs,
+    missing(id_token_allowed_algs),
+    missing(allowed_algs),
+    "id_token_allowed_algs",
+    "allowed_algs"
+  )
+  issuer_match <- match.arg(issuer_match)
+
+  # Preserve an explicit nonce choice when ID token validation is disabled.
+  if (
+    missing(use_nonce) &&
+      !missing(id_token_validation) &&
+      isFALSE(id_token_validation)
+  ) {
+    use_nonce <- FALSE
+  }
+
+  provider_from_discovery(
+    issuer,
+    name,
+    use_pkce,
+    token_auth_style,
+    allowed_token_types,
+    ...,
+    use_nonce = use_nonce,
+    id_token_validation = id_token_validation,
+    issuer_match = issuer_match,
+    id_token_profile = id_token_profile,
+    jwks_host_issuer_match = jwks_host_issuer_match,
+    id_token_allowed_algs = allowed_algs,
+    .oauth_only = FALSE
+  )
 }
 
-.discover_provider <- function(
+#' Build a provider from authorization server metadata
+#'
+#' Fetch the metadata document and negotiate capabilities for the selected
+#' protocol. OAuth discovery supplies no OpenID policy.
+#'
+#' @param issuer Issuer URL or OpenID configuration URL.
+#' @param name Optional provider name.
+#' @param use_pkce Whether to negotiate PKCE.
+#' @param token_auth_style Requested token authentication method.
+#' @param allowed_token_types Access token types accepted by the client.
+#' @param ... Additional provider settings.
+#' @param use_nonce Whether the login binds a nonce.
+#' @param id_token_validation Whether to verify ID tokens.
+#' @param issuer_match Issuer comparison policy.
+#' @param id_token_profile Signing policy for ID tokens.
+#' @param jwks_host_issuer_match Whether to pin the key set host to the issuer.
+#' @param id_token_allowed_algs Signing algorithms before metadata negotiation.
+#' @param allowed_algs Legacy algorithm argument accepted through OAuth
+#'   discovery.
+#' @param .oauth_only Use OAuth server metadata instead of OpenID configuration.
+#' @param .revocation_default Default revocation authentication method.
+#' @return An OAuthProvider with the negotiated settings.
+#' @keywords internal
+#' @noRd
+provider_from_discovery <- function(
   issuer,
-  name = NULL,
-  use_pkce = TRUE,
-  use_nonce = TRUE,
-  id_token_validation = TRUE,
-  token_auth_style = NULL,
+  name,
+  use_pkce,
+  token_auth_style,
+  allowed_token_types,
+  ...,
+  use_nonce = FALSE,
+  id_token_validation = FALSE,
+  issuer_match = "url",
+  id_token_profile = "oidc",
+  jwks_host_issuer_match = TRUE,
   id_token_allowed_algs = c(
     "RS256",
     "RS384",
@@ -184,58 +245,35 @@ oauth_provider_oidc_discover <- function(
     "Ed25519",
     "EdDSA"
   ),
-  allowed_token_types = c("Bearer"),
-  jwks_host_issuer_match = TRUE,
-  issuer_match = c("url", "host", "none"),
-  ...,
   allowed_algs = NULL,
-  id_token_profile = c("oidc", "fapi2"),
-  .oauth_only = FALSE,
+  .oauth_only,
   .revocation_default = "client_secret_basic"
 ) {
-  id_token_profile <- match.arg(id_token_profile)
-  default_id_token_algs <- missing(id_token_allowed_algs) &&
-    missing(allowed_algs)
-  allowed_algs <- resolve_argument_alias(
-    id_token_allowed_algs,
-    allowed_algs,
-    missing(id_token_allowed_algs),
-    missing(allowed_algs),
-    "id_token_allowed_algs",
-    "allowed_algs"
-  )
+  # OAuth accepts the legacy algorithm argument through its provider overrides.
+  if (.oauth_only) {
+    id_token_allowed_algs <- resolve_argument_alias(
+      id_token_allowed_algs,
+      allowed_algs,
+      missing(id_token_allowed_algs),
+      missing(allowed_algs),
+      "id_token_allowed_algs",
+      "allowed_algs"
+    )
+  }
+  allowed_algs <- id_token_allowed_algs
   userinfo_default_algs <- allowed_algs
   if (identical(id_token_profile, "fapi2")) {
     fapi_algs <- c("ES256", "ED25519", "EDDSA")
-    if (default_id_token_algs) {
-      allowed_algs <- fapi_algs
-    } else {
-      allowed_algs <- intersect(toupper(allowed_algs), fapi_algs)
-    }
+    allowed_algs <- intersect(toupper(allowed_algs), fapi_algs)
     if (!length(allowed_algs)) {
       err_config("No supported FAPI 2.0 ID-token algorithms allowed")
     }
   }
-  issuer_match <- match.arg(issuer_match)
   original_input <- issuer
-  issuer <- if (.oauth_only) {
-    issuer
-  } else {
-    .discover_normalize_issuer_input(issuer)
+  if (!.oauth_only) {
+    issuer <- .discover_normalize_issuer_input(issuer)
   }
   document_input <- !identical(original_input, issuer)
-
-  # If callers explicitly turn off ID
-  # token validation and do not explicitly opt back into nonce handling,
-  # discovery should not require JWKS just because use_nonce's formal default
-  # is TRUE
-  if (
-    missing(use_nonce) &&
-      !missing(id_token_validation) &&
-      isFALSE(id_token_validation)
-  ) {
-    use_nonce <- FALSE
-  }
 
   # 1) Validate issuer input
   .discover_assert_valid_issuer(issuer)

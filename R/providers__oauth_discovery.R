@@ -45,7 +45,6 @@ oauth_provider_oauth_discover <- function(
   allowed_token_types = "Bearer",
   ...
 ) {
-  dots <- list(...)
   reserved <- c(
     "use_nonce",
     "id_token_validation",
@@ -57,30 +56,22 @@ oauth_provider_oauth_discover <- function(
     "userinfo_id_token_match",
     ".oauth_only"
   )
-  if (any(reserved %in% names(dots))) {
+  if (any(reserved %in% ...names())) {
     err_input(
       "OAuth discovery does not accept OIDC settings or relaxed issuer matching"
     )
   }
-  do.call(
-    .discover_provider,
-    c(
-      list(
-        issuer = issuer,
-        name = name,
-        use_pkce = use_pkce,
-        token_auth_style = token_auth_style,
-        allowed_token_types = allowed_token_types,
-        use_nonce = FALSE,
-        id_token_validation = FALSE,
-        issuer_match = "url",
-        id_token_required = FALSE,
-        userinfo_required = FALSE,
-        userinfo_id_token_match = FALSE,
-        .oauth_only = TRUE
-      ),
-      dots
-    )
+  provider_from_discovery(
+    issuer,
+    name,
+    use_pkce,
+    token_auth_style,
+    allowed_token_types,
+    ...,
+    id_token_required = FALSE,
+    userinfo_required = FALSE,
+    userinfo_id_token_match = FALSE,
+    .oauth_only = TRUE
   )
 }
 
