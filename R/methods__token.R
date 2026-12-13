@@ -83,14 +83,7 @@ revoke_token <- function(
 
   which <- match.arg(which, c("refresh", "access"))
   auth_client <- endpoint_auth_client(oauth_client, "revocation")
-  async_attr <- isTRUE(tryCatch(
-    shiny_session[["is_async"]],
-    error = function(...) {
-      NULL
-    }
-  )) ||
-    isTRUE(get_async_session_context()[["is_async"]]) ||
-    isTRUE(is_async_worker_context())
+  async_attr <- is_async_trace_context(shiny_session)
   trace_id <- resolve_trace_id()
 
   with_trace_id(trace_id, {
@@ -398,14 +391,7 @@ introspect_token <- function(
 
   which <- match.arg(which, c("access", "refresh"))
   auth_client <- endpoint_auth_client(oauth_client, "introspection")
-  async_attr <- isTRUE(tryCatch(
-    shiny_session[["is_async"]],
-    error = function(...) {
-      NULL
-    }
-  )) ||
-    isTRUE(get_async_session_context()[["is_async"]]) ||
-    isTRUE(is_async_worker_context())
+  async_attr <- is_async_trace_context(shiny_session)
   trace_id <- resolve_trace_id()
 
   with_trace_id(trace_id, {

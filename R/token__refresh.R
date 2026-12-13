@@ -158,14 +158,7 @@ exchange_refresh_token <- function(
   effective_introspect <- policy[["introspect"]]
   auth_client <- endpoint_auth_client(oauth_client, "token")
 
-  async_attr <- isTRUE(tryCatch(
-    shiny_session[["is_async"]],
-    error = function(...) {
-      NULL
-    }
-  )) ||
-    isTRUE(get_async_session_context()[["is_async"]]) ||
-    isTRUE(is_async_worker_context())
+  async_attr <- is_async_trace_context(shiny_session)
   trace_id <- resolve_trace_id()
 
   outcome <- new.env(parent = emptyenv())

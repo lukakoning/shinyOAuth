@@ -605,14 +605,7 @@ with_callback_trace <- function(
   if (is.null(callback_hint)) {
     return(force(expr))
   }
-  async_attr <- isTRUE(tryCatch(
-    shiny_session[["is_async"]],
-    error = function(...) {
-      NULL
-    }
-  )) ||
-    isTRUE(get_async_session_context()[["is_async"]]) ||
-    isTRUE(is_async_worker_context())
+  async_attr <- is_async_trace_context(shiny_session)
 
   with_trace_id(
     callback_hint[["trace_id"]] %||% NULL,

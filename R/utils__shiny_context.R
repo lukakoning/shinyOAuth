@@ -236,6 +236,27 @@ get_async_session_context <- function() {
   .async_context_env[["current"]]
 }
 
+#' Identify asynchronous work for tracing
+#'
+#' Login, exchange and refresh use the same span attributes and parent selection
+#' even when the worker only received a captured context.
+#'
+#' @param shiny_session Shiny session or captured session context, if available.
+#' @return Whether the explicit session, captured session or worker flag
+#'   indicates async execution.
+#' @keywords internal
+#' @noRd
+is_async_trace_context <- function(shiny_session) {
+  isTRUE(tryCatch(
+    shiny_session[["is_async"]],
+    error = function(...) {
+      NULL
+    }
+  )) ||
+    isTRUE(get_async_session_context()[["is_async"]]) ||
+    isTRUE(is_async_worker_context())
+}
+
 #' Evaluate code with fallback Shiny session context installed
 #'
 #' Used by async worker code so nested helpers inherit session context and OTEL
