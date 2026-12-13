@@ -245,121 +245,25 @@ exchange_refresh_token <- function(
           )
           token_set <- response[["token_set"]]
           extra_fields <- response[["extra_fields"]]
-          token_set <- token_target_response(
+          verified <- verify_refresh_grant(
             oauth_client,
+            token,
             token_set,
-            target_request
+            policy,
+            requested_scopes,
+            original_id_token,
+            token_request_started_at,
+            shiny_session
           )
-          if (!is.null(target_request)) {
-            validate_token_target_grant(
-              oauth_client,
-              normalize_scope_tokens(
-                token_set[["scope"]] %||% requested_scopes
-              ),
-              target_request
-            )
-          }
-          if (!is.null(scope_request)) {
-            # RFC 6749 permits omission only when the response matches the
-            # current request. Preserve the unverified evidence flag; SMART
-            # still requires an explicit response scope.
-            grant <- resolve_granted_scope_state(
-              smart_response_scope(oauth_client, token_set),
-              scope_request[["scopes"]],
-              is_refresh = TRUE,
-              previous_granted_scopes = scope_request[["scopes"]],
-              smart = client_uses_smart_scopes(oauth_client)
-            )
-            validate_refresh_scope_grant(
-              oauth_client,
-              grant[["granted_scopes"]],
-              scope_request
-            )
-          }
-          defer_certificate_binding <- isTRUE(effective_introspect) &&
-            client_requires_observed_mtls_cnf(oauth_client) &&
-            !is_valid_string(
-              token_cnf_x5t_s256(
-                access_token = token_set[["access_token"]],
-                cnf = token_set[["cnf"]]
-              )
-            )
-          if (!is.null(target_request)) {
-            requested_scopes <- token_target_verification_scopes(
-              oauth_client,
-              target_request,
-              token_set
-            )
-          }
-          # Explicit OIDC refresh consent is not an access-token permission.
-          # Preserve ordinary scope inheritance when the response omits scope.
-          token_set <- verify_token_set(
+          token_set <- verified[["token_set"]]
+          requested_scopes <- verified[["requested_scopes"]]
+          refreshed_token <- build_refreshed_token(
             oauth_client,
-            token_set = token_set,
-            nonce = NULL,
-            is_refresh = TRUE,
-            original_id_token = original_id_token,
-            refresh_request_started_at = token_request_started_at,
-            requested_scopes = requested_scopes,
-            prior_granted_scopes = requested_scopes %||% token@granted_scopes,
-            shiny_session = shiny_session,
-            defer_certificate_binding = defer_certificate_binding,
-            introspection_pending = isTRUE(effective_introspect)
-          )
-          effective_token_type <- resolve_effective_access_token_type(
-            oauth_client,
-            token_set = token_set
-          )
-
-          expires_at <- if (
-            is.numeric(token_set[["expires_in"]]) &&
-              is.finite(token_set[["expires_in"]])
-          ) {
-            token_request_started_at +
-              as.numeric(token_set[["expires_in"]])
-          } else {
-            resolve_missing_expires_in(
-              phase = "refresh_token",
-              now = token_request_started_at
-            )
-          }
-
-          refreshed_id_token <- if (is_valid_string(token_set[["id_token"]])) {
-            token_set[["id_token"]]
-          } else {
-            token@id_token
-          }
-          refreshed_id_token_validated <- if (
-            is_valid_string(token_set[["id_token"]])
-          ) {
-            isTRUE(token_set[[".id_token_validated"]])
-          } else {
-            isTRUE(token@id_token_validated)
-          }
-          refreshed_cnf <- resolve_refresh_token_cnf(
-            cnf = token_set[["cnf"]],
-            access_token = token_set[["access_token"]]
-          )
-
-          refreshed_token <- OAuthToken(
-            access_token = token_set[["access_token"]],
-            token_type = effective_token_type,
-            refresh_token = token_set[["refresh_token"]] %||%
-              token@refresh_token,
-            expires_at = expires_at,
-            id_token = refreshed_id_token %||% NA_character_,
-            original_id_token = original_id_token,
-            id_token_validated = refreshed_id_token_validated,
-            userinfo = token@userinfo %||% list(),
-            cnf = refreshed_cnf,
-            granted_scopes = token_set[["granted_scopes"]] %||%
-              character(0),
-            granted_scopes_verified = isTRUE(
-              token_set[["granted_scopes_verified"]]
-            ),
-            extra_fields = extra_fields,
-            initial_extra_fields = token@initial_extra_fields,
-            original_granted_scopes = token@original_granted_scopes
+            token,
+            token_set,
+            original_id_token,
+            token_request_started_at,
+            extra_fields
           )
 
           intro_res <- NULL
@@ -461,37 +365,24 @@ exchange_refresh_token <- function(
             scope_request
           )
           if (isTRUE(oauth_client@provider@userinfo_required)) {
-            userinfo_baseline_id_token <- if (
-              isTRUE(token_set[[".id_token_validated"]]) &&
-                is_valid_string(token_set[["id_token"]])
+            # Match UserInfo to the last verified identity. Keep the candidate
+            # untouched when the new ID token has not been validated.
+            userinfo_token <- refreshed_token
+            if (
+              !isTRUE(token_set[[".id_token_validated"]]) ||
+                !is_valid_string(token_set[["id_token"]])
             ) {
-              token_set[["id_token"]]
-            } else {
-              token@id_token
+              userinfo_token@id_token <- token@id_token %||% NA_character_
+              userinfo_token@id_token_validated <- isTRUE(
+                token@id_token_validated
+              )
             }
-            userinfo_baseline_id_token_validated <- if (
-              isTRUE(token_set[[".id_token_validated"]]) &&
-                is_valid_string(token_set[["id_token"]])
-            ) {
-              TRUE
-            } else {
-              isTRUE(token@id_token_validated)
-            }
-
-            refreshed_token@id_token <- userinfo_baseline_id_token %||%
-              NA_character_
-            refreshed_token@id_token_validated <-
-              userinfo_baseline_id_token_validated
-
             ui <- call_with_optional_shiny_session(
               fetch_userinfo,
               oauth_client = oauth_client,
-              token = refreshed_token,
+              token = userinfo_token,
               shiny_session = shiny_session
             )
-
-            refreshed_token@id_token <- refreshed_id_token %||% NA_character_
-            refreshed_token@id_token_validated <- refreshed_id_token_validated
 
             enforce_userinfo_id_token_subject_match(
               oauth_client,
@@ -500,7 +391,6 @@ exchange_refresh_token <- function(
               token = token
             )
 
-            token_set[["userinfo"]] <- ui
             refreshed_token@userinfo <- ui
           }
 
