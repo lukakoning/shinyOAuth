@@ -343,3 +343,32 @@ test_that("a late completion cannot release its replacement's refresh", {
     expect_identical(values[["token"]]@access_token, "replacement")
   })
 })
+
+test_that("a replacement login retains limits until logout invalidates that attempt", {
+  shiny::isolate({
+    token <- OAuthToken(access_token = "current")
+    values <- shiny::reactiveValues(token = token, token_stale = TRUE)
+    owner <- module_authorization_lifecycle(
+      make_test_client(),
+      values,
+      NULL,
+      async = FALSE,
+      revoke_on_session_end = FALSE,
+      auto_redirect = FALSE
+    )
+    refresh <- owner[["begin"]]("refresh", token)
+    owner[["reauthorize"]](NULL, "read", NULL, TRUE)
+    expect_false(owner[["can_apply"]](refresh, "refresh"))
+    expect_false(values[["refresh_in_progress"]])
+    expect_null(values[["token"]])
+    expect_false(values[["token_stale"]])
+    expect_identical(owner[["operations"]][["reauth_scopes"]], "read")
+    expect_true(owner[["operations"]][["force_oidc_reauth"]])
+    login <- owner[["begin"]]("login", NULL)
+    owner[["logout"]]()
+    expect_false(owner[["can_apply"]](login, "login"))
+    expect_identical(values[["error"]], "logged_out")
+    expect_null(owner[["operations"]][["reauth_scopes"]])
+    expect_false(owner[["operations"]][["force_oidc_reauth"]])
+  })
+})

@@ -335,35 +335,13 @@ module_refresh_controller <- function(
         now + proactive_refresh_failure_delay(failure_count, retry_after),
         failure_count
       )
-      retired_token <- values[["token"]]
-      retired_targets <- values[["targets"]][["tokens"]]
-      if (!refresh_credential_retryable(error)) {
-        retained <- values[["token"]]
-        retained@refresh_token <- NA_character_
-        operations[["retired_refresh_snapshot"]] <- retained
-        values[["token"]] <- retained
-      }
-      expired <- module_authorization_expired(
-        values,
+      keep_targets <- hooks[["fail_refresh"]](
+        error,
+        target,
+        async,
         indefinite_session,
         reauth_after_seconds
       )
-      if (expired) {
-        operations[["force_oidc_reauth"]] <- provider_uses_oidc(client@provider)
-      }
-      keep_targets <- !expired &&
-        !is.null(target) &&
-        refresh_credential_retryable(error)
-      if (!indefinite_session && !keep_targets) {
-        values[["token"]] <- NULL
-        values[["targets"]] <- NULL
-        hooks[["retire"]](retired_token, retired_targets)
-      }
-      if (!keep_targets) {
-        values[["token_stale"]] <- indefinite_session
-        phase <- if (async) "async_token_refresh" else "sync_token_refresh"
-        hooks[["set_error"]]("token_refresh_error", error, phase = phase)
-      }
       hooks[["finish"]](operation, "refresh")
       try(
         audit_event(
@@ -473,46 +451,20 @@ module_refresh_controller <- function(
         },
         error = fail
       )
-      if (!is.null(target_request)) {
-        committed <- tryCatch(
+      committed <- if (!is.null(target_request)) {
+        tryCatch(
           token_target_commit(client, primary, bundle, fresh, target_request),
           error = fail
         )
-        values[["targets"]] <- committed[["targets"]]
-        values[["token"]] <- committed[["token"]]
-        operations[["target_limits"]] <- committed[["targets"]][["limits"]]
-        operations[[
-          "last_authorized_scopes"
-        ]] <- token_target_authorization_scopes(
-          client,
-          operations[["target_limits"]]
-        )
-      } else {
-        values[["token"]] <- fresh
-        operations[["last_authorized_scope_narrowed"]] <- !is.null(
-          scope_request
-        )
-        operations[["last_authorized_scopes"]] <- authorization_retained_scopes(
-          client,
-          fresh,
-          retained_scopes
-        )
-        operations[[
-          "last_authorized_extra_scopes"
-        ]] <- authorization_extra_scopes(
-          client,
-          fresh
-        )
       }
+      hooks[["accept_refresh"]](
+        fresh,
+        committed,
+        target,
+        !is.null(scope_request),
+        retained_scopes
+      )
       accepted <- TRUE
-      hooks[["set_error"]](NULL)
-      # A successful secondary acquisition does not renew the primary token
-      # exposed through the module's compatibility interface.
-      primary_expiry <- values[["token"]]@expires_at
-      values[["token_stale"]] <- !is.null(target) &&
-        is.finite(primary_expiry) &&
-        primary_expiry <= as.numeric(Sys.time())
-      values[["reauth_triggered"]] <- FALSE
       now <- as.numeric(Sys.time())
       values[["refresh_last_success_at"]] <- now
       values[["refresh_success_generation"]] <- values[[

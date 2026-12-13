@@ -341,7 +341,164 @@ module_authorization_lifecycle <- function(
     # after a later authentication-age or access-token expiry.
     auth_operations[["reauth_scopes"]] <- NULL
     auth_operations[["reauth_extra_scopes"]] <- NULL
+    .set_error(NULL)
+    values[["token_stale"]] <- FALSE
     invisible(NULL)
+  }
+
+  # Retire credentials after a failed refresh
+  #
+  # Keep independently usable targets on retryable failures. Never reuse a
+  # refresh token after an uncertain rotation.
+  #
+  # @param error Refresh failure.
+  # @param target Requested target or NULL.
+  # @param async Whether this refresh used a worker.
+  # @param indefinite_session Whether the session can retain stale credentials.
+  # @param reauth_after_seconds Maximum login age or NULL.
+  # @return Whether the targets were retained.
+  fail_refresh <- function(
+    error,
+    target,
+    async,
+    indefinite_session,
+    reauth_after_seconds
+  ) {
+    retired_token <- values[["token"]]
+    retired_targets <- values[["targets"]][["tokens"]]
+    retryable <- refresh_credential_retryable(error)
+    if (!retryable) {
+      retained <- retired_token
+      retained@refresh_token <- NA_character_
+      auth_operations[["retired_refresh_snapshot"]] <- retained
+      values[["token"]] <- retained
+    }
+    expired <- module_authorization_expired(
+      values,
+      indefinite_session,
+      reauth_after_seconds
+    )
+    if (expired) {
+      auth_operations[["force_oidc_reauth"]] <- provider_uses_oidc(
+        client@provider
+      )
+    }
+    keep_targets <- !expired &&
+      !is.null(target) &&
+      retryable
+    if (!indefinite_session && !keep_targets) {
+      values[["token"]] <- NULL
+      values[["targets"]] <- NULL
+      .revoke_automatically_retired_credentials(retired_token, retired_targets)
+    }
+    if (!keep_targets) {
+      values[["token_stale"]] <- indefinite_session
+      phase <- if (async) "async_token_refresh" else "sync_token_refresh"
+      .set_error("token_refresh_error", error, phase = phase)
+    }
+    keep_targets
+  }
+
+  # Install a successful refresh
+  #
+  # Update permissions with the token while preserving the original interactive
+  # login time.
+  #
+  # @param fresh Validated refresh result.
+  # @param committed Committed token bundle for a target, or NULL.
+  # @param target Requested resource or NULL.
+  # @param narrowed Whether refresh requested narrower permissions.
+  # @param retained_scopes Permissions retained from the current authorization.
+  # @return No return value.
+  accept_refresh <- function(
+    fresh,
+    committed,
+    target,
+    narrowed,
+    retained_scopes
+  ) {
+    if (!is.null(committed)) {
+      values[["targets"]] <- committed[["targets"]]
+      values[["token"]] <- committed[["token"]]
+      auth_operations[["target_limits"]] <- committed[["targets"]][["limits"]]
+      auth_operations[[
+        "last_authorized_scopes"
+      ]] <- token_target_authorization_scopes(
+        client,
+        auth_operations[["target_limits"]]
+      )
+    } else {
+      values[["token"]] <- fresh
+      auth_operations[["last_authorized_scope_narrowed"]] <- narrowed
+      auth_operations[[
+        "last_authorized_scopes"
+      ]] <- authorization_retained_scopes(
+        client,
+        fresh,
+        retained_scopes
+      )
+      auth_operations[[
+        "last_authorized_extra_scopes"
+      ]] <- authorization_extra_scopes(
+        client,
+        fresh
+      )
+    }
+    .set_error(NULL)
+    # A successful secondary acquisition does not renew the primary token
+    # exposed through the module's compatibility interface.
+    primary_expiry <- values[["token"]]@expires_at
+    values[["token_stale"]] <- !is.null(target) &&
+      is.finite(primary_expiry) &&
+      primary_expiry <= as.numeric(Sys.time())
+    values[["reauth_triggered"]] <- FALSE
+  }
+
+  # End the current authorization
+  #
+  # Forget the permission history and invalidate outstanding work before provider
+  # cleanup.
+  #
+  # @return No return value.
+  logout <- function() {
+    auth_operations[["reauth_scopes"]] <- NULL
+    auth_operations[["reauth_extra_scopes"]] <- NULL
+    auth_operations[["last_authorized_scopes"]] <- NULL
+    auth_operations[["last_authorized_extra_scopes"]] <- NULL
+    auth_operations[["last_authorized_scope_narrowed"]] <- NULL
+    auth_operations[["target_limits"]] <- NULL
+    .advance_auth_epoch()
+    auth_operations[["force_oidc_reauth"]] <- FALSE
+    values[["token"]] <- NULL
+    .set_error("logged_out")
+    values[["token_stale"]] <- FALSE
+  }
+
+  # Start a replacement authorization
+  #
+  # Retain the requested permission limits while clearing the local credentials.
+  #
+  # @param target_limits Limits for each resource.
+  # @param requested_scopes Requested replacement scopes.
+  # @param extra_scopes Additional accepted scopes.
+  # @param force_oidc_reauth Whether to require a fresh interactive login.
+  # @return No return value.
+  reauthorize <- function(
+    target_limits,
+    requested_scopes,
+    extra_scopes,
+    force_oidc_reauth
+  ) {
+    auth_operations[["target_limits"]] <- target_limits
+    auth_operations[["reauth_scopes"]] <- requested_scopes
+    auth_operations[["reauth_extra_scopes"]] <- extra_scopes
+    auth_operations[["no_revoke_before_epoch"]] <- auth_operations[["epoch"]]
+    .advance_auth_epoch()
+    values[["token"]] <- NULL
+    values[["token_stale"]] <- FALSE
+    values[["auth_started_at"]] <- NA_real_
+    .set_error(NULL)
+    auth_operations[["force_oidc_reauth"]] <- force_oidc_reauth
   }
 
   # Both the expiry observer and a late refresh can retire a token.
@@ -394,8 +551,11 @@ module_authorization_lifecycle <- function(
     discard = .revoke_stale_credentials,
     accept = .accept_login_token,
     retain_policy = .retain_reauthorization_policy,
+    logout = logout,
+    reauthorize = reauthorize,
     expire = expire,
-    retire = .revoke_automatically_retired_credentials,
+    accept_refresh = accept_refresh,
+    fail_refresh = fail_refresh,
     set_error = .set_error
   )
 }

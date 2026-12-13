@@ -146,8 +146,6 @@ module_code_callback <- function(
           operation_epoch = login_operation[["epoch"]],
           shiny_session = shiny_session
         )
-        hooks[["set_error"]](NULL)
-        values[["token_stale"]] <- FALSE
         browser[["clear"]]()
         # Immediately re-issue a fresh browser token so that
         # subsequent manual logins can redirect on the first click.

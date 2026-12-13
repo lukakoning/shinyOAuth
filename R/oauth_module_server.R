@@ -1061,12 +1061,6 @@ oauth_module_server_impl <- function(
     # @return No return value; clears module auth state, rotates the browser
     #   token, and emits logout side effects.
     values[["logout"]] <- function(reason = "manual_logout") {
-      auth_operations[["reauth_scopes"]] <- NULL
-      auth_operations[["reauth_extra_scopes"]] <- NULL
-      auth_operations[["last_authorized_scopes"]] <- NULL
-      auth_operations[["last_authorized_extra_scopes"]] <- NULL
-      auth_operations[["last_authorized_scope_narrowed"]] <- NULL
-      auth_operations[["target_limits"]] <- NULL
       logout_shiny_session <- capture_shiny_session_context(is_async = FALSE)
       logout_async_shiny_session <- if (isTRUE(async)) {
         capture_shiny_session_context(is_async = TRUE)
@@ -1081,11 +1075,7 @@ oauth_module_server_impl <- function(
             # Invalidate local access before attempting provider cleanup.
             tok <- values[["token"]]
             secondary <- values[["targets"]][["tokens"]]
-            .advance_auth_epoch()
-            auth_operations[["force_oidc_reauth"]] <- FALSE
-            values[["token"]] <- NULL
-            .set_error("logged_out")
-            values[["token_stale"]] <- FALSE
+            lifecycle[["logout"]]()
             browser_controller[["clear"]]()
             # A later manual login still needs a fresh browser binding.
             browser_controller[["set"]]()

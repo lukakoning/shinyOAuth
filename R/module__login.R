@@ -469,16 +469,12 @@ module_login_controller <- function(
         max_age = if (force_oidc_reauth) 0 else NULL
       )
     }
-    auth_operations[["target_limits"]] <- target_limits
-    auth_operations[["reauth_scopes"]] <- requested_scopes
-    auth_operations[["reauth_extra_scopes"]] <- extra_scopes
-    auth_operations[["no_revoke_before_epoch"]] <- auth_operations[["epoch"]]
-    lifecycle[["advance"]]()
-    values[["token"]] <- NULL
-    values[["token_stale"]] <- FALSE
-    values[["auth_started_at"]] <- NA_real_
-    lifecycle[["set_error"]](NULL)
-    auth_operations[["force_oidc_reauth"]] <- force_oidc_reauth
+    lifecycle[["reauthorize"]](
+      target_limits,
+      requested_scopes,
+      extra_scopes,
+      force_oidc_reauth
+    )
     browser_controller[["clear"]]()
     .request_login()
   }
