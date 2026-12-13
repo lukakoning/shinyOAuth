@@ -235,16 +235,7 @@ provider_from_discovery <- function(
   issuer_match = "url",
   id_token_profile = "oidc",
   jwks_host_issuer_match = TRUE,
-  id_token_allowed_algs = c(
-    "RS256",
-    "RS384",
-    "RS512",
-    "ES256",
-    "ES384",
-    "ES512",
-    "Ed25519",
-    "EdDSA"
-  ),
+  id_token_allowed_algs = default_id_token_algorithms,
   allowed_algs = NULL,
   .oauth_only,
   .revocation_default = "client_secret_basic"

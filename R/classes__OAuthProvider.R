@@ -7,6 +7,21 @@
 
 ## 1.1 Class definition --------------------------------------------------------
 
+# Nonce use, ID token requirements and validation share this S7 default.
+oidc_issuer_default <- quote(
+  is_valid_string(issuer) && isTRUE(infer_oidc_from_issuer)
+)
+default_id_token_algorithms <- c(
+  "RS256",
+  "RS384",
+  "RS512",
+  "ES256",
+  "ES384",
+  "ES512",
+  "Ed25519",
+  "EdDSA"
+)
+
 #' OAuthProvider S7 class
 #'
 #' @description
@@ -411,7 +426,7 @@ OAuthProvider <- S7::new_class(
     pkce_method = S7::new_property(S7::class_character, default = "S256"),
     use_nonce = S7::new_property(
       S7::class_logical,
-      default = quote(is_valid_string(issuer) && isTRUE(infer_oidc_from_issuer))
+      default = oidc_issuer_default
     ),
     userinfo_url = S7::new_property(
       S7::class_character,
@@ -440,11 +455,11 @@ OAuthProvider <- S7::new_class(
     ),
     id_token_required = S7::new_property(
       S7::class_logical,
-      default = quote(is_valid_string(issuer) && isTRUE(infer_oidc_from_issuer))
+      default = oidc_issuer_default
     ),
     id_token_validation = S7::new_property(
       S7::class_logical,
-      default = quote(is_valid_string(issuer) && isTRUE(infer_oidc_from_issuer))
+      default = oidc_issuer_default
     ),
     id_token_at_hash_required = S7::new_property(
       S7::class_logical,
@@ -1006,37 +1021,14 @@ oauth_provider <- function(
   )
   token_auth_style <- normalize_token_auth_style(token_auth_style)
 
-  # Normalize and validate allowed_algs
-  if (is.null(allowed_algs)) {
-    allowed_algs <- c(
-      "RS256",
-      "RS384",
-      "RS512",
-      "ES256",
-      "ES384",
-      "ES512",
-      "Ed25519",
-      "EdDSA"
-    )
-  }
-  allowed_algs <- toupper(allowed_algs)
+  allowed_algs <- toupper(allowed_algs %||% default_id_token_algorithms)
 
   jwks_host_allow_only <- normalize_jwks_host_pin(
     jwks_host_allow_only,
     err_input
   )
 
-  if (!is_scalar_logical(infer_oidc_from_issuer)) {
-    err_input("`infer_oidc_from_issuer` must be a single non-NA logical.")
-  }
-
   has_issuer <- is_valid_string(issuer)
-  uses_oidc <- has_issuer && isTRUE(infer_oidc_from_issuer)
-  use_nonce <- use_nonce %||% uses_oidc
-  id_token_required <- id_token_required %||% uses_oidc
-  id_token_validation <- id_token_validation %||% uses_oidc
-  jwks_host_issuer_match <- jwks_host_issuer_match %||%
-    (has_issuer && (isTRUE(id_token_validation) || isTRUE(id_token_required)))
 
   # Default to Bearer for all providers. If an OAuthClient later enables DPoP
   # via dpop_private_key, shinyOAuth also accepts token_type = DPoP
@@ -1075,17 +1067,11 @@ oauth_provider <- function(
     }
   }
 
-  # Infer sensible defaults for userinfo-related flags when not provided
-  has_ui <- is_valid_string(userinfo_url) && is_ok_host(userinfo_url)
-  if (is.null(userinfo_required)) {
-    userinfo_required <- isTRUE(has_ui)
-  }
-  if (is.null(userinfo_id_token_match)) {
-    userinfo_id_token_match <- isTRUE(has_ui) &&
-      (isTRUE(id_token_validation) || isTRUE(use_nonce))
-  }
+  # Automatic profile retrieval is specific to the convenience constructor.
+  userinfo_required <- userinfo_required %||%
+    (is_valid_string(userinfo_url) && is_ok_host(userinfo_url))
 
-  OAuthProvider(
+  args <- list(
     name = name,
     token_target_mode = token_target_mode,
     auth_url = auth_url,
@@ -1115,7 +1101,9 @@ oauth_provider <- function(
     jwks_cache = jwks_cache,
     jwks_pins = jwks_pins,
     jwks_pin_mode = jwks_pin_mode,
-    jwks_host_issuer_match = isTRUE(jwks_host_issuer_match),
+    jwks_host_issuer_match = if (!is.null(jwks_host_issuer_match)) {
+      isTRUE(jwks_host_issuer_match)
+    },
     jwks_host_allow_only = jwks_host_allow_only,
     id_token_allowed_algs = allowed_algs,
     userinfo_allowed_algs = userinfo_allowed_algs,
@@ -1154,6 +1142,12 @@ oauth_provider <- function(
       mtls_client_certificate_bound_access_tokens
     )
   )
+  # Omit only the nullable policy flags. S7 derives the dependent defaults
+  # from the final values, including explicit FALSE overrides. Other NULL
+  # arguments (for example jwks_cache) keep their original meaning.
+  omitted <- vapply(args[nullable_flags], is.null, logical(1))
+  args[nullable_flags[omitted]] <- NULL
+  do.call(OAuthProvider, args, quote = TRUE)
 }
 # 3 Provider helpers -----------------------------------------------------------
 
