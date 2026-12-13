@@ -301,8 +301,8 @@ exchange_refresh_token <- function(
                 token@id_token_validated
               )
             }
-            ui <- fetch_userinfo(
-              oauth_client = oauth_client,
+            ui <- get_userinfo(
+              client = oauth_client,
               token = userinfo_token,
               shiny_session = shiny_session
             )

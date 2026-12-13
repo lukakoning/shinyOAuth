@@ -336,8 +336,8 @@ complete_authorization <- function(
       # initial sender-constraint check and the first automatic userinfo call.
 
       if (isTRUE(oauth_client@provider@userinfo_required)) {
-        userinfo <- fetch_userinfo(
-          oauth_client = oauth_client,
+        userinfo <- get_userinfo(
+          client = oauth_client,
           token = token,
           shiny_session = shiny_session
         )

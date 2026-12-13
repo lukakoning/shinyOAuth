@@ -128,7 +128,7 @@ test_that("JSON and signed JWT UserInfo preserve types through claim policy", {
         make_signed_userinfo_json(json, key, "type-parity")
       }
       cli@claims <- list(userinfo = list(role = list(value = value)))
-      ui <- shinyOAuth:::fetch_userinfo(cli, "synthetic-token")
+      ui <- shinyOAuth::get_userinfo(cli, "synthetic-token")
       expected <- jsonlite::fromJSON(
         json,
         simplifyVector = content_type == "application/json"
@@ -138,7 +138,7 @@ test_that("JSON and signed JWT UserInfo preserve types through claim policy", {
       cli@claims <- list(userinfo = list(role = list(value = "staff")))
       if (is.list(value)) {
         expect_error(
-          shinyOAuth:::fetch_userinfo(cli, "synthetic-token"),
+          shinyOAuth::get_userinfo(cli, "synthetic-token"),
           class = "shinyOAuth_userinfo_error"
         )
       }

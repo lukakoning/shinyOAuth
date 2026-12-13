@@ -1,12 +1,4 @@
-# This file contains the helpers that fetch UserInfo responses and validate
-# signed UserInfo results
-# The UserInfo endpoint returns profile data about the signed-in user
-# Used for fetching that profile data and verifying it when a provider signs
-# it
-
-# 1 UserInfo methods -----------------------------------------------------------
-
-## 1.1 Fetch and parse userinfo ------------------------------------------------
+# 1 Fetch a user profile -------------------------------------------------------
 
 #' Fetch a user's profile (UserInfo)
 #'
@@ -77,24 +69,6 @@ get_userinfo <- function(
     "client",
     "oauth_client"
   )
-  fetch_userinfo(
-    oauth_client,
-    token,
-    token_type = token_type,
-    shiny_session = shiny_session
-  )
-}
-
-# Login and refresh validate requested claims before JSON simplification can
-# erase the distinction between a scalar and a single-element array.
-fetch_userinfo <- function(
-  oauth_client,
-  token,
-  token_type = NULL,
-  shiny_session = NULL
-) {
-  # Type checks/helpers --------------------------------------------------------
-
   S7::check_is_S7(oauth_client, OAuthClient)
 
   baseline_token <- NULL

@@ -440,7 +440,7 @@ for (scope in c("read write", "admin", "write")) {
     userinfo <- 0L
     local_mocked_bindings(
       req_with_retry = function(req, ...) narrowing_response(req, scope),
-      fetch_userinfo = function(...) {
+      get_userinfo = function(...) {
         userinfo <<- userinfo + 1L
         list()
       }

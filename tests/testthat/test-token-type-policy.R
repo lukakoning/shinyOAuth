@@ -131,12 +131,7 @@ test_that("callback rejects missing token_type before DPoP userinfo", {
           expires_in = 5
         )
       },
-      fetch_userinfo = function(
-        oauth_client,
-        token,
-        token_type = NULL,
-        shiny_session = NULL
-      ) {
+      get_userinfo = function(token, ...) {
         seen[["token_type"]] <- token@token_type
         list(sub = "user-1")
       },
@@ -250,12 +245,7 @@ test_that("refresh rejects missing token_type before DPoP userinfo", {
         )
       )
     },
-    fetch_userinfo = function(
-      oauth_client,
-      token,
-      token_type = NULL,
-      shiny_session = NULL
-    ) {
+    get_userinfo = function(token, ...) {
       seen[["token_type"]] <- token@token_type
       list(sub = "user-1")
     },
@@ -425,7 +415,7 @@ test_that("handle_callback validates token_type before fetching userinfo", {
       swap_code_for_token_set = function(client, code, code_verifier, ...) {
         list(access_token = "t", token_type = "DPoP", expires_in = 5)
       },
-      fetch_userinfo = function(oauth_client, token, ...) {
+      get_userinfo = function(...) {
         stop("userinfo should not be fetched")
       },
       .package = "shinyOAuth",
