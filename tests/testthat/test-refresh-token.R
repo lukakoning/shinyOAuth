@@ -57,7 +57,12 @@ test_that("refresh_token success updates tokens and preserves when not rotated",
       NULL
     }
   )
-  rotated <- refresh_token(cli, paired_token(t), async = FALSE, introspect = FALSE)
+  rotated <- refresh_token(
+    cli,
+    paired_token(t),
+    async = FALSE,
+    introspect = FALSE
+  )
   expect_true(S7::S7_inherits(rotated, paired_token))
   expect_identical(rotated@refresh_token, "new_rt")
 
@@ -2173,5 +2178,29 @@ test_that("refresh_token errors when provider returns reduced scope (strict)", {
     refresh_token(cli, t, async = FALSE, introspect = FALSE),
     regexp = "email",
     class = "shinyOAuth_token_error"
+  )
+})
+
+test_that("a refresh rejection needs specific evidence before retry", {
+  expect_equal(refresh_error_outcome("invalid_grant", FALSE, FALSE), "rejected")
+  expect_equal(
+    refresh_error_outcome("invalid_scope", FALSE, FALSE),
+    "not_consumed"
+  )
+  for (code in list(
+    NULL,
+    "server_error",
+    "use_dpop_nonce",
+    "invalid_resource"
+  )) {
+    expect_equal(refresh_error_outcome(code, FALSE, FALSE), "possibly_consumed")
+  }
+  expect_equal(
+    refresh_error_outcome("use_dpop_nonce", TRUE, FALSE),
+    "not_consumed"
+  )
+  expect_equal(
+    refresh_error_outcome("invalid_resource", FALSE, TRUE),
+    "not_consumed"
   )
 })

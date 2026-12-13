@@ -92,12 +92,12 @@ refresh_token_impl <- function(
     token,
     scope_request
   )
-  if (!(is.logical(async) && length(async) == 1 && !is.na(async))) {
+  if (!is_scalar_logical(async)) {
     err_input("`async` must be a single non-NA logical.")
   }
   if (
     !is.null(introspect) &&
-      !(is.logical(introspect) && length(introspect) == 1 && !is.na(introspect))
+      !is_scalar_logical(introspect)
   ) {
     err_input("`introspect` must be NULL or a single non-NA logical.")
   }
@@ -164,42 +164,16 @@ refresh_token_impl <- function(
             token@id_token
           }
 
-          requested_scopes <- scope_request[["scopes"]]
-          params <- list(
-            grant_type = "refresh_token",
-            refresh_token = token@refresh_token
+          grant <- refresh_grant_parameters(
+            oauth_client,
+            token,
+            scope_request,
+            target_request
           )
-          if (client_uses_smart(oauth_client)) {
-            scopes <- smart_refresh_request_scopes(
-              oauth_client,
-              token,
-              scope_request
-            )
-            if (!is.null(scopes)) {
-              params[["scope"]] <- paste(scopes, collapse = " ")
-            }
-          } else {
-            # RFC 6749 section 6: omitting scope requests the original refresh
-            # grant, which can exceed the preceding access-token grant. Request
-            # the retained scope explicitly so omitted responses are unambiguous.
-            requested_scopes <- scope_request[["scopes"]] %||%
-              token@granted_scopes
-            if (length(requested_scopes)) {
-              params[["scope"]] <- paste(requested_scopes, collapse = " ")
-            } else {
-              requested_scopes <- NULL
-            }
-          }
-          if (!is.null(target_request)) {
-            requested_scopes <- target_request[["scopes"]]
-            params <- utils::modifyList(
-              params,
-              token_target_parameters(oauth_client, target_request)
-            )
-          }
+          requested_scopes <- grant[["scopes"]]
           request <- send_token_request(
             oauth_client,
-            params,
+            grant[["params"]],
             auth_client,
             token,
             outcome
@@ -214,33 +188,16 @@ refresh_token_impl <- function(
                 context = list(phase = "refresh_token")
               ),
               error = function(e) {
-                if (identical(e[["oauth_error"]], "invalid_grant")) {
-                  outcome[["value"]] <- "rejected"
-                } else if (
-                  (client_has_dpop(oauth_client) &&
-                    identical(e[["oauth_error"]], "use_dpop_nonce") &&
-                    resp_is_dpop_nonce_challenge(resp)) ||
-                    (!is.null(target_request) &&
-                      identical(
-                        oauth_client@provider@token_target_mode,
-                        "microsoft"
-                      ) &&
-                      identical(e[["oauth_error"]], "invalid_resource")) ||
-                    isTRUE(
-                      e[["oauth_error"]] %in%
-                        c(
-                          "invalid_request",
-                          "invalid_client",
-                          "unauthorized_client",
-                          "unsupported_grant_type",
-                          "invalid_scope",
-                          "invalid_target",
-                          "temporarily_unavailable"
-                        )
+                outcome[["value"]] <- refresh_error_outcome(
+                  e[["oauth_error"]],
+                  nonce_challenge = client_has_dpop(oauth_client) &&
+                    resp_is_dpop_nonce_challenge(resp),
+                  microsoft_target = !is.null(target_request) &&
+                    identical(
+                      oauth_client@provider@token_target_mode,
+                      "microsoft"
                     )
-                ) {
-                  outcome[["value"]] <- "not_consumed"
-                }
+                )
                 stop(e)
               }
             )
@@ -708,4 +665,97 @@ refresh_token_impl <- function(
     }),
     outcome
   )
+}
+
+
+# 4 Refresh grant and rejection policy -----------------------------------------
+
+#' Prepare the refresh grant and expected scopes
+#'
+#' Keep the scopes sent on the wire separate from the grant used to verify a
+#' response that omitted its scope.
+#'
+#' @param oauth_client Client requesting refresh.
+#' @param token Current token.
+#' @param scope_request Optional request to narrow permissions.
+#' @param target_request Optional resource and scope selection.
+#' @return Form parameters and requested scopes.
+#' @keywords internal
+#' @noRd
+refresh_grant_parameters <- function(
+  oauth_client,
+  token,
+  scope_request,
+  target_request
+) {
+  requested_scopes <- scope_request[["scopes"]]
+  params <- list(
+    grant_type = "refresh_token",
+    refresh_token = token@refresh_token
+  )
+  if (client_uses_smart(oauth_client)) {
+    scopes <- smart_refresh_request_scopes(
+      oauth_client,
+      token,
+      scope_request
+    )
+    if (!is.null(scopes)) {
+      params[["scope"]] <- paste(scopes, collapse = " ")
+    }
+  } else {
+    # RFC 6749 section 6: omitting scope requests the original refresh
+    # grant, which can exceed the preceding access-token grant. Request
+    # the retained scope explicitly so omitted responses are unambiguous.
+    requested_scopes <- scope_request[["scopes"]] %||%
+      token@granted_scopes
+    if (length(requested_scopes)) {
+      params[["scope"]] <- paste(requested_scopes, collapse = " ")
+    } else {
+      requested_scopes <- NULL
+    }
+  }
+  if (!is.null(target_request)) {
+    requested_scopes <- target_request[["scopes"]]
+    params <- utils::modifyList(
+      params,
+      token_target_parameters(oauth_client, target_request)
+    )
+  }
+  list(params = params, scopes = requested_scopes)
+}
+
+#' Classify an unsuccessful refresh response
+#'
+#' A known request rejection can leave the refresh credential usable. Unknown
+#' responses do not establish whether rotation occurred.
+#'
+#' @param code OAuth error code or NULL.
+#' @param nonce_challenge Whether this was a recognized DPoP nonce challenge.
+#' @param microsoft_target Whether the request selected a Microsoft target.
+#' @return The credential outcome for the response.
+#' @keywords internal
+#' @noRd
+refresh_error_outcome <- function(code, nonce_challenge, microsoft_target) {
+  if (identical(code, "invalid_grant")) {
+    return("rejected")
+  }
+  if (
+    (identical(code, "use_dpop_nonce") && nonce_challenge) ||
+      (identical(code, "invalid_resource") && microsoft_target) ||
+      isTRUE(
+        code %in%
+          c(
+            "invalid_request",
+            "invalid_client",
+            "unauthorized_client",
+            "unsupported_grant_type",
+            "invalid_scope",
+            "invalid_target",
+            "temporarily_unavailable"
+          )
+      )
+  ) {
+    return("not_consumed")
+  }
+  "possibly_consumed"
 }
