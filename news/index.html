@@ -46,17 +46,34 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="shinyoauth-development-version">shinyOAuth (development version)<a class="anchor" aria-label="anchor" href="#shinyoauth-development-version"></a></h2>
-<ul><li><p>A managed <code>$request(refresh = TRUE)</code> no longer reruns its Shiny observer when it refreshes a token. This could send the same write twice.</p></li>
-<li><p>Fixed a case where an HTTP 400 response from an API could cause the same DPoP POST request to be sent twice. Duplicate <code>DPoP-Nonce</code> headers no longer trigger a retry or replace the saved nonce.</p></li>
-<li><p><code><a href="../reference/oauth_provider_oidc.html">oauth_provider_oidc()</a></code> now joins the base URL and endpoint paths with one slash. A missing slash could send a request to the wrong host or tenant. Keep queries and fragments out of <code>base_url</code>.</p></li>
-<li><p>With <code>reauth_after_seconds</code>, OpenID Connect still requires a fresh login after a denied sign-in or a refresh failure at the login deadline.</p></li>
-<li><p>Managed connections now require a new sign-in if a provider returns a malformed replacement refresh token. If the provider omits the replacement, the existing token stays in use.</p></li>
-<li><p>Printed clients and tokens now hide SMART scope filters that can contain patient identifiers. Detailed OpenTelemetry traces hide them too.</p></li>
-<li><p>Managed sign-ins, connection checks, and token refreshes do less repeated work. In apps where many users have saved connections, checking one user’s connections is also faster. Connections still check the current redirect host policy and configured TLS files when read.</p></li>
-<li><p>Authenticated API requests now support redacted header values set when building a request with httr2 1.4.0. If a header secret is no longer available, the error tells you to re-create the request. Printing an httr2 request now hides DPoP proofs and access tokens. shinyOAuth requires httr2 1.2.0 or later.</p></li>
-<li><p>shinyOAuth now rejects <code><a href="https://httr2.r-lib.org/reference/obfuscate.html" class="external-link">httr2::obfuscated()</a></code> headers on older httr2 versions that would send the encoded text unchanged.</p></li>
-<li><p>Form-encoded token responses and SMART launch queries preserve literal quotes in parameter values across supported httr2 versions.</p></li>
-<li><p><code><a href="../reference/check_oauth21.html">check_oauth21()</a></code> and the advanced security guide now point to the published standard for JWT client authentication (RFC 10070).</p></li>
+<ul><li>
+<p>API requests</p>
+<ul><li>shinyOAuth now requires httr2 1.2.0 or later and supports redacted headers in httr2 1.4.0. If a header secret is no longer available, the error tells you to re-create the request.</li>
+<li>Printed httr2 requests now hide access tokens and DPoP proofs.</li>
+<li>API requests now reject <code><a href="https://httr2.r-lib.org/reference/obfuscate.html" class="external-link">httr2::obfuscated()</a></code> headers on older httr2 versions that would send the encoded text unchanged.</li>
+<li>Refreshing a token during a managed <code>$request(refresh = TRUE)</code> no longer reruns the calling Shiny observer. Previously, the observer could send the same write twice.</li>
+<li>An HTTP 400 response from an API no longer triggers a DPoP nonce retry that could send the same POST request twice.</li>
+<li>shinyOAuth now recognizes a DPoP nonce challenge even if the API sends a Bearer challenge first in a separate <code>WWW-Authenticate</code> header. Duplicate <code>DPoP-Nonce</code> headers no longer trigger a retry or replace the saved nonce.</li>
+</ul></li>
+<li>
+<p>Sign-in and connections</p>
+<ul><li>With <code>reauth_after_seconds</code>, OpenID Connect still requires a fresh login after a denied sign-in or a refresh failure at the deadline.</li>
+<li>Managed connections now require a new sign-in if a provider returns a malformed replacement refresh token. If the provider omits the replacement, the existing token stays in use.</li>
+<li>Checking saved connections is faster in apps with many users. Managed sign-ins and token refreshes also do less repeated work. shinyOAuth still checks the redirect host policy and configured TLS files when reading a connection.</li>
+<li>Form-encoded token responses now preserve literal quotes in parameter values across supported httr2 versions.</li>
+</ul></li>
+<li>
+<p>Provider settings</p>
+<ul><li>
+<code><a href="../reference/oauth_provider_oidc.html">oauth_provider_oidc()</a></code> now joins the base URL and endpoint paths with one slash. A missing slash could send a request to the wrong host or tenant. <code>base_url</code> can no longer include a query or fragment.</li>
+<li>
+<code><a href="../reference/check_oauth21.html">check_oauth21()</a></code> and the advanced security guide now point to RFC 10070 for JWT client authentication.</li>
+</ul></li>
+<li>
+<p>SMART on FHIR</p>
+<ul><li>Printed clients, tokens and detailed OpenTelemetry traces now hide SMART scope filters because they can contain patient identifiers.</li>
+<li>SMART launch queries now preserve literal quotes in the <code>launch</code> parameter.</li>
+</ul></li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.9.0" id="shinyoauth-090">shinyOAuth 0.9.0<a class="anchor" aria-label="anchor" href="#shinyoauth-090"></a></h2><p class="text-muted">CRAN release: 2026-12-02</p>
