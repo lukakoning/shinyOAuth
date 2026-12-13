@@ -76,6 +76,7 @@ testthat::test_that("proactive refresh keeps session alive with short-lived toke
   )
 
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     # Track refresh events via counter
     refresh_count <- shiny::reactiveVal(0L)
     userinfo_probe <- shiny::reactiveVal(list(

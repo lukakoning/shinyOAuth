@@ -158,6 +158,7 @@ testthat::test_that("authenticated flips FALSE after reauth_after_seconds in rea
   )
 
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     auth <- shinyOAuth::oauth_module_server(
       "auth",
       client,
@@ -337,6 +338,7 @@ testthat::test_that("authenticated flips FALSE after actual token expiry (short-
   )
 
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     auth <- shinyOAuth::oauth_module_server(
       "auth",
       client,

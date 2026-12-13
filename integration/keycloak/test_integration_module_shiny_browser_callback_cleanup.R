@@ -39,6 +39,7 @@ testthat::test_that("browser callback cleanup removes OAuth parameters from URL 
     shiny::verbatimTextOutput("auth_state")
   )
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     auth <- shinyOAuth::oauth_module_server("auth", client)
     output[["auth_state"]] <- shiny::renderText({
       paste(
