@@ -177,45 +177,9 @@ connection_manager_logins <- function(
     # exact context was verified above; recover its original server-side types.
     context <- state[["pending"]][[context[["transaction"]]]][["context"]]
     client <- client_for(context[["client"]], check = FALSE)
-    if (
-      !token_targets_configured(client) &&
-        (!is.null(context[["requested_scopes"]]) ||
-          !is.null(context[["accepted_extra_scopes"]]))
-    ) {
-      validate_refresh_scope_grant(
-        client,
-        token@granted_scopes,
-        list(
-          scopes = context[["requested_scopes"]],
-          required_scopes = client@required_scopes,
-          accepted_extra_scopes = context[["accepted_extra_scopes"]]
-        )
-      )
-    }
-    connection_credential_prune(manager)
-    if (
-      connection_credential_unusable(
-        manager,
-        connection_credential_keys(manager, client, token)
-      )
-    ) {
-      err_token(
-        "Authorization returned a credential already retired by this manager"
-      )
-    }
-    id <- random_urlsafe(32L)
-    targets <- token_target_bundle(client, token, context[["target_limits"]])
-    authorization_scopes <- if (is.null(targets)) {
-      authorization_retained_scopes(
-        client,
-        token,
-        context[["requested_scopes"]] %||% effective_client_scopes(client)
-      )
-    } else {
-      NULL
-    }
-    narrowed <- !is.null(context[["requested_scopes"]]) ||
-      !is.null(context[["accepted_extra_scopes"]])
+    grant <- prepare_connection_grant(manager, client, token, context)
+    id <- grant[["id"]]
+    targets <- grant[["targets"]]
     sealed <- connection_credentials_seal(
       token,
       owner[["id"]],
@@ -223,9 +187,9 @@ connection_manager_logins <- function(
       client,
       manager[["keys"]][["credentials"]],
       authenticated_at,
-      refresh_scope_narrowed = narrowed,
+      refresh_scope_narrowed = grant[["narrowed"]],
       targets = targets,
-      authorization_scopes = authorization_scopes,
+      authorization_scopes = grant[["scopes"]],
       checked_fingerprint = context[["fingerprint"]]
     )
     # Recheck live policy before committing the sealed credentials.
@@ -256,9 +220,9 @@ connection_manager_logins <- function(
     }
     connection_credential_track(manager, record, token, targets)
     state[["authorization_metadata"]][[id]] <- list(
-      scopes = authorization_scopes %||% token@granted_scopes,
+      scopes = grant[["scopes"]] %||% token@granted_scopes,
       extra_scopes = authorization_extra_scopes(client, token),
-      scope_narrowed = narrowed,
+      scope_narrowed = grant[["narrowed"]],
       target_limits = targets[["limits"]],
       expires_at = record[["expires_at"]],
       replaces_connection_id = context[["replaces_connection_id"]]
@@ -520,5 +484,63 @@ connection_replacement_limits <- function(record, metadata) {
     scopes = scopes,
     extra_scopes = extra_scopes,
     target_limits = limits
+  )
+}
+
+#' Determine which permissions to retain for a new connection
+#'
+#' Check the grant against the replacement limits and the manager's retired
+#' credentials. Compute the scope and target limits once for sealing and
+#' storage.
+#'
+#' @param manager Manager tracking retired credentials.
+#' @param client Registered client for this grant.
+#' @param token Newly issued token.
+#' @param context Verified server-side login context.
+#' @return A fresh connection ID, target bundle, retained scopes and narrowing
+#'   flag.
+#' @keywords internal
+#' @noRd
+prepare_connection_grant <- function(manager, client, token, context) {
+  narrowed <- !is.null(context[["requested_scopes"]]) ||
+    !is.null(context[["accepted_extra_scopes"]])
+  if (!token_targets_configured(client) && narrowed) {
+    validate_refresh_scope_grant(
+      client,
+      token@granted_scopes,
+      list(
+        scopes = context[["requested_scopes"]],
+        required_scopes = client@required_scopes,
+        accepted_extra_scopes = context[["accepted_extra_scopes"]]
+      )
+    )
+  }
+  connection_credential_prune(manager)
+  if (
+    connection_credential_unusable(
+      manager,
+      connection_credential_keys(manager, client, token)
+    )
+  ) {
+    err_token(
+      "Authorization returned a credential already retired by this manager"
+    )
+  }
+  id <- random_urlsafe(32L)
+  targets <- token_target_bundle(client, token, context[["target_limits"]])
+  authorization_scopes <- if (is.null(targets)) {
+    authorization_retained_scopes(
+      client,
+      token,
+      context[["requested_scopes"]] %||% effective_client_scopes(client)
+    )
+  } else {
+    NULL
+  }
+  list(
+    id = id,
+    targets = targets,
+    scopes = authorization_scopes,
+    narrowed = narrowed
   )
 }
