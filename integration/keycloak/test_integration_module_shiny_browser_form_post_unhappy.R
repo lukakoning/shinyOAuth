@@ -102,7 +102,7 @@ if (!exists("keycloak_follow_callback_rejection", mode = "function")) {
           call. = FALSE
         )
       }
-      source("integration/keycloak/helper-keycloak.R")
+      source("integration/keycloak/helper-keycloak.R", chdir = TRUE)
 
       provider <- make_provider()
       client <- shinyOAuth::oauth_client(

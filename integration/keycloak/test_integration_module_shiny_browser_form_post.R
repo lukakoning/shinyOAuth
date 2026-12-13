@@ -180,7 +180,7 @@
           call. = FALSE
         )
       }
-      source("integration/keycloak/helper-keycloak.R")
+      source("integration/keycloak/helper-keycloak.R", chdir = TRUE)
 
       if (
         !is.character(redirect_path) ||

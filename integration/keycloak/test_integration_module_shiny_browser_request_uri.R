@@ -180,7 +180,7 @@ if (!exists("keycloak_expect_callback_rejection_page", mode = "function")) {
           call. = FALSE
         )
       }
-      source("integration/keycloak/helper-keycloak.R")
+      source("integration/keycloak/helper-keycloak.R", chdir = TRUE)
 
       parsed_public_base <- httr2::url_parse(public_base_url)
       public_scheme <- tolower(as.character(
