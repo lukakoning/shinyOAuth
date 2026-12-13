@@ -34,6 +34,7 @@ make_error_callback_browser_app <- function(
   )
 
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     auth <- shinyOAuth::oauth_module_server(
       module_id,
       client,

@@ -106,6 +106,7 @@ testthat::test_that("browser callback with tampered cookie is rejected", {
   )
 
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     auth <- shinyOAuth::oauth_module_server(
       "auth",
       client,

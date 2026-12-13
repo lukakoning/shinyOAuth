@@ -98,6 +98,7 @@
   )
 
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     # auto_redirect = TRUE (default) — the module redirects immediately
     auth <- shinyOAuth::oauth_module_server(
       "auth",
