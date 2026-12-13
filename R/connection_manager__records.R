@@ -148,29 +148,7 @@ connection_manager_records <- function(manager, owner, guard, client_for) {
       clients
     )
   }
-  #' Apply current shared refresh deadlines to a cached lifecycle summary
-  #'
-  #' Cooldowns can change without changes to the record itself.
-  #' @param entry Cached record with credential digests.
-  #' @return Lifecycle summary with the earliest permitted automatic refresh.
-  #' @keywords internal
-  #' @noRd
-  paced_summary <- function(entry) {
-    summary <- entry[["summary"]]
-    credential <- entry[["keys"]][["refresh"]]
-    if (is_valid_string(credential)) {
-      target <- token_target_name(client_for(
-        summary[["stored"]][["client"]],
-        check = FALSE
-      ))
-      key <- paste0(credential, if (!is.null(target)) paste0(":", target))
-      summary[["refresh_not_before"]] <- max(
-        next_refresh[[key]] %||% 0,
-        next_refresh[[paste0("retry-after:", credential)]] %||% 0
-      )
-    }
-    summary
-  }
+
   poll <- function() {
     guard()
     prune_records()
@@ -216,7 +194,7 @@ connection_manager_records <- function(manager, owner, guard, client_for) {
               logical(1)
             ))
         ) {
-          return(paced_summary(cached))
+          return(connection_paced_summary(cached, client_for, next_refresh))
         }
         stored <- store[["read"]](owner[["id"]], id)
         if (is.null(stored)) {
@@ -261,10 +239,36 @@ connection_manager_records <- function(manager, owner, guard, client_for) {
             tracked[["secondary_access"]]
           }
         )
-        paced_summary(cache[[id]])
+        connection_paced_summary(cache[[id]], client_for, next_refresh)
       })
     )
   }
 
   list(read = read, records = records, poll = poll)
+}
+
+#' Apply current shared refresh deadlines to a cached lifecycle summary
+#'
+#' Cooldowns can change without changes to the record itself.
+#' @param entry Cached record with credential digests.
+#' @param client_for Resolve the client for a cached record.
+#' @param next_refresh Shared deadlines for each credential and target.
+#' @return Lifecycle summary with the earliest permitted automatic refresh.
+#' @keywords internal
+#' @noRd
+connection_paced_summary <- function(entry, client_for, next_refresh) {
+  summary <- entry[["summary"]]
+  credential <- entry[["keys"]][["refresh"]]
+  if (is_valid_string(credential)) {
+    target <- token_target_name(client_for(
+      summary[["stored"]][["client"]],
+      check = FALSE
+    ))
+    key <- paste0(credential, if (!is.null(target)) paste0(":", target))
+    summary[["refresh_not_before"]] <- max(
+      next_refresh[[key]] %||% 0,
+      next_refresh[[paste0("retry-after:", credential)]] %||% 0
+    )
+  }
+  summary
 }
