@@ -396,13 +396,9 @@ module_callback_handlers <- function(
         if (!is_valid_string(state)) {
           err_invalid_state("Callback missing state payload")
         }
-        # strict = TRUE makes validation failures propagate so we can reject
-        # the callback instead of surfacing an unbound provider error.
         state_was_preconsumed <- !is.null(decrypted_payload) &&
           !is.null(state_store_values)
-        consumed_state <- if (
-          !is.null(decrypted_payload) && !is.null(state_store_values)
-        ) {
+        consumed_state <- if (state_was_preconsumed) {
           cached_payload <- state_payload_revalidate(
             client,
             decrypted_payload,
@@ -410,27 +406,16 @@ module_callback_handlers <- function(
           )
           with_trace_id(
             cached_payload[["trace_id"]] %||% NULL,
-            try(
-              audit_event(
-                "error_state_consumed",
-                context = list(
-                  provider = client@provider@name %||% NA_character_,
-                  issuer = client@provider@issuer %||% NA_character_,
-                  client_id_digest = string_digest(client@client_id),
-                  state_digest = string_digest(cached_payload[["state"]])
-                )
-              ),
-              silent = TRUE
-            )
+            audit_error_state_consumed(client, cached_payload)
           )
           list(
             payload = cached_payload,
             state_store_values = state_store_values
           )
         } else {
-          consume_error_state(
+          resolve_error_callback_state(
+            client,
             state,
-            strict = TRUE,
             decrypted_payload = decrypted_payload,
             consume = FALSE
           )
@@ -471,9 +456,9 @@ module_callback_handlers <- function(
           record
         )
         if (!isTRUE(state_was_preconsumed)) {
-          consumed_state <- consume_error_state(
+          consumed_state <- resolve_error_callback_state(
+            client,
             state,
-            strict = TRUE,
             decrypted_payload = payload,
             consume = TRUE,
             managed_context = managed_context,
@@ -519,150 +504,6 @@ module_callback_handlers <- function(
     }
     values[["error_uri"]] <- error_uri %||% NULL
     invisible(NULL)
-  }
-
-  # Internal helper: decrypt, validate, and consume state for an error
-  # callback. Used by `handle_error_response()` so provider error text is
-  # only trusted after state binding succeeds.
-  # @param state Encrypted callback state payload.
-  # @param strict Whether failures should be rethrown instead of converted to
-  #   `FALSE`.
-  # @param decrypted_payload Optional pre-decrypted state payload.
-  # @param consume Whether to consume the state-store entry. Use `FALSE` for
-  #   the pre-browser-token lookup and `TRUE` after browser binding succeeds.
-  # @return Consumed state bundle on success, otherwise `FALSE` when
-  #   `strict` is `FALSE`.
-  consume_error_state <- function(
-    state,
-    strict = FALSE,
-    decrypted_payload = NULL,
-    consume = TRUE,
-    managed_context = NULL,
-    expected_record = NULL
-  ) {
-    payload <- NULL
-    state_store_values <- NULL
-    consumed <- tryCatch(
-      {
-        # Decrypt and validate the state payload
-        payload <- if (is.null(decrypted_payload)) {
-          state_payload_decrypt_validate(
-            client,
-            state,
-            audit_success = FALSE
-          )
-        } else {
-          state_payload_revalidate(
-            client,
-            decrypted_payload,
-            audit_success = FALSE
-          )
-        }
-        with_trace_id(
-          payload[["trace_id"]] %||% NULL,
-          {
-            if (isTRUE(consume)) {
-              # Consume the state store entry (single-use enforcement)
-              state_store_values <- if (
-                is.null(.managed) &&
-                  !identical(client@state_transport, "reference")
-              ) {
-                state_store_get_remove(client, payload[["state"]])
-              } else {
-                state_store_consume_checked(
-                  client,
-                  payload[["state"]],
-                  expected_record = expected_record %||%
-                    state_store_get(
-                      client,
-                      payload[["state"]]
-                    ),
-                  .transaction_context = managed_context[["json"]],
-                  .transaction_context_digest = payload[[
-                    "transaction_context_digest"
-                  ]],
-                  .state_payload = payload
-                )
-              }
-
-              # Audit success using the logical state digest for correlation.
-              try(
-                audit_event(
-                  "error_state_consumed",
-                  context = list(
-                    provider = client@provider@name %||% NA_character_,
-                    issuer = client@provider@issuer %||% NA_character_,
-                    client_id_digest = string_digest(client@client_id),
-                    state_digest = string_digest(payload[["state"]])
-                  )
-                ),
-                silent = TRUE
-              )
-            } else {
-              state_store_values <- state_store_get(
-                client,
-                payload[["state"]]
-              )
-              state_reference_verify_record(
-                client,
-                payload,
-                state_store_values
-              )
-            }
-          }
-        )
-
-        list(
-          payload = payload,
-          state_store_values = state_store_values
-        )
-      },
-      error = function(e) {
-        event_trace_id <- if (!is.null(payload)) {
-          payload[["trace_id"]] %||% NULL
-        } else {
-          tryCatch(
-            e[["trace_id"]],
-            error = function(...) NULL
-          )
-        }
-        state_digest <- if (
-          !is.null(payload) &&
-            is_valid_string(payload[["state"]])
-        ) {
-          string_digest(payload[["state"]])
-        } else {
-          string_digest(state %||% NA_character_)
-        }
-
-        # State consumption failed; always emit audit.
-        try(
-          with_trace_id(
-            event_trace_id,
-            audit_event(
-              "error_state_consumption_failed",
-              context = list(
-                provider = client@provider@name %||% NA_character_,
-                issuer = client@provider@issuer %||% NA_character_,
-                client_id_digest = string_digest(client@client_id),
-                state_digest = state_digest,
-                error_class = paste(class(e), collapse = ", "),
-                error_message = conditionMessage(e)
-              )
-            )
-          ),
-          silent = TRUE
-        )
-
-        if (isTRUE(strict)) {
-          rlang::abort(message = conditionMessage(e), parent = e)
-        }
-
-        FALSE
-      }
-    )
-
-    invisible(consumed)
   }
 
   list(

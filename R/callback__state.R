@@ -331,3 +331,162 @@ with_callback_validation <- function(
     }
   )
 }
+
+
+# 3 Handle state for provider errors -------------------------------------------
+
+#' Read or consume the state for a provider error
+#'
+#' Read the pending record before checking the binding. Revalidate it at
+#' consumption and propagate failures to the session before displaying a
+#' provider error.
+#'
+#' @param client Client that initiated the authorization.
+#' @param state State supplied with the error.
+#' @param decrypted_payload Previously decrypted state or NULL.
+#' @param consume Read the record if FALSE. Consume it only after verifying
+#'   browser and owner if TRUE.
+#' @param managed_context Verified manager context, if applicable.
+#' @param expected_record Record checked during the initial read.
+#' @return A validated payload and the corresponding store record.
+#' @keywords internal
+#' @noRd
+resolve_error_callback_state <- function(
+  client,
+  state,
+  decrypted_payload,
+  consume,
+  managed_context = NULL,
+  expected_record = NULL
+) {
+  payload <- NULL
+  state_store_values <- NULL
+  tryCatch(
+    {
+      # Decrypt and validate the state payload
+      payload <- if (is.null(decrypted_payload)) {
+        state_payload_decrypt_validate(
+          client,
+          state,
+          audit_success = FALSE
+        )
+      } else {
+        state_payload_revalidate(
+          client,
+          decrypted_payload,
+          audit_success = FALSE
+        )
+      }
+      with_trace_id(
+        payload[["trace_id"]] %||% NULL,
+        {
+          if (isTRUE(consume)) {
+            # Consume the state store entry (single-use enforcement)
+            state_store_values <- if (
+              is.null(managed_context) &&
+                !identical(client@state_transport, "reference")
+            ) {
+              state_store_get_remove(client, payload[["state"]])
+            } else {
+              state_store_consume_checked(
+                client,
+                payload[["state"]],
+                expected_record = expected_record %||%
+                  state_store_get(
+                    client,
+                    payload[["state"]]
+                  ),
+                .transaction_context = managed_context[["json"]],
+                .transaction_context_digest = payload[[
+                  "transaction_context_digest"
+                ]],
+                .state_payload = payload
+              )
+            }
+
+            audit_error_state_consumed(client, payload)
+          } else {
+            state_store_values <- state_store_get(
+              client,
+              payload[["state"]]
+            )
+            state_reference_verify_record(
+              client,
+              payload,
+              state_store_values
+            )
+          }
+        }
+      )
+
+      list(
+        payload = payload,
+        state_store_values = state_store_values
+      )
+    },
+    error = function(e) {
+      event_trace_id <- if (!is.null(payload)) {
+        payload[["trace_id"]] %||% NULL
+      } else {
+        tryCatch(
+          e[["trace_id"]],
+          error = function(...) NULL
+        )
+      }
+      state_digest <- if (
+        !is.null(payload) &&
+          is_valid_string(payload[["state"]])
+      ) {
+        string_digest(payload[["state"]])
+      } else {
+        string_digest(state %||% NA_character_)
+      }
+
+      # Record failed reads as well as failed consumption.
+      try(
+        with_trace_id(
+          event_trace_id,
+          audit_event(
+            "error_state_consumption_failed",
+            context = list(
+              provider = client@provider@name %||% NA_character_,
+              issuer = client@provider@issuer %||% NA_character_,
+              client_id_digest = string_digest(client@client_id),
+              state_digest = state_digest,
+              error_class = paste(class(e), collapse = ", "),
+              error_message = conditionMessage(e)
+            )
+          )
+        ),
+        silent = TRUE
+      )
+
+      rlang::abort(message = conditionMessage(e), parent = e)
+    }
+  )
+}
+
+#' Record consumption of an error callback
+#'
+#' Correlate a provider denial with the original login using the digest of the
+#' logical state.
+#'
+#' @param client Client that initiated the authorization.
+#' @param payload Validated state payload.
+#' @return The audit result or a suppressed audit failure.
+#' @keywords internal
+#' @noRd
+audit_error_state_consumed <- function(client, payload) {
+  try(
+    audit_event(
+      "error_state_consumed",
+      context = list(
+        provider = client@provider@name %||% NA_character_,
+        issuer = client@provider@issuer %||% NA_character_,
+        client_id_digest = string_digest(client@client_id),
+        state_digest = string_digest(payload[["state"]])
+      )
+    ),
+    silent = TRUE
+  )
+}
