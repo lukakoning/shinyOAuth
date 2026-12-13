@@ -153,3 +153,16 @@ test_that("get_userinfo audit normalizes custom selector output", {
     shinyOAuth:::string_digest("12345")
   )
 })
+
+test_that("a profile selector supplies one ID for audit and introspection", {
+  profile <- list(id = 42, sub = "oidc-user")
+  expect_identical(select_userinfo_id(function(x) x[["id"]], profile), "42")
+  for (selector in list(
+    function(x) NULL,
+    function(x) c("one", "two"),
+    function(x) "",
+    function(x) stop("unavailable")
+  )) {
+    expect_identical(select_userinfo_id(selector, profile), NA_character_)
+  }
+})

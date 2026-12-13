@@ -145,15 +145,10 @@ get_userinfo <- function(
           token = baseline_token
         )
 
-        # Emit the success audit event only after any required UserInfo / ID
-        # token subject binding has passed, and normalize selector output the
-        # same way the strict match path does.
-        subject <- normalize_userinfo_subject_value(
-          try(
-            oauth_client@provider@userinfo_id_selector(ui),
-            silent = TRUE
-          ),
-          strict = FALSE
+        # Report success only after comparing the protocol subjects.
+        subject <- select_userinfo_id(
+          oauth_client@provider@userinfo_id_selector,
+          ui
         )
         audit_userinfo_event(
           oauth_client,

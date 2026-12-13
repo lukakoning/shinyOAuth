@@ -20,28 +20,7 @@ resolve_userinfo_subject <- function(oauth_client, userinfo) {
 
   selector <- oauth_client@provider@userinfo_id_selector
   if (is.function(selector)) {
-    subject <- try(selector(userinfo), silent = TRUE)
-    if (
-      inherits(subject, "try-error") ||
-        is.null(subject) ||
-        length(subject) != 1L
-    ) {
-      return(NA_character_)
-    }
-
-    if (!is.character(subject)) {
-      subject <- try(as.character(subject), silent = TRUE)
-      if (inherits(subject, "try-error") || length(subject) != 1L) {
-        return(NA_character_)
-      }
-    }
-
-    subject <- subject[[1]]
-    if (is_valid_string(subject)) {
-      return(subject)
-    }
-
-    return(NA_character_)
+    return(select_userinfo_id(selector, userinfo))
   }
 
   subject <- userinfo[["sub"]] %||% NA_character_
@@ -52,65 +31,30 @@ resolve_userinfo_subject <- function(oauth_client, userinfo) {
   as.character(subject)[[1]]
 }
 
-#' Verify UserInfo and ID token subject consistency
+#' Read the provider-specific profile identifier
 #'
-#' Used once both the ID token and UserInfo payload are available. OIDC requires
-#' the actual `sub` claims to match; provider-specific identity selectors are
-#' reserved for application identity and audit fields.
+#' Audit and introspection accept a single identifier. A missing or invalid
+#' selector result leaves the identifier unavailable. OIDC subject comparisons
+#' always use the verified sub claim.
 #'
-#' @param oauth_client OAuth client carrying provider policy.
-#' @param userinfo UserInfo claim list.
-#' @param id_token Raw ID token string.
-#' @return Invisibly returns `TRUE` on success. Otherwise this function raises a
-#'   UserInfo error.
+#' @param selector Provider-specific UserInfo ID selector.
+#' @param userinfo Profile returned by the provider.
+#' @return A nonempty string or NA when the selector cannot provide one.
 #' @keywords internal
 #' @noRd
-normalize_userinfo_subject_value <- function(ui_val, strict = FALSE) {
-  if (inherits(ui_val, "try-error") || is.null(ui_val) || length(ui_val) == 0) {
-    if (isTRUE(strict)) {
-      err_userinfo(c(
-        "x" = "userinfo_id_selector returned no value",
-        "i" = "Expected a scalar string"
-      ))
-    }
+select_userinfo_id <- function(selector, userinfo) {
+  subject <- try(selector(userinfo), silent = TRUE)
+  if (inherits(subject, "try-error") || length(subject) != 1L) {
     return(NA_character_)
   }
-
-  if (length(ui_val) > 1) {
-    if (isTRUE(strict)) {
-      err_userinfo(c(
-        "x" = "userinfo_id_selector returned multiple values",
-        "i" = "Expected a scalar string"
-      ))
-    }
-    return(NA_character_)
-  }
-
-  if (!is.character(ui_val)) {
-    ui_val <- try(as.character(ui_val), silent = TRUE)
-    if (inherits(ui_val, "try-error")) {
-      if (isTRUE(strict)) {
-        err_userinfo(c(
-          "x" = paste(
-            "userinfo_id_selector returned a value that could not be",
-            "coerced to character"
-          ),
-          "i" = "Expected a scalar string"
-        ))
-      }
+  if (!is.character(subject)) {
+    subject <- try(as.character(subject), silent = TRUE)
+    if (inherits(subject, "try-error") || length(subject) != 1L) {
       return(NA_character_)
     }
   }
-
-  ui_sub <- ui_val[[1]]
-  if (!is_valid_string(ui_sub)) {
-    if (isTRUE(strict)) {
-      err_userinfo("Missing sub claim in id_token or invalid userinfo subject")
-    }
-    return(NA_character_)
-  }
-
-  ui_sub
+  value <- subject[[1L]]
+  if (is_valid_string(value)) value else NA_character_
 }
 
 #' Verify UserInfo and ID token subject consistency
