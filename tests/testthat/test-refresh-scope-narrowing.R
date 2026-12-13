@@ -710,3 +710,28 @@ test_that("disconnect prevents a pending narrowed grant from being installed", {
     }
   )
 })
+
+test_that("refresh preparation keeps explicit and automatic permissions distinct", {
+  record <- list(
+    client = narrowing_client(),
+    token = narrowing_token(),
+    authorization_scopes = c("read", "write"),
+    refresh_scope_narrowed = FALSE
+  )
+  automatic <- prepare_connection_refresh(record, NULL, NULL)
+  expect_identical(automatic[["source"]], record[["token"]])
+  expect_null(automatic[["scope_request"]])
+  expect_null(automatic[["target_request"]])
+
+  explicit <- prepare_connection_refresh(record, NULL, "read")
+  expect_identical(explicit[["scope_request"]][["scopes"]], "read")
+  expect_null(explicit[["target_request"]])
+
+  record[["refresh_scope_narrowed"]] <- TRUE
+  record[["token"]] <- narrowing_token("read")
+  record[["authorization_scopes"]] <- "read"
+  retained <- prepare_connection_refresh(record, NULL, NULL)
+  expect_identical(retained[["scopes"]], "read")
+  expect_identical(retained[["scope_request"]], explicit[["scope_request"]])
+  expect_error(prepare_connection_refresh(record, NULL, "write"), "covered")
+})

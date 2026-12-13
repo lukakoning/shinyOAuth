@@ -264,46 +264,23 @@ module_refresh_controller <- function(
     if (!identical(narrowed_epoch, operations[["epoch"]])) {
       narrowed <<- isTRUE(operations[["refresh_scope_narrowed"]])
     }
-    explicit_scopes <- scopes
-    accepted_extra_scopes <- NULL
-    if (is.null(target) && is.null(scopes)) {
-      policy <- automatic_refresh_policy(
-        client,
-        token,
-        narrowed,
-        operations[["last_authorized_scopes"]]
-      )
-      scopes <- policy[["scopes"]]
-      accepted_extra_scopes <- policy[["extra"]]
-    }
-    target_request <- if (!is.null(target)) {
-      token_target_refresh_request(client, target, bundle[["limits"]], scopes)
-    } else {
-      NULL
-    }
-    if (!is.null(target_request)) {
-      token <- token_target_refresh_source(
-        list(client = client, token = primary, targets = bundle),
-        target_request
-      )
-    }
-    scope_request <- if (is.null(target) && !is.null(scopes)) {
-      refresh_scope_request(
-        client,
-        token,
-        scopes,
-        accepted_extra_scopes = accepted_extra_scopes,
-        refresh_consent = authorization_refresh_consent(
-          client,
-          operations[["last_authorized_scopes"]]
-        )
-      )
-    } else {
-      NULL
-    }
+    request <- prepare_connection_refresh(
+      list(
+        client = client,
+        token = primary,
+        targets = bundle,
+        refresh_scope_narrowed = narrowed,
+        authorization_scopes = operations[["last_authorized_scopes"]]
+      ),
+      target,
+      scopes
+    )
+    token <- request[["source"]]
+    target_request <- request[["target_request"]]
+    scope_request <- request[["scope_request"]]
     pending <<- NULL
     pending_target <<- target
-    pending_scopes <<- scopes
+    pending_scopes <<- request[["scopes"]]
     deadline <- if (
       !indefinite_session && is.null(target) && is.finite(primary@expires_at)
     ) {
@@ -326,7 +303,7 @@ module_refresh_controller <- function(
         token
       )
     }
-    retained_scopes <- explicit_scopes %||%
+    retained_scopes <- scopes %||%
       operations[["last_authorized_scopes"]]
     values[["refresh_last_attempt_at"]] <- as.numeric(Sys.time())
     captured <- if (async) {
@@ -555,38 +532,16 @@ module_refresh_controller <- function(
       TRUE
     }
     result <- tryCatch(
-      {
-        if (!is.null(target_request)) {
-          refresh_token_dispatch(
-            client,
-            token,
-            async = async,
-            introspect = isTRUE(client@introspect),
-            shiny_session = captured,
-            target_request = target_request,
-            .capture_rejected = TRUE
-          )
-        } else if (is.null(scope_request)) {
-          refresh_token_dispatch(
-            client,
-            token,
-            async = async,
-            introspect = isTRUE(client@introspect),
-            shiny_session = captured,
-            .capture_rejected = TRUE
-          )
-        } else {
-          refresh_token_dispatch(
-            client,
-            token,
-            async = async,
-            introspect = isTRUE(client@introspect),
-            shiny_session = captured,
-            scope_request = scope_request,
-            .capture_rejected = TRUE
-          )
-        }
-      },
+      refresh_token_dispatch(
+        client,
+        token,
+        async = async,
+        introspect = isTRUE(client@introspect),
+        shiny_session = captured,
+        scope_request = scope_request,
+        target_request = target_request,
+        .capture_rejected = TRUE
+      ),
       error = fail
     )
     if (async) {

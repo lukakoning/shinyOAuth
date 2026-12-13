@@ -1226,48 +1226,9 @@ connection_manager_controller <- function(
     }
     # Validate before taking the refresh claim or sending any credentials.
     # After explicit narrowing, automatic calls retain the accepted grant.
-    explicit_scopes <- scopes
-    accepted_extra_scopes <- NULL
-    if (is.null(target) && is.null(scopes)) {
-      policy <- automatic_refresh_policy(
-        record[["client"]],
-        record[["token"]],
-        isTRUE(record[["refresh_scope_narrowed"]]),
-        record[["authorization_scopes"]]
-      )
-      scopes <- policy[["scopes"]]
-      accepted_extra_scopes <- policy[["extra"]]
-    }
-    target_request <- if (!is.null(target)) {
-      token_target_refresh_request(
-        record[["client"]],
-        target,
-        record[["targets"]][["limits"]],
-        scopes
-      )
-    } else {
-      NULL
-    }
-    source <- if (is.null(target_request)) {
-      record[["token"]]
-    } else {
-      token_target_refresh_source(record, target_request)
-    }
-    scope_request <- if (is.null(target) && !is.null(scopes)) {
-      refresh_scope_request(
-        record[["client"]],
-        record[["token"]],
-        scopes,
-        record[["client"]]@required_scopes,
-        accepted_extra_scopes,
-        refresh_consent = authorization_refresh_consent(
-          record[["client"]],
-          record[["authorization_scopes"]]
-        )
-      )
-    } else {
-      NULL
-    }
+    request <- prepare_connection_refresh(record, target, scopes)
+    target_request <- request[["target_request"]]
+    scope_request <- request[["scope_request"]]
     cleanup <- begin_cleanup(record[["stored"]][["client"]], id)
     deferred <- FALSE
     on.exit(if (!deferred) cleanup[["finish"]](), add = TRUE)
@@ -1287,7 +1248,7 @@ connection_manager_controller <- function(
     flight <- new.env(parent = emptyenv())
     flight[["connection_id"]] <- id
     flight[["target"]] <- target
-    flight[["scopes"]] <- scopes
+    flight[["scopes"]] <- request[["scopes"]]
     flight[["expires_at"]] <- claim[["operation_expires_at"]]
     flights[[credential]] <- flight
     release <- function() {
@@ -1400,7 +1361,7 @@ connection_manager_controller <- function(
             authorization_retained_scopes(
               record[["client"]],
               token,
-              explicit_scopes %||% record[["authorization_scopes"]]
+              scopes %||% record[["authorization_scopes"]]
             )
           } else {
             NULL
@@ -1488,30 +1449,14 @@ connection_manager_controller <- function(
       )
     }
     result <- tryCatch(
-      if (!is.null(target_request)) {
-        refresh_token_dispatch(
-          record[["client"]],
-          source,
-          async = async,
-          target_request = target_request,
-          .capture_rejected = TRUE
-        )
-      } else if (is.null(scope_request)) {
-        refresh_token_dispatch(
-          record[["client"]],
-          record[["token"]],
-          async = async,
-          .capture_rejected = TRUE
-        )
-      } else {
-        refresh_token_dispatch(
-          record[["client"]],
-          record[["token"]],
-          async = async,
-          scope_request = scope_request,
-          .capture_rejected = TRUE
-        )
-      },
+      refresh_token_dispatch(
+        record[["client"]],
+        request[["source"]],
+        async = async,
+        scope_request = scope_request,
+        target_request = target_request,
+        .capture_rejected = TRUE
+      ),
       error = fail
     )
     if (inherits(result, "promise")) {

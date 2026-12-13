@@ -1,3 +1,64 @@
+#' Prepare the refresh for an existing authorization
+#'
+#' Resolve the token and permission limits before either controller claims a
+#' refresh or sends a request. The caller retains the original explicit
+#' scopes separately for the next authorization.
+#'
+#' @param record Current client, primary token, target bundle and retained
+#'   scope history.
+#' @param target Resolved target name or NULL for an ordinary authorization.
+#' @param scopes Explicitly requested scopes or NULL to follow the retained
+#'   grant.
+#' @return The source token, effective scopes and mutually exclusive target
+#'   and scope requests.
+#' @keywords internal
+#' @noRd
+prepare_connection_refresh <- function(record, target, scopes) {
+  client <- record[["client"]]
+  token <- record[["token"]]
+  target_request <- NULL
+  scope_request <- NULL
+
+  if (!is.null(target)) {
+    target_request <- token_target_refresh_request(
+      client,
+      target,
+      record[["targets"]][["limits"]],
+      scopes
+    )
+    token <- token_target_refresh_source(record, target_request)
+  } else {
+    authorized <- record[["authorization_scopes"]]
+    extra <- NULL
+    if (is.null(scopes)) {
+      policy <- automatic_refresh_policy(
+        client,
+        token,
+        isTRUE(record[["refresh_scope_narrowed"]]),
+        authorized
+      )
+      scopes <- policy[["scopes"]]
+      extra <- policy[["extra"]]
+    }
+    if (!is.null(scopes)) {
+      scope_request <- refresh_scope_request(
+        client,
+        token,
+        scopes,
+        accepted_extra_scopes = extra,
+        refresh_consent = authorization_refresh_consent(client, authorized)
+      )
+    }
+  }
+
+  list(
+    source = token,
+    scopes = scopes,
+    target_request = target_request,
+    scope_request = scope_request
+  )
+}
+
 # Explicit managed refresh requests use the target's existing scope evaluator.
 # The request is bounded plain data so the same policy can run in async workers.
 authorization_scopes_bounded <- function(scopes, client = NULL) {
