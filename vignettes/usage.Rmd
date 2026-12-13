@@ -234,6 +234,12 @@ Access tokens usually expire. If the provider supplies a refresh token, the
 module can obtain a replacement before expiry with `refresh_proactively = TRUE`.
 Otherwise, users need to sign in again when their token expires.
 
+For OIDC, request `"offline_access"` in the client's `scopes` if the app needs
+access while the user is away. Set `extra_auth_params = list(prompt = "consent")`
+on the provider unless it allows offline access under other conditions.
+SMART OIDC adds this prompt by default. The provider decides whether to
+issue a refresh token.
+
 Use `reauth_after_seconds` to set a maximum time since interactive login;
 refreshing a token does not restart that timer. For OIDC, the module also
 requests a fresh provider login and checks its time. OAuth-only providers

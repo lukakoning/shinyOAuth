@@ -78,6 +78,11 @@ object. \code{\link[=oauth_module_server]{oauth_module_server()}} and \code{\lin
 replacement and automatic refresh for their connections.
 }
 \details{
+When requesting OIDC \code{offline_access} at login, set
+\code{extra_auth_params = list(prompt = "consent")} on the provider unless it
+allows offline access under other conditions. SMART OIDC adds this prompt
+by default. The provider decides whether to issue a refresh token.
+
 The provider may replace the refresh token too; otherwise the old refresh
 token is kept. Required userinfo is fetched again, and configured client
 introspection must succeed before the refreshed token is returned.

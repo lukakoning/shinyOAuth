@@ -116,7 +116,10 @@ When omitted with \code{token_targets}, API scopes are inferred from those
 declarations. Explicit \code{scopes} must include every target's API scopes;
 they are never expanded from declarations. With no targets, the default
 requests no API scopes. OIDC adds \code{"openid"}; request further identity and
-refresh-consent scopes explicitly.}
+refresh-consent scopes explicitly. When requesting \code{"offline_access"}
+with OIDC, set \code{extra_auth_params = list(prompt = "consent")} on the
+provider unless it allows offline access under other conditions. SMART
+OIDC adds the prompt automatically unless configured as preauthorized.}
 
 \item{resource}{Optional RFC 8707 resource indicator(s). Supply a character
 vector of absolute URIs to request audience-restricted tokens for one or
@@ -605,11 +608,12 @@ in \code{state_store}. Both modes enforce the same bindings and single-use
 consumption. Reference mode requires atomic \code{take()} for shared stores.}
 
 \item{client_assertion_profile}{Constructor preset for JWT client authentication.
-\code{"provider"} preserves the endpoint-specific defaults and overrides.
-\code{"rfc10070"} sets the sole audience to the trusted, concrete HTTPS issuer
-and the type to \code{"client-authentication+jwt"} across all endpoints.
-Conflicting explicit settings are rejected. The preset does not select
-an authentication method or apply to JWT authorization grants.}
+For new registrations that support RFC 10070, use \code{"rfc10070"}. It sets
+the sole audience to the trusted, concrete HTTPS issuer and the type
+to \code{"client-authentication+jwt"} across all endpoints. Conflicting explicit
+settings are rejected. The default \code{"provider"} preserves endpoint-specific
+defaults and overrides. Neither preset selects an authentication method
+or applies to JWT authorization grants.}
 }
 \value{
 \link{OAuthClient} object
