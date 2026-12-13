@@ -1096,156 +1096,24 @@ oauth_client <- function(
   state_transport <- match.arg(state_transport)
   client_assertion_profile <- match.arg(client_assertion_profile)
   if (client_assertion_profile == "rfc10070") {
-    issuer <- provider@issuer
-    if (!oauth21_https(issuer) || grepl("[?#{}]|%7[bBdD]", issuer)) {
-      err_config(
-        "RFC 10070 client authentication requires a concrete HTTPS issuer"
-      )
-    }
-    problem <- endpoint_auth_config_problem(endpoint_auth)
-    if (!is.null(problem)) {
-      err_config(problem)
-    }
-    typ <- "client-authentication+jwt"
-    settings <- list(
-      client_assertion_audience = client_assertion_audience,
-      client_assertion_typ = if (!missing(client_assertion_typ)) {
-        client_assertion_typ
-      }
+    preset <- client_assertion_preset(
+      provider,
+      endpoint_auth,
+      client_assertion_audience,
+      if (!missing(client_assertion_typ)) client_assertion_typ
     )
-    for (entry in c(list(settings), endpoint_auth)) {
-      if (
-        !identical(entry[["client_assertion_audience"]] %||% issuer, issuer) ||
-          !identical(entry[["client_assertion_typ"]] %||% typ, typ)
-      ) {
-        err_config(
-          "JWT assertion audience or type conflicts with the RFC 10070 preset"
-        )
-      }
-    }
-    client_assertion_audience <- issuer
-    client_assertion_typ <- typ
+    client_assertion_audience <- preset[["audience"]]
+    client_assertion_typ <- preset[["typ"]]
   }
-  response_mode_info <- resolve_auth_response_mode(
+  callback <- resolve_client_callback_policy(
+    provider,
+    redirect_uri,
     response_mode,
-    arg = "response_mode",
-    context = "OAuthClient"
+    authorization_server_mode,
+    authorization_server_redirect_uris,
+    enforce_callback_issuer,
+    compare_callback_issuer
   )
-  if (!is.null(response_mode_info[["error"]])) {
-    err_input(response_mode_info[["error"]])
-  }
-  response_mode <- response_mode_info[["mode"]] %||%
-    NA_character_
-  response_mode_policy <- resolve_oauth_response_mode(
-    response_mode,
-    provider@extra_auth_params,
-    provider@response_modes_supported
-  )
-  if (!is.null(response_mode_policy[["error"]])) {
-    err_config(response_mode_policy[["error"]])
-  }
-  jarm_response_mode <- response_mode_policy[["mode"]] %in%
-    c("query.jwt", "form_post.jwt")
-
-  auto_enforce_callback_issuer <-
-    missing(enforce_callback_issuer) || is.null(enforce_callback_issuer)
-  if (
-    !auto_enforce_callback_issuer &&
-      !(is.logical(enforce_callback_issuer) &&
-        length(enforce_callback_issuer) == 1 &&
-        !is.na(enforce_callback_issuer))
-  ) {
-    err_input(
-      "`enforce_callback_issuer` must be NULL or a single non-NA logical."
-    )
-  }
-
-  resolved_enforce_callback_issuer <- if (
-    auto_enforce_callback_issuer &&
-      S7::S7_inherits(provider, OAuthProvider)
-  ) {
-    isTRUE(provider@authorization_response_iss_parameter_supported) &&
-      is_valid_string(provider@issuer %||% NA_character_)
-  } else {
-    isTRUE(enforce_callback_issuer)
-  }
-  if (
-    !is.null(compare_callback_issuer) &&
-      !is_scalar_logical(compare_callback_issuer)
-  ) {
-    err_input(
-      "`compare_callback_issuer` must be NULL or a single non-NA logical."
-    )
-  }
-  resolved_compare_callback_issuer <- compare_callback_issuer %||%
-    (is_valid_string(provider@issuer) &&
-      (auto_enforce_callback_issuer || isTRUE(enforce_callback_issuer)))
-
-  if (identical(authorization_server_mode, "multi_issuer")) {
-    if (isTRUE(jarm_response_mode)) {
-      if (!is_valid_string(provider@issuer %||% NA_character_)) {
-        err_config(c(
-          "`authorization_server_mode` = `multi_issuer` requires a configured provider issuer.",
-          "i" = "JARM issuer identification validates the response's iss claim against that configured issuer."
-        ))
-      }
-    } else {
-      if (!isTRUE(provider@authorization_response_iss_parameter_supported)) {
-        err_config(c(
-          "`authorization_server_mode` = `multi_issuer` requires advertised RFC 9207 support for direct callbacks.",
-          "x" = paste0(
-            "Provider ",
-            provider@name %||% "(unnamed)",
-            " does not advertise authorization_response_iss_parameter_supported = TRUE."
-          ),
-          "i" = paste(
-            "Use a JARM response mode, configure distinct redirect URIs with",
-            "authorization_server_mode = 'multi_redirect_uri', or correct",
-            "the provider metadata."
-          )
-        ))
-      }
-      if (!auto_enforce_callback_issuer && !isTRUE(enforce_callback_issuer)) {
-        err_config(c(
-          "`enforce_callback_issuer` cannot be disabled in `multi_issuer` mode.",
-          "i" = "RFC 9700 requires the authorization-response issuer to be validated in this mode."
-        ))
-      }
-      resolved_enforce_callback_issuer <- TRUE
-    }
-  }
-
-  authorization_server_redirect_uris <-
-    authorization_server_redirect_uris %||% character(0)
-  if (identical(authorization_server_mode, "multi_redirect_uri")) {
-    validate_distinct_authorization_server_redirect_uris(
-      redirect_uri = redirect_uri,
-      authorization_server_redirect_uris = authorization_server_redirect_uris
-    )
-  } else if (length(authorization_server_redirect_uris) > 0L) {
-    err_config(c(
-      "`authorization_server_redirect_uris` is only used in `multi_redirect_uri` mode.",
-      "i" = "Set authorization_server_mode = 'multi_redirect_uri' or remove the redirect URI set."
-    ))
-  }
-  if (
-    isTRUE(resolved_enforce_callback_issuer) &&
-      S7::S7_inherits(provider, OAuthProvider) &&
-      !is_valid_string(provider@issuer %||% NA_character_)
-  ) {
-    provider_name <- provider@name %||% "(unnamed)"
-    err_config(
-      c(
-        "`enforce_callback_issuer` = `TRUE` requires the provider to have a configured `issuer`.",
-        "x" = paste0(
-          "Provider `",
-          provider_name,
-          "` does not expose a stable issuer identifier."
-        ),
-        "i" = "Disable `enforce_callback_issuer` or use an issuer-configured OIDC/discovery provider."
-      )
-    )
-  }
 
   scope_validation <- match.arg(scope_validation)
   if (
@@ -1276,46 +1144,12 @@ oauth_client <- function(
     jarm_encrypted_response_enc <- "A128CBC-HS256"
   }
 
-  if (
-    !isTRUE(dpop_require_access_token_missing) &&
-      !(is.logical(dpop_require_access_token) &&
-        length(dpop_require_access_token) == 1L &&
-        !is.na(dpop_require_access_token))
-  ) {
-    err_input(
-      "`dpop_require_access_token` must be NULL or a single non-NA logical."
-    )
-  }
-  if (
-    !(is.logical(dpop_require_observed_cnf) &&
-      length(dpop_require_observed_cnf) == 1L &&
-      !is.na(dpop_require_observed_cnf))
-  ) {
-    err_input(
-      "`dpop_require_observed_cnf` must be a single non-NA logical."
-    )
-  }
-  if (
-    !(is.logical(mtls_certificate_bound_access_tokens) &&
-      length(mtls_certificate_bound_access_tokens) == 1L &&
-      !is.na(mtls_certificate_bound_access_tokens))
-  ) {
-    err_input(
-      paste(
-        "`mtls_certificate_bound_access_tokens`",
-        "must be a single non-NA logical."
-      )
-    )
-  }
-  if (
-    !(is.logical(mtls_require_observed_cnf) &&
-      length(mtls_require_observed_cnf) == 1L &&
-      !is.na(mtls_require_observed_cnf))
-  ) {
-    err_input(
-      "`mtls_require_observed_cnf` must be a single non-NA logical."
-    )
-  }
+  validate_client_binding_flags(
+    dpop_require_access_token,
+    dpop_require_observed_cnf,
+    mtls_certificate_bound_access_tokens,
+    mtls_require_observed_cnf
+  )
 
   # Normalize scopes early so callers can provide a single space-delimited
   # string (common in OAuth examples) while internal code consistently sees
@@ -1355,14 +1189,14 @@ oauth_client <- function(
     },
     required_scopes = normalize_scope_tokens(required_scopes),
     label = label,
-    response_mode = response_mode,
+    response_mode = callback[["response_mode"]],
     authorization_method = authorization_method,
     resource = resource,
     claims = claims,
-    enforce_callback_issuer = isTRUE(resolved_enforce_callback_issuer),
-    compare_callback_issuer = resolved_compare_callback_issuer,
+    enforce_callback_issuer = callback[["enforce_issuer"]],
+    compare_callback_issuer = callback[["compare_issuer"]],
     authorization_server_mode = authorization_server_mode,
-    authorization_server_redirect_uris = authorization_server_redirect_uris,
+    authorization_server_redirect_uris = callback[["redirect_uris"]],
     scope_validation = scope_validation,
     claims_validation = claims_validation,
     required_acr_values = required_acr_values,
