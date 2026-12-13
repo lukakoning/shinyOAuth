@@ -869,18 +869,16 @@ test_that("global host allowlist does not override strict JWKS pinning", {
   issuer <- "https://issuer.example.com"
   disc <- list(jwks_uri = "https://keys.example.com/jwks")
   expect_error(
-    shinyOAuth:::.discover_enforce_jwks_pinning(
+    .discover_validate_jwks_uri(
       disc,
       issuer,
-      "issuer.example.com",
       ".example.com"
     ),
     "jwks_uri host does not match issuer"
   )
-  expect_silent(shinyOAuth:::.discover_enforce_jwks_pinning(
+  expect_silent(.discover_validate_jwks_uri(
     disc,
     issuer,
-    "issuer.example.com",
     ".example.com",
     jwks_host_allow_only = "keys.example.com"
   ))

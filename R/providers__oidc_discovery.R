@@ -260,90 +260,24 @@ provider_from_discovery <- function(
       err_config("No supported FAPI 2.0 ID-token algorithms allowed")
     }
   }
-  original_input <- issuer
-  if (!.oauth_only) {
-    issuer <- .discover_normalize_issuer_input(issuer)
-  }
-  document_input <- !identical(original_input, issuer)
-
-  # 1) Validate issuer input
-  .discover_assert_valid_issuer(issuer)
-
-  # 2) Build and fetch discovery document
-  req <- if (.oauth_only) {
-    .discover_build_oauth_request(issuer)
-  } else {
-    .discover_build_request(issuer)
-  }
-  resp <- .discover_fetch_response(req, issuer)
-
-  # 3) Parse JSON and normalize to list
-  disc <- .discover_parse_json(resp)
-  .discover_validate_jose_metadata(disc)
-
-  # 3a) Reject incomplete or malformed required OIDC Provider Metadata.
-  .discover_validate_required_metadata(
-    disc,
-    id_token_profile,
-    oauth_only = .oauth_only
+  document <- read_discovery_document(
+    issuer,
+    .oauth_only,
+    issuer_match,
+    id_token_profile
   )
-
-  # 4) Extract key endpoints
-  endpoints <- .discover_extract_endpoints(disc)
-
-  # 5) Resolve issuer (prefer discovery) and normalize host
-  expected_issuer <- issuer
-  if (document_input && identical(issuer_match, "url")) {
-    # Discovery §4.1 removes the issuer's terminal slash when constructing the
-    # metadata URL. That URL cannot distinguish the two exact identifiers.
-    .discover_assert_valid_issuer(disc[["issuer"]])
-    if (!identical(rtrim_slash(disc[["issuer"]]), issuer)) {
-      err_config(
-        "OIDC discovery issuer mismatch: issuer does not map to the requested metadata location",
-        context = list(claim = "iss", reason = "discovery_issuer_mismatch")
-      )
-    }
-    expected_issuer <- disc[["issuer"]]
-  }
-  iss <- validate_discovery_issuer(
-    issuer_input = expected_issuer,
-    issuer_discovered = disc[["issuer"]],
-    issuer_match = issuer_match
-  )
-  parsed_iss <- httr2::url_parse(iss)
-  iss_host <- .discover_normalize_host(
-    parsed_iss[["hostname"]] %||% err_parse("Invalid issuer host")
-  )
-
-  # 6) Determine allowed hosts and validate endpoints
-  allowed_hosts_vec <- .discover_allowed_hosts()
-  .discover_validate_endpoints(endpoints, allowed_hosts_vec)
-
-  # 6a) Read caller overrides before JWKS host-policy checks.
+  disc <- document[["metadata"]]
+  iss <- document[["issuer"]]
+  endpoints <- document[["endpoints"]]
   dots <- list(...)
-  jwks_host_allow_only <- normalize_jwks_host_pin(dots[[
-    "jwks_host_allow_only"
-  ]])
-
   .discover_validate_jwks_uri(
-    disc = disc,
-    allowed_hosts_vec = allowed_hosts_vec,
-    jwks_host_allow_only = jwks_host_allow_only
+    disc,
+    iss,
+    document[["allowed_hosts"]],
+    jwks_host_allow_only = dots[["jwks_host_allow_only"]],
+    jwks_host_issuer_match = jwks_host_issuer_match
   )
 
-  # 8) Enforce JWKS host pinning if enabled or explicitly configured.
-  if (isTRUE(jwks_host_issuer_match) || is_valid_string(jwks_host_allow_only)) {
-    .discover_enforce_jwks_pinning(
-      disc = disc,
-      iss = iss,
-      iss_host = iss_host,
-      allowed_hosts_vec = allowed_hosts_vec,
-      jwks_host_allow_only = jwks_host_allow_only,
-      jwks_host_issuer_match = jwks_host_issuer_match
-    )
-  }
-
-  # 9) Infer token auth style when not set
   token_auth_style <- .discover_infer_token_auth_style(
     token_auth_style,
     disc,
@@ -352,7 +286,7 @@ provider_from_discovery <- function(
     endpoints[["token_url"]]
   )
 
-  # 10) Resolve PKCE method against discovery metadata
+  # OAuth metadata can omit PKCE support. Keep the requested method.
   if (
     .oauth_only &&
       isTRUE(use_pkce) &&
@@ -371,7 +305,7 @@ provider_from_discovery <- function(
     disc = disc,
     use_pkce = use_pkce,
     iss = iss,
-    iss_host = iss_host,
+    iss_host = document[["issuer_host"]],
     pkce_method = dots[["pkce_method"]] %||% NULL
   )
 
@@ -430,7 +364,7 @@ provider_from_discovery <- function(
   mtls_endpoint_aliases <- .discover_extract_mtls_endpoint_aliases(disc)
   untrusted_aliases <- .discover_untrusted_mtls_aliases(
     mtls_endpoint_aliases,
-    allowed_hosts_vec
+    document[["allowed_hosts"]]
   )
   for (alias in untrusted_aliases) {
     discovery_problems[[paste0("mtls_endpoint_aliases.", alias)]] <- paste0(
@@ -515,6 +449,85 @@ provider_from_discovery <- function(
 # 2 Discovery helpers ----------------------------------------------------------
 
 ## 2.1 Input validation --------------------------------------------------------
+
+#' Fetch discovery metadata and verify the issuer and service endpoints
+#'
+#' Keep the exact issuer for protocol checks, including any terminal slash. The
+#' normalized host is only for endpoint and PKCE policy. Signing keys and mTLS
+#' aliases have separate host checks.
+#'
+#' @param issuer Issuer identifier or OpenID configuration URL.
+#' @param oauth_only Whether to request OAuth server metadata.
+#' @param issuer_match How to compare the requested and returned issuers.
+#' @param id_token_profile Required ID token signing profile.
+#' @return The metadata, verified issuer, issuer host, endpoints and host
+#'   policy.
+#' @keywords internal
+#' @noRd
+read_discovery_document <- function(
+  issuer,
+  oauth_only,
+  issuer_match,
+  id_token_profile
+) {
+  original_input <- issuer
+  if (!oauth_only) {
+    issuer <- .discover_normalize_issuer_input(issuer)
+  }
+  document_input <- !identical(original_input, issuer)
+
+  .discover_assert_valid_issuer(issuer)
+
+  req <- if (oauth_only) {
+    .discover_build_oauth_request(issuer)
+  } else {
+    .discover_build_request(issuer)
+  }
+  resp <- .discover_fetch_response(req, issuer)
+
+  disc <- .discover_parse_json(resp)
+  .discover_validate_jose_metadata(disc)
+
+  .discover_validate_required_metadata(
+    disc,
+    id_token_profile,
+    oauth_only = oauth_only
+  )
+
+  endpoints <- .discover_extract_endpoints(disc)
+  expected_issuer <- issuer
+  if (document_input && identical(issuer_match, "url")) {
+    # Discovery §4.1 removes the issuer's terminal slash when constructing the
+    # metadata URL. That URL cannot distinguish the two exact identifiers.
+    .discover_assert_valid_issuer(disc[["issuer"]])
+    if (!identical(rtrim_slash(disc[["issuer"]]), issuer)) {
+      err_config(
+        "OIDC discovery issuer mismatch: issuer does not map to the requested metadata location",
+        context = list(claim = "iss", reason = "discovery_issuer_mismatch")
+      )
+    }
+    expected_issuer <- disc[["issuer"]]
+  }
+  iss <- validate_discovery_issuer(
+    issuer_input = expected_issuer,
+    issuer_discovered = disc[["issuer"]],
+    issuer_match = issuer_match
+  )
+  parsed_iss <- httr2::url_parse(iss)
+  iss_host <- .discover_normalize_host(
+    parsed_iss[["hostname"]] %||% err_parse("Invalid issuer host")
+  )
+
+  allowed_hosts_vec <- .discover_allowed_hosts()
+  .discover_validate_endpoints(endpoints, allowed_hosts_vec)
+  list(
+    metadata = disc,
+    issuer = iss,
+    issuer_host = iss_host,
+    endpoints = endpoints,
+    allowed_hosts = allowed_hosts_vec
+  )
+}
 
 #' Internal: normalize issuer or discovery URL input
 #'
@@ -1193,24 +1206,27 @@ discovery_algorithms <- function(disc, field) {
 
 ## 2.4 Capability negotiation --------------------------------------------------
 
-#' Internal: validate jwks_uri against the discovery URL policy
+#' Check the signing key URL and its relationship to the issuer
 #'
-#' Used by [oauth_provider_oidc_discover()] to fail fast when discovery returns
-#' a malformed or disallowed JWKS URL.
+#' An explicit pin can authorize its host for this key URL. An allowed service
+#' host still has to satisfy any issuer matching and pinning requirements.
 #'
 #' @param disc Discovery document.
-#' @param allowed_hosts_vec Allowed host vector used for endpoint validation.
+#' @param issuer Verified issuer identifier.
+#' @param allowed_hosts_vec Allowed hosts for discovered endpoints.
 #' @param jwks_host_allow_only Optional exact JWKS host override.
-#' @return Invisibly returns `TRUE` on success. Otherwise this function raises a
-#'   configuration error.
-#'
+#' @param jwks_host_issuer_match Whether to require the issuer host.
+#' @return Invisibly returns TRUE when the URL is absent or passes all checks.
 #' @keywords internal
 #' @noRd
 .discover_validate_jwks_uri <- function(
   disc,
+  issuer,
   allowed_hosts_vec,
-  jwks_host_allow_only = NULL
+  jwks_host_allow_only = NULL,
+  jwks_host_issuer_match = TRUE
 ) {
+  jwks_host_allow_only <- normalize_jwks_host_pin(jwks_host_allow_only)
   jwks_uri <- disc[["jwks_uri"]] %||% ""
   if (!nzchar(jwks_uri)) {
     return(invisible(TRUE))
@@ -1220,55 +1236,19 @@ discovery_algorithms <- function(disc, field) {
 
   jwks_allowed_hosts <- allowed_hosts_vec
   if (is_valid_string(jwks_host_allow_only)) {
-    pinned_host <- tolower(trimws(jwks_host_allow_only))
-    if (grepl("://", pinned_host, fixed = TRUE)) {
-      pinned_host <- parse_url_host(
-        pinned_host,
-        label = "jwks_host_allow_only"
-      )
-    }
-    pinned_host <- sub("\\.$", "", pinned_host)
-    jwks_allowed_hosts <- unique(c(jwks_allowed_hosts, pinned_host))
+    jwks_allowed_hosts <- unique(c(jwks_allowed_hosts, jwks_host_allow_only))
   }
 
   validate_endpoint(jwks_uri, jwks_allowed_hosts)
-  invisible(TRUE)
-}
-
-#' Internal: enforce JWKS pinning per issuer/allowed hosts
-#'
-#' Used by [oauth_provider_oidc_discover()] to make sure signing keys come from an allowed host.
-#'
-#' @param disc Discovery document.
-#' @param iss Issuer string.
-#' @param iss_host Normalized issuer host.
-#' @param allowed_hosts_vec Allowed host vector used for endpoint validation.
-#' @param jwks_host_allow_only Optional exact JWKS host override.
-#' @param jwks_host_issuer_match Whether JWKS host must match the issuer host.
-#' @return Invisibly returns `TRUE` on success. Otherwise this function raises a
-#'   configuration error.
-#'
-#' @keywords internal
-#' @noRd
-.discover_enforce_jwks_pinning <- function(
-  disc,
-  iss,
-  iss_host,
-  allowed_hosts_vec,
-  jwks_host_allow_only = NULL,
-  jwks_host_issuer_match = TRUE
-) {
-  jwks_uri <- disc[["jwks_uri"]] %||% ""
-  if (!nzchar(jwks_uri)) {
-    return(invisible(TRUE))
+  if (isTRUE(jwks_host_issuer_match) || is_valid_string(jwks_host_allow_only)) {
+    validate_jwks_host_matches_issuer(
+      issuer = issuer,
+      jwks_uri = jwks_uri,
+      check_host = jwks_host_issuer_match,
+      pinned_host = jwks_host_allow_only
+    )
   }
-
-  validate_jwks_host_matches_issuer(
-    issuer = iss,
-    jwks_uri = jwks_uri,
-    check_host = jwks_host_issuer_match,
-    pinned_host = jwks_host_allow_only
-  )
+  invisible(TRUE)
 }
 
 #' Internal: infer token auth style from discovery
