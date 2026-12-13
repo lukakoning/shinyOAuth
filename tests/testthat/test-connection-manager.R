@@ -1616,3 +1616,35 @@ test_that("shared upstream grants can cascade revocation beyond one local connec
     )
   }
 })
+
+test_that("a managed request does not rerun after rotating its own token", {
+  f <- manager_test_fixture()
+  calls <- refreshes <- 0L
+  local_mocked_bindings(
+    refresh_token_dispatch = function(...) {
+      refreshes <<- refreshes + 1L
+      manager_test_token("rotated")
+    },
+    perform_resource_req = function(...) {
+      calls <<- calls + 1L
+      httr2::response()
+    }
+  )
+  shiny::testServer(
+    oauth_connections_server,
+    args = list(id = "health", manager = f[["manager"]]),
+    session = manager_test_session(manager_test_cookie(f)),
+    {
+      token <- manager_test_token()
+      token@expires_at <- as.numeric(Sys.time()) + 15
+      current <- connection(manager_test_accept(controller, token = token))
+      session[["flushReact"]]()
+      shiny::observe({
+        current[["request"]]("api", "invoices", method = "POST", refresh = TRUE)
+      })
+      session[["flushReact"]]()
+      expect_identical(refreshes, 1L)
+      expect_identical(calls, 1L)
+    }
+  )
+})

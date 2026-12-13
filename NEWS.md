@@ -1,5 +1,8 @@
 # shinyOAuth (development version)
 
+* A managed `$request(refresh = TRUE)` no longer reruns its Shiny observer
+  when it refreshes a token. This could send the same write twice.
+
 * Managed sign-ins, connection checks, and token refreshes do less repeated
   work. In apps where many users have saved connections, checking one user's
   connections is also faster. Connections still check the current redirect

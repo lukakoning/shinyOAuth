@@ -2484,3 +2484,41 @@ test_that("interleaved target consumers await current ownership without another 
     }
   }
 })
+
+test_that("an event-bound write runs once on first target acquisition", {
+  calls <- 0L
+  local_mocked_bindings(
+    refresh_token_dispatch = function(client, token, target_request, ...) {
+      target_test_token(target_request[["scopes"]], "contacts", "rotated")
+    },
+    perform_resource_req = function(...) {
+      calls <<- calls + 1L
+      httr2::response()
+    }
+  )
+  shiny::testServer(
+    oauth_module_server,
+    args = list(
+      id = "auth",
+      client = target_test_client(),
+      auto_redirect = FALSE
+    ),
+    {
+      .accept_login_token(target_test_token(), NULL)
+      current <- values[["connection"]]()
+      shiny::observeEvent(input[["save"]], {
+        current[["request"]](
+          "contacts_api",
+          "contact",
+          method = "POST",
+          target = "contacts",
+          refresh = TRUE
+        )
+      })
+      session[["setInputs"]](save = 1L)
+      session[["flushReact"]]()
+      expect_identical(calls, 1L)
+      expect_true(current[["has_scopes"]]("contacts.read", target = "contacts"))
+    }
+  )
+})
