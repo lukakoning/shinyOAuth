@@ -235,9 +235,24 @@ oauth_connections_server <- function(
       controller[["changed"]]()
       lifecycle()
       tryCatch(
-        lapply(controller[["records"]](), function(record) {
-          connection_record_summary(record, record[["stored"]][["id"]])
-        }),
+        {
+          started <- as.numeric(Sys.time())
+          rows <- controller[["poll"]]()
+          # One timer covers the earliest displayed expiry. Recheck the
+          # remaining deadlines when the reactive list is next read.
+          expires <- vapply(rows, function(row) row[["refresh_at"]], numeric(1))
+          upcoming <- expires[is.finite(expires) & expires > started]
+          if (length(upcoming)) {
+            shiny::invalidateLater(
+              shiny_timer_delay_ms(
+                min(upcoming) - as.numeric(Sys.time()),
+                minimum_ms = 1
+              ),
+              session
+            )
+          }
+          lapply(rows, function(row) row[["display"]])
+        },
         error = function(...) list()
       )
     })

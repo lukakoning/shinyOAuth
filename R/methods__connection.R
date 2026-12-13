@@ -129,7 +129,7 @@ connection_session_root <- function(session) {
   session[["rootScope"]]()
 }
 
-connection_record_summary <- function(record, id) {
+connection_record_summary <- function(record, id, observe_expiry = TRUE) {
   result <- list(
     connection_id = id,
     client_label = record[["client"]]@label,
@@ -140,7 +140,7 @@ connection_record_summary <- function(record, id) {
     ) {
       "not_acquired"
     } else {
-      connection_record_status(record, observe_expiry = TRUE)
+      connection_record_status(record, observe_expiry = observe_expiry)
     },
     expires_at = if (is.null(record[["token"]])) {
       NA_real_

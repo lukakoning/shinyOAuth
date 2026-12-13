@@ -214,16 +214,20 @@ connection_manager_records <- function(manager, owner, guard, client_for) {
           )
         )
         deadlines <- deadlines[!is.na(deadlines) & deadlines > now]
+        # Polling and the UI use the same validated view. Only the reactive
+        # reader schedules invalidation when an access token expires.
+        display <- connection_record_summary(record, id, observe_expiry = FALSE)
         summary <- list(
+          display = display,
           stored = row,
           status = record[["status"]],
-          lifecycle_status = connection_record_status(record),
+          lifecycle_status = display[["status"]],
           refresh_at = expiry,
           refreshable = !is.null(token) && is_valid_string(token@refresh_token)
         )
         tracked <- state[["credential_records"]][[id]]
-        # Shared across sessions, but retain only lifecycle data and keyed credential
-        # digests. Tokens and decrypted envelopes are never cached here.
+        # Retain only redacted metadata and keyed digests across sessions.
+        # Credentials and decrypted envelopes must stay out of this cache.
         cache[[id]] <- list(
           owner = owner[["id"]],
           expires_at = row[["expires_at"]],
