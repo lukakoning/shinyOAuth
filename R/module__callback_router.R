@@ -79,41 +79,47 @@ module_callback_router <- function(
       !form_post_module_registered(form_post_id)
   }
 
-  # Internal helper: surface callback-query validation failures before any
-  # state or token handling runs.
+  # Reject a query before reading state. Only the handle digest enters the audit.
   reject_callback_query <- function(
     description,
-    reason = NULL,
+    reason,
     drop_response = FALSE,
-    error_code = "invalid_callback_query"
+    error_code = "invalid_callback_query",
+    handle = NULL,
+    target_module_id = NULL
   ) {
+    phase <- if (is.null(handle)) {
+      "callback_query_validation"
+    } else {
+      "form_post_callback_query"
+    }
     clear_oauth_module_callback_query(
       session,
       tab_title_replacement,
       tab_title_cleaning,
       drop_response = drop_response
     )
-    set_error(
-      error_code,
-      NULL,
-      phase = "callback_query_validation",
-      description = description
-    )
+    set_error(error_code, NULL, phase = phase, description = description)
     try(
-      audit_event(
-        "callback_query_rejected",
-        context = compact_list(list(
+      {
+        context <- list(
           provider = client@provider@name %||% NA_character_,
           issuer = client@provider@issuer %||% NA_character_,
-          client_id_digest = string_digest(client@client_id),
-          error_class = error_code,
-          phase = "callback_query_validation",
-          reason = reason %||% NULL
-        ))
-      ),
+          client_id_digest = string_digest(client@client_id)
+        )
+        if (!is.null(handle)) {
+          context[["handle_digest"]] <- string_digest(handle)
+          context[["target_module_id"]] <- target_module_id
+        } else {
+          context <- compact_list(context)
+        }
+        context[["error_class"]] <- error_code
+        context[["phase"]] <- phase
+        context[["reason"]] <- reason
+        audit_event("callback_query_rejected", context = context)
+      },
       silent = TRUE
     )
-
     invisible(NULL)
   }
 
@@ -150,115 +156,43 @@ module_callback_router <- function(
     form_post_handle <- query[[oauth_form_post_handle_param]]
     form_post_id <- query[[oauth_form_post_id_param]]
     if (is.null(form_post_id)) {
-      clear_oauth_module_callback_query(
-        session,
-        tab_title_replacement,
-        tab_title_cleaning,
-        drop_response = drop_response
-      )
-      set_error(
-        "invalid_callback_query",
-        NULL,
-        phase = "form_post_callback_query",
-        description = "form_post callback handle is missing module id"
-      )
-      try(
-        audit_event(
-          "callback_query_rejected",
-          context = list(
-            provider = client@provider@name %||% NA_character_,
-            issuer = client@provider@issuer %||% NA_character_,
-            client_id_digest = string_digest(client@client_id),
-            handle_digest = string_digest(form_post_handle),
-            error_class = "invalid_callback_query",
-            phase = "form_post_callback_query",
-            reason = "missing_form_post_id"
-          )
-        ),
-        silent = TRUE
-      )
-      return(invisible(NULL))
+      return(reject_callback_query(
+        "form_post callback handle is missing module id",
+        reason = "missing_form_post_id",
+        drop_response = drop_response,
+        handle = form_post_handle
+      ))
     }
     if (!identical(form_post_id, callback_module_id)) {
       if (
-        !isTRUE(form_post_module_registered(form_post_id)) &&
-          isTRUE(mark_unclaimed_form_post_query(query_string))
+        !form_post_module_registered(form_post_id) &&
+          mark_unclaimed_form_post_query(query_string)
       ) {
-        clear_oauth_module_callback_query(
-          session,
-          tab_title_replacement,
-          tab_title_cleaning,
-          drop_response = drop_response
-        )
-        set_error(
-          "invalid_callback_query",
-          NULL,
-          phase = "form_post_callback_query",
-          description = "form_post callback handle references unknown module id"
-        )
-        try(
-          audit_event(
-            "callback_query_rejected",
-            context = list(
-              provider = client@provider@name %||% NA_character_,
-              issuer = client@provider@issuer %||% NA_character_,
-              client_id_digest = string_digest(client@client_id),
-              handle_digest = string_digest(form_post_handle),
-              target_module_id = form_post_id,
-              error_class = "invalid_callback_query",
-              phase = "form_post_callback_query",
-              reason = "unknown_form_post_id"
-            )
-          ),
-          silent = TRUE
+        reject_callback_query(
+          "form_post callback handle references unknown module id",
+          reason = "unknown_form_post_id",
+          drop_response = drop_response,
+          handle = form_post_handle,
+          target_module_id = form_post_id
         )
       }
       return(invisible(NULL))
     }
-    response_param <- query[["response"]]
-    code_param <- query[["code"]]
-    error_param <- query[["error"]]
-    state_param <- query[["state"]]
-    response_param_conflicts <- isTRUE(
-      oauth_module_query_has_jarm_response(response_param)
-    )
     if (
-      isTRUE(response_param_conflicts) ||
-        !is.null(code_param) ||
-        !is.null(error_param) ||
-        !is.null(state_param)
+      isTRUE(oauth_module_query_has_jarm_response(query[["response"]])) ||
+        !is.null(query[["code"]]) ||
+        !is.null(query[["error"]]) ||
+        !is.null(query[["state"]])
     ) {
-      clear_oauth_module_callback_query(
-        session,
-        tab_title_replacement,
-        tab_title_cleaning,
-        drop_response = !is.null(response_param)
-      )
-      set_error(
-        "invalid_callback_query",
-        NULL,
-        phase = "form_post_callback_query",
-        description = paste(
+      return(reject_callback_query(
+        paste(
           "form_post callback handles must not be combined with direct",
           "OAuth callback parameters"
-        )
-      )
-      try(
-        audit_event(
-          "callback_query_rejected",
-          context = list(
-            provider = client@provider@name %||% NA_character_,
-            issuer = client@provider@issuer %||% NA_character_,
-            client_id_digest = string_digest(client@client_id),
-            handle_digest = string_digest(form_post_handle),
-            error_class = "invalid_callback_query",
-            phase = "form_post_callback_query",
-            reason = "mixed_form_post_and_direct_callback_params"
-          )
         ),
-        silent = TRUE
-      )
-      return(invisible(NULL))
+        reason = "mixed_form_post_and_direct_callback_params",
+        drop_response = !is.null(query[["response"]]),
+        handle = form_post_handle
+      ))
     }
 
     form_post_payload <- tryCatch(
