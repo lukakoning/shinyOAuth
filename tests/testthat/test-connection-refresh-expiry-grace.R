@@ -3,14 +3,9 @@ test_that("on-demand refresh survives ordinary expiry only within its owned grac
   client <- make_test_client(use_nonce = FALSE, scopes = c("read", "write"))
   now <- Sys.time()
   local_mocked_bindings(Sys.time = function() now, .package = "base")
-  resolve <- NULL
   revoked <- character()
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) {
-      promises::promise(function(resolve_, reject_) {
-        resolve <<- resolve_
-      })
-    },
+    refresh_token_dispatch = function(...) pending[["promise"]],
     revoke_token = function(client, token, token_kind, ...) {
       revoked <<- c(revoked, token_kind)
       invisible(NULL)
@@ -23,7 +18,7 @@ test_that("on-demand refresh survives ordinary expiry only within its owned grac
     "reauth_age",
     "no_refresh"
   )) {
-    resolve <- NULL
+    pending <- make_deferred_promise()
     revoked <- character()
     shiny::testServer(
       oauth_module_server,
@@ -52,7 +47,7 @@ test_that("on-demand refresh survives ordinary expiry only within its owned grac
               result <<- x
             }
           )
-          expect_true(is.function(resolve))
+          expect_true(values[["refresh_in_progress"]])
         }
         elapsed <- if (scenario == "deadline") 7 else 2
         now <<- now + elapsed
@@ -69,7 +64,7 @@ test_that("on-demand refresh survives ordinary expiry only within its owned grac
         }
         if (scenario != "no_refresh") {
           fresh <- manager_test_token(access = "fresh")
-          resolve(fresh)
+          pending[["resolve"]](fresh)
           poll_for_async(function() !is.null(result), session)
           if (scenario == "complete") {
             expect_identical(result, "fresh")

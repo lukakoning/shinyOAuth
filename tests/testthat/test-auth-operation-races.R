@@ -156,6 +156,16 @@ test_that("old refresh failure cannot clear a replacement login", {
             session
           )
 
+          # Join the pending refresh so the rejection has been handled before
+          # asserting anything about the replacement session.
+          failure <- NULL
+          promises::catch(
+            .refresh_current_token(async = TRUE, wait_only = TRUE),
+            function(e) {
+              failure <<- e
+              invisible(NULL)
+            }
+          )
           values[["logout"]]()
           values[["browser_token"]] <- "__SKIPPED__"
           values[[".process_query"]](paste0("?code=new&state=", state))
@@ -175,11 +185,12 @@ test_that("old refresh failure cannot clear a replacement login", {
           )
 
           refresh[["reject"]](simpleError("old refresh failed"))
-          deadline <- Sys.time() + 0.25
-          while (Sys.time() < deadline) {
-            later::run_now(0.02)
-            session[["flushReact"]]()
-          }
+          poll_for_async(function() !is.null(failure), session)
+          expect_s3_class(failure, "shinyOAuth_access_error")
+          expect_identical(
+            failure[["context"]][["reason"]],
+            "authorization_unavailable"
+          )
         }
       )
 
