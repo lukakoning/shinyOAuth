@@ -329,7 +329,10 @@ When omitted with \code{token_targets}, API scopes are inferred from those
 declarations. Explicit \code{scopes} must include every target's API scopes;
 they are never expanded from declarations. With no targets, the default
 requests no API scopes. OIDC adds \code{"openid"}; request further identity and
-refresh-consent scopes explicitly.}
+refresh-consent scopes explicitly. When requesting \code{"offline_access"}
+with OIDC, set \code{extra_auth_params = list(prompt = "consent")} on the
+provider unless it allows offline access under other conditions. SMART
+OIDC adds the prompt automatically unless configured as preauthorized.}
 
 \item{resource}{Optional RFC 8707 resource indicator(s). Supply a character
 vector of absolute URIs to request audience-restricted tokens for one or

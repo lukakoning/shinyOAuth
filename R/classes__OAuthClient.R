@@ -54,7 +54,10 @@
 #'   declarations. Explicit `scopes` must include every target's API scopes;
 #'   they are never expanded from declarations. With no targets, the default
 #'   requests no API scopes. OIDC adds `"openid"`; request further identity and
-#'   refresh-consent scopes explicitly.
+#'   refresh-consent scopes explicitly. When requesting `"offline_access"`
+#'   with OIDC, set `extra_auth_params = list(prompt = "consent")` on the
+#'   provider unless it allows offline access under other conditions. SMART
+#'   OIDC adds the prompt automatically unless configured as preauthorized.
 #'
 #' @param token_targets Optional named list for obtaining tokens for several APIs
 #'   through one login. Build entries with [oauth_token_target()] or plain named
@@ -922,11 +925,12 @@ OAuthClient <- api_preserve_constructor(
 #' @inheritParams OAuthClient
 #' @inheritSection OAuthClient Claims requests
 #' @param client_assertion_profile Constructor preset for JWT client authentication.
-#'   `"provider"` preserves the endpoint-specific defaults and overrides.
-#'   `"rfc10070"` sets the sole audience to the trusted, concrete HTTPS issuer
-#'   and the type to `"client-authentication+jwt"` across all endpoints.
-#'   Conflicting explicit settings are rejected. The preset does not select
-#'   an authentication method or apply to JWT authorization grants.
+#'   For new registrations that support RFC 10070, use `"rfc10070"`. It sets
+#'   the sole audience to the trusted, concrete HTTPS issuer and the type
+#'   to `"client-authentication+jwt"` across all endpoints. Conflicting explicit
+#'   settings are rejected. The default `"provider"` preserves endpoint-specific
+#'   defaults and overrides. Neither preset selects an authentication method
+#'   or applies to JWT authorization grants.
 #' @param ... Deprecated renamed arguments accepted temporarily for backward
 #'   compatibility.
 #'

@@ -81,8 +81,9 @@
 #'   It sends a `code_challenge` with the login
 #'   request and a matching secret `code_verifier` during token exchange.
 #'
-#' @param pkce_method PKCE code challenge method: `"S256"` (default), or
-#' `"plain"` for compatibility with providers that require it.
+#' @param pkce_method Keep the default `"S256"` to send a hash of the PKCE
+#'   verifier. The legacy `"plain"` method exposes the verifier in the login
+#'   request. Discovery never switches to `"plain"` automatically.
 #'
 #' @param use_nonce Whether to tie the ID token to this login using a random nonce.
 #'   The package sends it in the request and checks it in the returned ID token.

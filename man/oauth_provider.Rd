@@ -228,8 +228,9 @@ Exchange (PKCE), which public clients require.
 It sends a \code{code_challenge} with the login
 request and a matching secret \code{code_verifier} during token exchange.}
 
-\item{pkce_method}{PKCE code challenge method: \code{"S256"} (default), or
-\code{"plain"} for compatibility with providers that require it.}
+\item{pkce_method}{Keep the default \code{"S256"} to send a hash of the PKCE
+verifier. The legacy \code{"plain"} method exposes the verifier in the login
+request. Discovery never switches to \code{"plain"} automatically.}
 
 \item{userinfo_required}{Whether to fetch a user profile after token exchange.
 The result is stored in \code{token@userinfo}; a failed required fetch stops
