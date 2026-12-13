@@ -248,7 +248,7 @@ test_that("managed provider-default replacement retains evidence after restorati
             state,
             browser
           )
-          fresh <- handle_callback_internal(
+          fresh <- complete_authorization(
             client,
             "replacement",
             state,

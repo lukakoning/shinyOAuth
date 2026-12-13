@@ -350,7 +350,7 @@ test_that("managed OIDC replacement seals matching login and target scope limits
           decode = TRUE
         )
         f[["state"]][["include_openid"]] <- TRUE
-        replacement <- suppressWarnings(handle_callback_internal(
+        replacement <- suppressWarnings(complete_authorization(
           client,
           "replacement",
           parse_query_param(url, "state"),

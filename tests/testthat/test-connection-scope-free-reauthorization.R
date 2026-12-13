@@ -64,7 +64,7 @@ test_that("scope-free managed reauthorization replaces and refreshes an authoriz
           browser
         )
         expect_null(restored[["data"]][["requested_scopes"]])
-        fresh <- handle_callback_internal(
+        fresh <- complete_authorization(
           client,
           "code",
           parse_query_param(url, "state"),

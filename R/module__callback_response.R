@@ -33,7 +33,7 @@ module_callback_handlers <- function(
   tab_title_cleaning <- config[["tab_title_cleaning"]]
 
   # Internal helper: run callback issuer enforcement and convert failures
-  # into module error state. Used by `.handle_callback()` and
+  # into module error state. Used by `handle_code()` and
   # `.handle_error_response()`.
   # @param iss Optional issuer returned on the callback.
   # @return `TRUE` when issuer validation succeeds, otherwise `FALSE` after
@@ -87,7 +87,7 @@ module_callback_handlers <- function(
     )
   }
 
-  .handle_callback <- module_code_callback(
+  handle_code <- create_code_handler(
     client,
     session,
     values,
@@ -175,7 +175,7 @@ module_callback_handlers <- function(
       return(invisible(NULL))
     }
 
-    .handle_callback(
+    handle_code(
       code = normalized[["code"]],
       state = normalized[["state"]],
       iss = normalized[["iss"]] %||% NULL,
@@ -713,7 +713,7 @@ module_callback_handlers <- function(
   }
 
   list(
-    code = .handle_callback,
+    code = handle_code,
     error = .handle_error_response,
     jarm = .handle_jarm_response,
     resume_jarm = .resume_cached_jarm_response

@@ -3,7 +3,7 @@
 #' Exchange the authorization code for tokens
 #'
 #' Performs the first token request after callback validation succeeds. Used by
-#' `handle_callback_internal()` once state, browser, and issuer checks pass.
+#' `complete_authorization()` once state, browser, and issuer checks pass.
 #'
 #' @param client [OAuthClient] used for endpoint resolution and client
 #'   authentication.

@@ -123,7 +123,7 @@ test_that("token operation aliases select identical tokens and preserve defaults
 test_that("callback aliases forward the same state and browser binding", {
   client <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   local_mocked_bindings(
-    handle_callback_internal = function(...) list(...),
+    complete_authorization = function(...) list(...),
     .package = "shinyOAuth"
   )
   preferred <- handle_callback(

@@ -20,7 +20,7 @@
 #' @return The authorization code handler.
 #' @keywords internal
 #' @noRd
-module_code_callback <- function(
+create_code_handler <- function(
   client,
   session,
   values,
@@ -36,17 +36,9 @@ module_code_callback <- function(
   tab_title_replacement <- config[["tab_title_replacement"]]
   tab_title_cleaning <- config[["tab_title_cleaning"]]
 
-  # Internal helper: handle an authorization-code callback from the
-  # provider. Used by `.process_query()` directly and by pending-callback
-  # resume logic.
-  # @param code Authorization code from the callback.
-  # @param state Encrypted callback state value.
-  # @param iss Optional callback issuer.
-  # @param callback_validated Whether the callback transport and outer
-  #   callback shape were already validated on an internal path such as JARM.
-  # @return No return value; completes or defers callback handling and
-  #   updates module state.
-  .handle_callback <- function(
+  # The returned function belongs to this session. Both fresh and resumed
+  # callbacks arrive here after routing.
+  function(
     code,
     state,
     iss = NULL,
@@ -261,7 +253,7 @@ module_code_callback <- function(
               # Use mirai to move work off the main thread. To avoid
               # cross-process cache visibility issues with client@state_store,
               # pre-decrypt the payload and prefetch+remove the state_store entry on the
-              # main thread, and pass these to handle_callback.
+              # main thread, then pass both to the worker.
 
               # Capture Shiny session context on the main thread for audit events
               # emitted from the async worker (which lacks reactive domain access)
@@ -404,8 +396,8 @@ module_code_callback <- function(
                         warn_async_worker_fallback()
                         # Fall back to synchronous execution using pre-computed values
                         # (state_store was already consumed above, so we must use
-                        # handle_callback_internal with the pre-fetched data)
-                        handle_callback_internal(
+                        # complete_authorization with the pre-fetched data)
+                        complete_authorization(
                           oauth_client = client,
                           code = code,
                           payload = state,
@@ -442,37 +434,41 @@ module_code_callback <- function(
                 }
               )
             } else {
-              if (
-                !is.null(.managed) ||
-                  callback_scope_narrowed ||
-                  isTRUE(callback_validated) ||
-                  identical(
-                    client@authorization_server_mode,
-                    "multi_redirect_uri"
-                  ) ||
-                  !is.null(decrypted_payload) ||
-                  !is.null(state_store_values)
-              ) {
-                handle_callback_internal(
+              # The module already checked the issuer before deferring or
+              # consuming the callback. A plain query also uses the public
+              # transport checks and trace context.
+              direct <- is.null(.managed) &&
+                !callback_scope_narrowed &&
+                !isTRUE(callback_validated) &&
+                !identical(
+                  client@authorization_server_mode,
+                  "multi_redirect_uri"
+                ) &&
+                is.null(decrypted_payload) &&
+                is.null(state_store_values)
+              direct_hint <- if (direct) {
+                validate_direct_callback(client, code, state, binding, iss)
+                callback_hint
+              }
+              with_callback_trace(client, direct_hint, NULL, {
+                complete_authorization(
                   oauth_client = client,
                   code = code,
                   payload = state,
-                  browser_token = values[["browser_token"]],
+                  browser_token = if (direct) {
+                    binding
+                  } else {
+                    values[["browser_token"]]
+                  },
                   decrypted_payload = decrypted_payload,
                   state_store_values = state_store_values,
+                  trace_id_seeded = is_valid_string(
+                    direct_hint[["trace_id"]] %||% NA_character_
+                  ),
                   .transaction_context = managed_context[["json"]],
                   .on_state_validated = on_state_validated
                 )
-              } else {
-                handle_direct_callback(
-                  oauth_client = client,
-                  code = code,
-                  payload = state,
-                  browser_token = binding,
-                  iss = iss,
-                  on_state_validated = on_state_validated
-                )
-              }
+              })
             }
 
             # Handle async/sync
@@ -521,8 +517,6 @@ module_code_callback <- function(
 
     invisible(NULL)
   }
-
-  .handle_callback
 }
 
 
@@ -616,7 +610,7 @@ dispatch_module_callback <- function(client, id, headers, worker_args) {
             .ns[["with_async_session_context"]](
               captured_shiny_session,
               {
-                .ns[["handle_callback_internal"]](
+                .ns[["complete_authorization"]](
                   oauth_client = client_for_worker,
                   code = code,
                   payload = state,

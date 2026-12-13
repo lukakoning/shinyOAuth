@@ -121,7 +121,7 @@ test_that("automatic clearing revokes opted-in credentials before session end", 
       )
       calls <- character()
       local_mocked_bindings(
-        handle_direct_callback = function(...) token,
+        complete_authorization = function(...) token,
         revoke_token = function(client, token, token_kind, ...) {
           calls <<- c(calls, token_kind)
           # A failed refresh-token attempt must not suppress access cleanup.

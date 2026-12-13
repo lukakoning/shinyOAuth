@@ -490,7 +490,7 @@ for (delay in c(121, 301)) {
         )
         clock[["now"]] <- clock[["now"]] + delay
         callback <- function() {
-          handle_callback_internal(
+          complete_authorization(
             client,
             code = "example-code",
             payload = parse_query_param(url, "state"),

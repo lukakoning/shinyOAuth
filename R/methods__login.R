@@ -472,35 +472,40 @@ handle_callback <- function(
     "client",
     "oauth_client"
   )
-  handle_direct_callback(
-    oauth_client,
-    code,
-    payload,
-    browser_token,
-    shiny_session,
-    iss
-  )
+  validate_direct_callback(oauth_client, code, payload, browser_token, iss)
+  hint <- otel_callback_parent_hint(oauth_client, payload)
+  with_callback_trace(oauth_client, hint, shiny_session, {
+    enforce_callback_issuer(oauth_client = oauth_client, iss = iss)
+    complete_authorization(
+      oauth_client = oauth_client,
+      code = code,
+      payload = payload,
+      browser_token = browser_token,
+      trace_id_seeded = is_valid_string(hint[["trace_id"]] %||% NA_character_),
+      shiny_session = shiny_session
+    )
+  })
 }
 
-#' Validate a direct callback and notify its owner after state consumption
+#' Check the direct code and state transport
+#'
+#' Reject modes that require a signed response or a browser-visible redirect
+#' URI. Limit the incoming fields before reading trace context.
+#'
 #' @param oauth_client Client handling the callback.
 #' @param code Authorization code.
-#' @param payload Encrypted state.
-#' @param browser_token Secret identifying the initiating browser.
-#' @param shiny_session Optional audit context.
-#' @param iss Authorization server issuer, if supplied.
-#' @param on_state_validated Optional function called with the verified payload.
-#' @return An OAuthToken for the completed login.
+#' @param payload Encrypted state or a reference.
+#' @param browser_token Browser binding from the session.
+#' @param iss Optional issuer.
+#' @return No return value.
 #' @keywords internal
 #' @noRd
-handle_direct_callback <- function(
+validate_direct_callback <- function(
   oauth_client,
   code,
   payload,
   browser_token,
-  shiny_session = NULL,
-  iss = NULL,
-  on_state_validated = NULL
+  iss
 ) {
   jarm_transport <- resolve_jarm_callback_transport(oauth_client)
   if (!is.null(jarm_transport)) {
@@ -542,21 +547,7 @@ handle_direct_callback <- function(
     ))
   }
 
-  validate_untrusted_query_param(
-    "code",
-    code,
-    max_bytes = oauth_callback_limits()[["code"]]
-  )
-  validate_untrusted_query_param(
-    "state",
-    payload,
-    max_bytes = oauth_callback_limits()[["state"]]
-  )
-  validate_untrusted_query_param(
-    "browser_token",
-    browser_token,
-    max_bytes = oauth_callback_limits()[["browser_token"]]
-  )
+  validate_callback_fields(code, payload, browser_token)
   if (!is.null(iss)) {
     validate_untrusted_query_param(
       "iss",
@@ -565,7 +556,31 @@ handle_direct_callback <- function(
     )
   }
 
-  callback_hint <- otel_callback_parent_hint(oauth_client, payload)
+  invisible(NULL)
+}
+
+#' Trace the code exchange for a direct callback
+#'
+#' Keep the span attached to the original login. A routed callback can already
+#' have an enclosing span.
+#'
+#' @param oauth_client Client that initiated the login.
+#' @param callback_hint Trace context from the callback state, or NULL if the
+#'   caller owns the span.
+#' @param shiny_session Optional session context.
+#' @param expr Code exchange to trace.
+#' @return The result of the code exchange.
+#' @keywords internal
+#' @noRd
+with_callback_trace <- function(
+  oauth_client,
+  callback_hint,
+  shiny_session,
+  expr
+) {
+  if (is.null(callback_hint)) {
+    return(force(expr))
+  }
   async_attr <- isTRUE(tryCatch(
     shiny_session[["is_async"]],
     error = function(...) {
@@ -579,25 +594,7 @@ handle_direct_callback <- function(
     callback_hint[["trace_id"]] %||% NULL,
     with_otel_span(
       "shinyOAuth.callback",
-      {
-        enforce_callback_issuer(
-          oauth_client = oauth_client,
-          iss = iss
-        )
-        handle_callback_internal(
-          oauth_client = oauth_client,
-          code = code,
-          payload = payload,
-          browser_token = browser_token,
-          decrypted_payload = NULL,
-          state_store_values = NULL,
-          trace_id_seeded = is_valid_string(
-            callback_hint[["trace_id"]] %||% NA_character_
-          ),
-          shiny_session = shiny_session,
-          .on_state_validated = on_state_validated
-        )
-      },
+      expr,
       attributes = otel_client_attributes(
         client = oauth_client,
         shiny_session = shiny_session,

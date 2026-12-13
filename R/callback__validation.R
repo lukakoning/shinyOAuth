@@ -19,11 +19,12 @@
 #' @param shiny_session Optional Shiny session context.
 #' @param .transaction_context Internal context already checked by the manager
 #'   against the intended owner and session generation.
+#' @param .on_state_validated Optional function notified after state consumption.
 #' @return An [OAuthToken] object on success. Otherwise this function raises a
 #'   typed error.
 #' @keywords internal
 #' @noRd
-handle_callback_internal <- function(
+complete_authorization <- function(
   oauth_client,
   code,
   payload,
@@ -49,29 +50,7 @@ handle_callback_internal <- function(
   if (!is_valid_string(payload)) {
     err_invalid_state("Callback missing state payload")
   }
-  # (Browser token gets validated below)
-
-  # Defensive: avoid hashing/storing arbitrarily large query-derived inputs.
-  # This duplicates the check in oauth_module_server's .process_query() by
-  # design, so that direct callers of handle_callback() are also protected.
-  validate_untrusted_query_param(
-    "code",
-    code,
-    max_bytes = oauth_callback_limits()[["code"]]
-  )
-  validate_untrusted_query_param(
-    "state",
-    payload,
-    max_bytes = oauth_callback_limits()[["state"]]
-  )
-  # Browser token is not query-derived in the module, but handle_callback() is
-  # exported and may be called directly with attacker-controlled inputs.
-  # Cap it before any hashing/auditing to avoid a DoS footgun.
-  validate_untrusted_query_param(
-    "browser_token",
-    browser_token,
-    max_bytes = oauth_callback_limits()[["browser_token"]]
-  )
+  validate_callback_fields(code, payload, browser_token)
 
   # Decrypt & verify payload ---------------------------------------------------
 
@@ -633,4 +612,37 @@ otel_callback_parent_hint <- function(oauth_client, encrypted_payload) {
       payload[["otel_login_span_headers"]] %||% NULL
     )
   )
+}
+
+
+# 4 Callback field limits ------------------------------------------------------
+
+#' Limit callback inputs before processing
+#'
+#' Direct callers and workers each validate their inputs before tracing or
+#' looking up state.
+#'
+#' @param code Authorization code.
+#' @param payload Encrypted state or a reference.
+#' @param browser_token Browser binding from the session.
+#' @return No return value.
+#' @keywords internal
+#' @noRd
+validate_callback_fields <- function(code, payload, browser_token) {
+  validate_untrusted_query_param(
+    "code",
+    code,
+    max_bytes = oauth_callback_limits()[["code"]]
+  )
+  validate_untrusted_query_param(
+    "state",
+    payload,
+    max_bytes = oauth_callback_limits()[["state"]]
+  )
+  validate_untrusted_query_param(
+    "browser_token",
+    browser_token,
+    max_bytes = oauth_callback_limits()[["browser_token"]]
+  )
+  invisible(NULL)
 }

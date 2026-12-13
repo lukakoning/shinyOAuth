@@ -5,7 +5,7 @@
 #' Checks the token response before it is converted to an [OAuthToken],
 #' including token type, scope reconciliation, ID token validation, requested
 #' claims, and refresh-specific continuity checks. Used by
-#' `handle_callback_internal()` and [refresh_token()].
+#' `complete_authorization()` and [refresh_token()].
 #'
 #' @param client [OAuthClient] and provider policy source.
 #' @param token_set Token response list to validate.

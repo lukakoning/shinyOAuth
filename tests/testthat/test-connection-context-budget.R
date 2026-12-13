@@ -86,7 +86,7 @@ test_that("managed replacement supports complete scope budgets in external state
         altered <- context[["data"]]
         altered[["requested_scopes"]] <- "injected-permission"
         expect_false(hooks[["validate"]](altered))
-        fresh <- handle_callback_internal(
+        fresh <- complete_authorization(
           client,
           "code",
           state,
@@ -106,7 +106,7 @@ test_that("managed replacement supports complete scope budgets in external state
           rows[[1L]][["targets"]][["limits"]],
           token_target_limits(client)
         )
-        expect_error(handle_callback_internal(
+        expect_error(complete_authorization(
           client,
           "replay",
           state,

@@ -4583,7 +4583,7 @@ test_that("deferred JARM resume ignores partial matches in pending callback payl
         ) {
           normalized_response
         },
-        handle_callback_internal = function(
+        complete_authorization = function(
           oauth_client,
           code,
           payload,

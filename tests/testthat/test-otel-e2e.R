@@ -712,7 +712,7 @@ otel_e2e("handle_callback span captures callback flow attributes", {
 
   r <- otelsdk::with_otel_record({
     with_mocked_bindings(
-      handle_callback_internal = function(...) "ok",
+      complete_authorization = function(...) "ok",
       .package = "shinyOAuth",
       {
         shinyOAuth::handle_callback(

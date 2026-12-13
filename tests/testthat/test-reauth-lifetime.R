@@ -254,7 +254,7 @@ test_that("validated auth_time starts the reauthentication lifetime", {
       state <- parse_query_param(url, "state")
 
       with_mocked_bindings(
-        handle_direct_callback = function(...) token,
+        complete_authorization = function(...) token,
         .package = "shinyOAuth",
         {
           values[[".process_query"]](paste0("?code=ok&state=", state))

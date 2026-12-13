@@ -18,11 +18,9 @@ test_that("handle_callback() does not accept state_store_values bypass arg", {
   )
 })
 
-test_that("handle_callback_internal is NOT exported", {
-  # The internal helper with bypass hooks must not be accessible via ::
-
+test_that("only the public entry point is exported for callback processing", {
   exports <- getNamespaceExports("shinyOAuth")
-  expect_false("handle_callback_internal" %in% exports)
+  expect_false("complete_authorization" %in% exports)
 })
 
 test_that("handle_callback always consumes state store even when attacker supplies extra args", {
@@ -131,9 +129,8 @@ test_that("replayed callback does not emit callback validation success", {
   expect_false("audit_callback_validation_success" %in% event_types)
 })
 
-test_that("handle_callback_internal exists as non-exported function with bypass params", {
-  # Verify the internal function exists and has the bypass parameters
-  fn <- shinyOAuth:::handle_callback_internal
+test_that("workers can use state consumed on the main process", {
+  fn <- shinyOAuth:::complete_authorization
   expect_true(is.function(fn))
   fmls <- names(formals(fn))
   expect_true("decrypted_payload" %in% fmls)
