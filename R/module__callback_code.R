@@ -146,9 +146,7 @@ module_code_callback <- function(
           operation_epoch = login_operation[["epoch"]],
           shiny_session = shiny_session
         )
-        values[["error"]] <- NULL
-        values[["error_description"]] <- NULL
-        values[["error_uri"]] <- NULL
+        hooks[["set_error"]](NULL)
         values[["token_stale"]] <- FALSE
         browser[["clear"]]()
         # Immediately re-issue a fresh browser token so that

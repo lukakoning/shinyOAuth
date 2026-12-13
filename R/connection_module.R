@@ -505,9 +505,7 @@ module_refresh_controller <- function(
         )
       }
       accepted <- TRUE
-      values[["error"]] <- NULL
-      values[["error_description"]] <- NULL
-      values[["error_uri"]] <- NULL
+      hooks[["set_error"]](NULL)
       # A successful secondary acquisition does not renew the primary token
       # exposed through the module's compatibility interface.
       primary_expiry <- values[["token"]]@expires_at
