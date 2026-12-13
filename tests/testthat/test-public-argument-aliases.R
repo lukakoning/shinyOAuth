@@ -22,11 +22,13 @@ test_that("polling intervals accept both spellings and released positions", {
   )
   expect_identical(current, legacy)
   expect_identical(current, positional)
-  expect_identical(current[["policy"]][["refresh_check_interval"]], 4321)
   expect_identical(
-    oauth_module_server("auth", "client")[["policy"]][[
-      "refresh_check_interval"
-    ]],
+    current[["session_policy"]][["refresh_check_interval"]],
+    4321
+  )
+  defaults <- oauth_module_server("auth", "client")
+  expect_identical(
+    defaults[["session_policy"]][["refresh_check_interval"]],
     10000
   )
   expect_error(

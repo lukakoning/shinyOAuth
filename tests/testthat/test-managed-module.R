@@ -104,7 +104,7 @@ test_that("managed login commits through its hook and leaves legacy credentials 
     args = list(
       id = "auth",
       client = client,
-      managed = f[["hooks"]]
+      manager_hooks = f[["hooks"]]
     ),
     {
       for (i in seq_len(2L)) {
@@ -148,7 +148,7 @@ for (response in c("code=ok", "error=access_denied")) {
         args = list(
           id = "auth",
           client = client,
-          managed = f[["hooks"]]
+          manager_hooks = f[["hooks"]]
         ),
         {
           state <- parse_query_param(values[["build_auth_url"]](), "state")
@@ -184,7 +184,7 @@ test_that("an owner-validated provider error consumes and cancels its managed tr
     args = list(
       id = "auth",
       client = client,
-      managed = f[["hooks"]]
+      manager_hooks = f[["hooks"]]
     ),
     {
       state <- parse_query_param(values[["build_auth_url"]](), "state")
@@ -224,7 +224,7 @@ for (failure in c("owner_change", "commit_failure")) {
       args = list(
         id = "auth",
         client = client,
-        managed = f[["hooks"]]
+        manager_hooks = f[["hooks"]]
       ),
       {
         state <- parse_query_param(values[["build_auth_url"]](), "state")
@@ -276,7 +276,7 @@ test_that("async managed login carries only context data and rechecks before com
       id = "auth",
       client = client,
       async = TRUE,
-      managed = f[["hooks"]]
+      manager_hooks = f[["hooks"]]
     ),
     {
       state <- parse_query_param(values[["build_auth_url"]](), "state")
@@ -313,8 +313,8 @@ test_that("the internal manager rejects conflicting legacy lifecycle controls", 
     start_login_module(
       "auth",
       make_test_client(),
-      policy = list(refresh_proactively = TRUE),
-      managed = f[["hooks"]]
+      session_policy = list(refresh_proactively = TRUE),
+      manager_hooks = f[["hooks"]]
     ),
     "own login, refresh and retention"
   )

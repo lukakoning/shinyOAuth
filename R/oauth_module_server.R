@@ -264,7 +264,7 @@ oauth_module_server <- function(
     client,
     async = async,
     request_uri_base_url = request_uri_base_url,
-    policy = list(
+    session_policy = list(
       auto_redirect = auto_redirect,
       indefinite_session = indefinite_session,
       reauth_after_seconds = reauth_after_seconds,
@@ -275,7 +275,7 @@ oauth_module_server <- function(
     ),
     tab_title_cleaning = tab_title_cleaning,
     tab_title_replacement = tab_title_replacement,
-    cookie = list(
+    binding_cookie = list(
       path = browser_cookie_path,
       same_site = browser_cookie_samesite
     )
@@ -291,12 +291,12 @@ oauth_module_server <- function(
 #' @param client Client for this login.
 #' @param async Whether to dispatch provider work to a worker.
 #' @param request_uri_base_url Public base URL for signed request objects.
-#' @param managed Private connection manager hooks.
-#' @param policy Standalone login, refresh and retention settings.
+#' @param manager_hooks Private connection manager hooks.
+#' @param session_policy Standalone login, refresh and retention settings.
 #' @param tab_title_cleaning Whether to clear callback text from the browser
 #'   title.
 #' @param tab_title_replacement Optional title after login.
-#' @param cookie Browser binding cookie path and SameSite policy.
+#' @param binding_cookie Browser binding cookie path and SameSite policy.
 #' @return Reactive values and actions for this login.
 #' @keywords internal
 #' @noRd
@@ -305,23 +305,23 @@ start_login_module <- function(
   client,
   async = FALSE,
   request_uri_base_url = NULL,
-  managed = NULL,
-  policy = NULL,
+  manager_hooks = NULL,
+  session_policy = NULL,
   tab_title_cleaning = TRUE,
   tab_title_replacement = NULL,
-  cookie = list(path = NULL, same_site = "Strict")
+  binding_cookie = list(path = NULL, same_site = "Strict")
 ) {
-  oauth_module_validate_managed_hooks(managed)
-  if (is.null(managed)) {
-    auto_redirect <- policy[["auto_redirect"]]
-    indefinite_session <- policy[["indefinite_session"]]
-    reauth_after_seconds <- policy[["reauth_after_seconds"]]
-    refresh_proactively <- policy[["refresh_proactively"]]
-    refresh_lead_seconds <- policy[["refresh_lead_seconds"]]
-    refresh_check_interval <- policy[["refresh_check_interval"]]
-    revoke_on_session_end <- policy[["revoke_on_session_end"]]
+  oauth_module_validate_managed_hooks(manager_hooks)
+  if (is.null(manager_hooks)) {
+    auto_redirect <- session_policy[["auto_redirect"]]
+    indefinite_session <- session_policy[["indefinite_session"]]
+    reauth_after_seconds <- session_policy[["reauth_after_seconds"]]
+    refresh_proactively <- session_policy[["refresh_proactively"]]
+    refresh_lead_seconds <- session_policy[["refresh_lead_seconds"]]
+    refresh_check_interval <- session_policy[["refresh_check_interval"]]
+    revoke_on_session_end <- session_policy[["revoke_on_session_end"]]
   } else {
-    if (!is.null(policy)) {
+    if (!is.null(session_policy)) {
       err_config("Managed connections own login, refresh and retention policy")
     }
     auto_redirect <- FALSE
@@ -398,7 +398,7 @@ start_login_module <- function(
       "overrides; set `reauth_after_seconds = NULL`."
     ))
   }
-  browser_cookie_path <- cookie[["path"]]
+  browser_cookie_path <- binding_cookie[["path"]]
   if (
     !(is.null(browser_cookie_path) ||
       is_valid_cookie_path(browser_cookie_path))
@@ -444,15 +444,15 @@ start_login_module <- function(
   warn_about_browser_deployment()
 
   warn_about_missing_js_dependency()
-  if (is.null(managed)) {
+  if (is.null(manager_hooks)) {
     warn_about_missing_form_post_ui(id, client)
   }
 
   browser_cookie_samesite <- match.arg(
-    cookie[["same_site"]],
+    binding_cookie[["same_site"]],
     c("Strict", "Lax", "None")
   )
-  cookie[["same_site"]] <- browser_cookie_samesite
+  binding_cookie[["same_site"]] <- browser_cookie_samesite
   if (identical(browser_cookie_samesite, "Lax")) {
     warn_pkg(
       "Verify browser token cookie settings",
@@ -478,12 +478,12 @@ start_login_module <- function(
   shiny::moduleServer(id, function(input, output, session) {
     # Managed modules are nested under their manager; the HTTP registry uses
     # their full Shiny namespace. Preserve the legacy module's ID contract.
-    callback_module_id <- if (is.null(managed)) {
+    callback_module_id <- if (is.null(manager_hooks)) {
       id
     } else {
       sub("-$", "", session[["ns"]](""))
     }
-    if (!is.null(managed)) {
+    if (!is.null(manager_hooks)) {
       warn_about_missing_form_post_ui(callback_module_id, client)
     }
     exclude_oauth_module_bookmarks(session)
@@ -521,7 +521,7 @@ start_login_module <- function(
     lifecycle <- module_authorization_lifecycle(
       client,
       values,
-      managed,
+      manager_hooks,
       async,
       revoke_on_session_end,
       auto_redirect
@@ -628,7 +628,7 @@ start_login_module <- function(
       id,
       values,
       auth_operations,
-      cookie = cookie,
+      cookie = binding_cookie,
       set_error = lifecycle[["set_error"]]
     )
     browser_ack <- browser_controller[["ack"]]
@@ -656,7 +656,7 @@ start_login_module <- function(
       config = list(
         id = id,
         async = async,
-        managed = managed,
+        managed = manager_hooks,
         request_uri_base_url = request_uri_base_url,
         indefinite_session = indefinite_session,
         reauth_after_seconds = reauth_after_seconds
@@ -754,7 +754,7 @@ start_login_module <- function(
       callback_module_id = callback_module_id,
       auto_redirect = auto_redirect,
       async = async,
-      managed = managed,
+      managed = manager_hooks,
       tab_title_replacement = tab_title_replacement,
       tab_title_cleaning = tab_title_cleaning
     )
@@ -904,7 +904,7 @@ start_login_module <- function(
       refresh_lead_seconds = refresh_lead_seconds,
       reauth_after_seconds = reauth_after_seconds
     )
-    if (is.null(managed)) {
+    if (is.null(manager_hooks)) {
       values[["connection"]] <- module_connection_factory(
         client,
         values,

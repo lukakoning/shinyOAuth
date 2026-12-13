@@ -143,7 +143,7 @@ oauth_connections_server <- function(
         manager[["clients"]][[client_name]],
         async = async,
         request_uri_base_url = manager[["state"]][["app_base"]],
-        managed = controller[["hooks"]](client_name)
+        manager_hooks = controller[["hooks"]](client_name)
       )
     })
     names(modules) <- names(manager[["clients"]])

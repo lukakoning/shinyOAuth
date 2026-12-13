@@ -295,7 +295,7 @@ for (post in c(FALSE, TRUE)) {
                 id = paste0("health-", id),
                 client = client,
                 async = FALSE,
-                managed = f[["controller"]][["hooks"]](id)
+                manager_hooks = f[["controller"]][["hooks"]](id)
               ),
               {
                 values[["browser_token"]] <- auth[["browser"]]
@@ -561,7 +561,7 @@ for (post in c(FALSE, TRUE)) {
               id = paste0("health-", id),
               client = client,
               async = FALSE,
-              managed = f[["controller"]][["hooks"]](id)
+              manager_hooks = f[["controller"]][["hooks"]](id)
             ),
             {
               values[["browser_token"]] <- auth[["browser"]]
@@ -610,7 +610,7 @@ test_that("module registers structured state before provider work and cancels fa
       id = "health-a",
       client = client,
       async = FALSE,
-      managed = f[["controller"]][["hooks"]]("a")
+      manager_hooks = f[["controller"]][["hooks"]]("a")
     ),
     {
       values[["browser_token"]] <- "__SKIPPED__"
@@ -647,7 +647,7 @@ test_that("async PAR registers state on the parent before dispatch and cleans up
       id = "health-a",
       client = client,
       async = TRUE,
-      managed = f[["controller"]][["hooks"]]("a")
+      manager_hooks = f[["controller"]][["hooks"]]("a")
     ),
     {
       values[["browser_token"]] <- "__SKIPPED__"
