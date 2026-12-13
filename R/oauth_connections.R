@@ -586,6 +586,7 @@ connection_manager_controller <- function(
     changed = subscription[["changed"]],
     guard = guard,
     read = access[["read"]],
+    rows = access[["rows"]],
     records = access[["records"]],
     poll = access[["poll"]],
     hooks = logins[["hooks"]],

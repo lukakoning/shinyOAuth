@@ -170,7 +170,7 @@ oauth_connections_server <- function(
     connection <- function(connection_id = NULL) {
       authorization()
       if (is.null(connection_id)) {
-        rows <- shiny::isolate(controller[["records"]]())
+        rows <- shiny::isolate(controller[["rows"]]())
         rows <- Filter(
           function(record) !identical(record[["status"]], "disconnected"),
           rows
@@ -181,7 +181,7 @@ oauth_connections_server <- function(
         if (length(rows) != 1L) {
           connection_access_error("selection_required")
         }
-        connection_id <- rows[[1L]][["stored"]][["id"]]
+        connection_id <- rows[[1L]][["id"]]
       }
       record <- shiny::isolate(controller[["read"]](connection_id))
       connection_id <- record[["stored"]][["id"]]

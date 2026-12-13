@@ -243,3 +243,37 @@ test_that("a cached connection list updates at expiry before the next poll", {
     }
   )
 })
+
+test_that("implicit selection only opens credentials for an unambiguous owner", {
+  f <- manager_test_fixture()
+  open <- connection_credentials_open
+  counts <- new.env(parent = emptyenv())
+  counts[["opens"]] <- 0L
+  local_mocked_bindings(connection_credentials_open = function(...) {
+    counts[["opens"]] <- counts[["opens"]] + 1L
+    open(...)
+  })
+  shiny::testServer(
+    oauth_connections_server,
+    args = list(id = "health", manager = f[["manager"]]),
+    session = manager_test_session(manager_test_cookie(f)),
+    {
+      expect_null(connection())
+      first <- manager_test_accept(controller)
+      reference <- connection(first)
+      counts[["opens"]] <- 0L
+      expect_identical(connection(), reference)
+      expect_identical(counts[["opens"]], 1L)
+      second <- manager_test_accept(
+        controller,
+        token = manager_test_token("other", "second")
+      )
+      counts[["opens"]] <- 0L
+      error <- tryCatch(connection(), error = identity)
+      expect_identical(error[["context"]][["reason"]], "selection_required")
+      expect_identical(counts[["opens"]], 0L)
+      controller[["disconnect"]](second, revoke = FALSE)
+      expect_identical(connection(), reference)
+    }
+  )
+})

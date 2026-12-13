@@ -121,10 +121,15 @@ connection_manager_records <- function(manager, owner, guard, client_for) {
     }
     decode(record)
   }
-  records <- function() {
+  # Selection only needs the owner-scoped IDs and status. Access to an
+  # individual connection always goes through read() and full validation.
+  owner_rows <- function() {
     guard()
     prune_records()
-    rows <- store[["list"]](owner[["id"]])
+    store[["list"]](owner[["id"]])
+  }
+  records <- function() {
+    rows <- owner_rows()
     fingerprints <- batch_fingerprints(rows)
     lapply(rows, function(row) {
       record <- store[["read"]](owner[["id"]], row[["id"]])
@@ -150,9 +155,7 @@ connection_manager_records <- function(manager, owner, guard, client_for) {
   }
 
   poll <- function() {
-    guard()
-    prune_records()
-    rows <- store[["list"]](owner[["id"]])
+    rows <- owner_rows()
     fingerprints <- batch_fingerprints(rows)
     key_id <- raw_to_hex_lower(openssl::sha256(connection_credential_key(
       manager[["keys"]][["credentials"]]
@@ -248,7 +251,7 @@ connection_manager_records <- function(manager, owner, guard, client_for) {
     )
   }
 
-  list(read = read, records = records, poll = poll)
+  list(read = read, rows = owner_rows, records = records, poll = poll)
 }
 
 #' Apply current shared refresh deadlines to a cached lifecycle summary
