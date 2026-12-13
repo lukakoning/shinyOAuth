@@ -69,8 +69,10 @@ refresh and expiry.
    The [response handlers](R/module__callback_response.R) verify signed
    responses and copy the code or error fields into a session record.
    Only the session supplies validation flags and previously checked state.
-   If a browser binding is still pending, the session keeps this record for
-   resumption. Provider errors also require a valid binding and state.
+   The [browser controller](R/module__browser.R) queues a typed callback
+   until the binding is ready. It discards callbacks from an earlier login
+   or browser generation. The queued callback never holds a consumed state
+   record. Provider errors also require a valid binding and state.
 3. Direct and Shiny code exchanges use
    [`complete_authorization()`](R/callback__validation.R).
    Before dispatching work, the main process checks the browser binding,
@@ -131,9 +133,11 @@ consumption at dispatch so preparation errors remain distinguishable from a
 lost response.
 
 The [refresh response helpers](R/token__refresh_response.R) record credential
-rotation, verify the grant and build a candidate token. Introspection, scope
-and identity checks can still reject that candidate. Preserve the recorded
-outcome so the owner can clean up a rotated credential after a rejection.
+rotation, verify the grant and build a candidate token. Parsing, late delivery
+and worker error handling use [the same rotation check](R/token__refresh.R).
+Introspection, scope and identity checks can still reject the candidate.
+Only a confirmed `not_consumed` outcome permits retrying the original refresh
+credential. The owner receives any rejected token separately for cleanup.
 Each controller uses its own ownership and expiry checks for this decision.
 Test both standalone and managed refresh when changing permission or retry
 policy.
