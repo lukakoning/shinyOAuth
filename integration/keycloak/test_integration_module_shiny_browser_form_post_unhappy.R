@@ -424,20 +424,6 @@ if (!exists("keycloak_follow_callback_rejection", mode = "function")) {
   .read_form_post_browser_state(drv)
 }
 
-.wait_for_form_post_auth_url <- function(drv, timeout = 15000) {
-  drv[["wait_for_js"]](
-    "
-    (function () {
-      var el = document.querySelector('#auth_url');
-      return !!(el && el.innerText && el.innerText !== '<none>');
-    })();
-  ",
-    timeout = timeout
-  )
-
-  .read_form_post_browser_state(drv)
-}
-
 .wait_for_form_post_auth_state_transition <- function(
   drv,
   previous_state = "",
@@ -612,11 +598,6 @@ if (!exists("keycloak_follow_callback_rejection", mode = "function")) {
   login[["form_post_fields"]]
 }
 
-.navigate_form_post_browser_to_url <- function(drv, url) {
-  url_json <- jsonlite::toJSON(url, auto_unbox = TRUE)
-  drv[["run_js"]](paste0("window.location.href = ", url_json, ";"))
-}
-
 .random_browser_token_hex <- function(bytes = 64L) {
   paste0(
     sample(c(0:9, letters[1:6]), as.integer(bytes) * 2L, replace = TRUE),
@@ -690,7 +671,11 @@ testthat::test_that("direct form_post HTTP envelope attacks do not consume login
 
   .wait_for_form_post_ready(drv)
   drv[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
-  prepared <- .wait_for_form_post_auth_url(drv, timeout = 30000)
+  prepared <- keycloak_wait_for_auth_url(
+    drv,
+    .read_form_post_browser_state,
+    timeout = 30000
+  )
   .wait_for_form_post_state_store_count(drv, 1L)
   auth_url <- trimws(prepared[["auth_url"]] %||% "")
   enc_state <- parse_query_param(auth_url, "state")
@@ -832,7 +817,11 @@ testthat::test_that("browser form_post provider error callbacks are surfaced and
 
   .wait_for_form_post_ready(drv)
   drv[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
-  prepared <- .wait_for_form_post_auth_url(drv, timeout = 30000)
+  prepared <- keycloak_wait_for_auth_url(
+    drv,
+    .read_form_post_browser_state,
+    timeout = 30000
+  )
   auth_url <- trimws(prepared[["auth_url"]] %||% "")
   enc_state <- parse_query_param(auth_url, "state")
 
@@ -906,7 +895,7 @@ testthat::test_that("browser form_post issuer mismatches are rejected without co
 
   .wait_for_form_post_ready(drv)
   drv[["click"]]("prepare_login_btn")
-  prepared <- .wait_for_form_post_auth_url(drv)
+  prepared <- keycloak_wait_for_auth_url(drv, .read_form_post_browser_state)
   auth_url <- trimws(prepared[["auth_url"]] %||% "")
   enc_state <- parse_query_param(auth_url, "state")
 
@@ -936,7 +925,7 @@ testthat::test_that("browser form_post issuer mismatches are rejected without co
     "Callback iss parameter does not match expected issuer \\(RFC 9207\\)"
   )
 
-  .navigate_form_post_browser_to_url(drv, client@redirect_uri)
+  keycloak_navigate(drv, client@redirect_uri)
   after_mismatch <- .wait_for_form_post_ready(drv)
   .wait_for_form_post_state_store_count(drv, 1L)
   after_mismatch <- .read_form_post_browser_state(drv)
@@ -1000,7 +989,7 @@ testthat::test_that("browser form_post callbacks with tampered browser cookies p
 
   .wait_for_form_post_ready(drv)
   drv[["click"]]("prepare_login_btn")
-  prepared <- .wait_for_form_post_auth_url(drv)
+  prepared <- keycloak_wait_for_auth_url(drv, .read_form_post_browser_state)
   auth_url <- trimws(prepared[["auth_url"]] %||% "")
   enc_state <- parse_query_param(auth_url, "state")
 
@@ -1111,7 +1100,7 @@ testthat::test_that("browser form_post code callbacks with tampered browser cook
 
   .wait_for_form_post_ready(drv)
   drv[["click"]]("prepare_login_btn")
-  prepared <- .wait_for_form_post_auth_url(drv)
+  prepared <- keycloak_wait_for_auth_url(drv, .read_form_post_browser_state)
   auth_url <- trimws(prepared[["auth_url"]] %||% "")
   enc_state <- parse_query_param(auth_url, "state", decode = TRUE)
   fields <- .fetch_form_post_code_callback(auth_url, client@redirect_uri)
@@ -1262,8 +1251,16 @@ testthat::test_that("swapped form_post code callbacks against the wrong app are 
   drv_a[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
   drv_b[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
 
-  prepared_a <- .wait_for_form_post_auth_url(drv_a, timeout = 30000)
-  prepared_b <- .wait_for_form_post_auth_url(drv_b, timeout = 30000)
+  prepared_a <- keycloak_wait_for_auth_url(
+    drv_a,
+    .read_form_post_browser_state,
+    timeout = 30000
+  )
+  prepared_b <- keycloak_wait_for_auth_url(
+    drv_b,
+    .read_form_post_browser_state,
+    timeout = 30000
+  )
   enc_state_a <- parse_query_param(prepared_a[["auth_url"]], "state")
   fields_b <- .fetch_form_post_code_callback(
     prepared_b[["auth_url"]],
@@ -1290,7 +1287,7 @@ testthat::test_that("swapped form_post code callbacks against the wrong app are 
     sensitive = c(fields_b[["state"]], fields_b[["code"]])
   )
 
-  .navigate_form_post_browser_to_url(drv_a, client_a@redirect_uri)
+  keycloak_navigate(drv_a, client_a@redirect_uri)
   restored_a <- .wait_for_form_post_ready(drv_a)
   .wait_for_form_post_state_store_count(drv_a, 1L)
   .wait_for_form_post_state_store_count(drv_b, 1L)
@@ -1402,8 +1399,16 @@ testthat::test_that("swapped form_post callbacks against the wrong app are rejec
   drv_a[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
   drv_b[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
 
-  prepared_a <- .wait_for_form_post_auth_url(drv_a, timeout = 30000)
-  prepared_b <- .wait_for_form_post_auth_url(drv_b, timeout = 30000)
+  prepared_a <- keycloak_wait_for_auth_url(
+    drv_a,
+    .read_form_post_browser_state,
+    timeout = 30000
+  )
+  prepared_b <- keycloak_wait_for_auth_url(
+    drv_b,
+    .read_form_post_browser_state,
+    timeout = 30000
+  )
   enc_state_a <- parse_query_param(prepared_a[["auth_url"]], "state")
   enc_state_b <- parse_query_param(prepared_b[["auth_url"]], "state")
 
@@ -1432,7 +1437,7 @@ testthat::test_that("swapped form_post callbacks against the wrong app are rejec
     sensitive = c(enc_state_b, "Denied by Keycloak")
   )
 
-  .navigate_form_post_browser_to_url(drv_a, client_a@redirect_uri)
+  keycloak_navigate(drv_a, client_a@redirect_uri)
   restored_a <- .wait_for_form_post_ready(drv_a)
   restored_b <- .read_form_post_browser_state(drv_b)
   .wait_for_form_post_state_store_count(drv_a, 1L)
@@ -1546,7 +1551,11 @@ testthat::test_that("browser form_post.jwt callbacks with tampered browser cooki
 
   .wait_for_form_post_ready(drv)
   drv[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
-  prepared <- .wait_for_form_post_auth_url(drv, timeout = 30000)
+  prepared <- keycloak_wait_for_auth_url(
+    drv,
+    .read_form_post_browser_state,
+    timeout = 30000
+  )
   auth_url <- trimws(prepared[["auth_url"]] %||% "")
   fields <- .fetch_form_post_jarm_callback_fields(auth_url, app_url)
 
@@ -1638,7 +1647,11 @@ testthat::test_that("browser form_post.jwt direct callbacks are rejected before 
 
   .wait_for_form_post_ready(drv)
   drv[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
-  prepared <- .wait_for_form_post_auth_url(drv, timeout = 30000)
+  prepared <- keycloak_wait_for_auth_url(
+    drv,
+    .read_form_post_browser_state,
+    timeout = 30000
+  )
   auth_url <- trimws(prepared[["auth_url"]] %||% "")
   fields <- .fetch_form_post_jarm_callback_fields(auth_url, app_url)
 
@@ -1667,7 +1680,7 @@ testthat::test_that("browser form_post.jwt direct callbacks are rejected before 
     sensitive = fields[["response"]]
   )
 
-  .navigate_form_post_browser_to_url(drv, app_url)
+  keycloak_navigate(drv, app_url)
   .wait_for_form_post_ready(drv)
   .wait_for_form_post_state_store_count(drv, 1L)
   testthat::expect_identical(
@@ -1794,8 +1807,16 @@ testthat::test_that("swapped form_post.jwt callbacks are rejected without consum
   drv_a[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
   drv_b[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
 
-  prepared_a <- .wait_for_form_post_auth_url(drv_a, timeout = 30000)
-  prepared_b <- .wait_for_form_post_auth_url(drv_b, timeout = 30000)
+  prepared_a <- keycloak_wait_for_auth_url(
+    drv_a,
+    .read_form_post_browser_state,
+    timeout = 30000
+  )
+  prepared_b <- keycloak_wait_for_auth_url(
+    drv_b,
+    .read_form_post_browser_state,
+    timeout = 30000
+  )
   fields_a <- .fetch_form_post_jarm_callback_fields(
     prepared_a[["auth_url"]],
     app_url_a
@@ -1826,7 +1847,7 @@ testthat::test_that("swapped form_post.jwt callbacks are rejected without consum
     ignore.case = TRUE
   )
 
-  .navigate_form_post_browser_to_url(drv_a, app_url_a)
+  keycloak_navigate(drv_a, app_url_a)
   restored_a <- .wait_for_form_post_ready(drv_a)
   .wait_for_form_post_state_store_count(drv_a, 1L)
   .wait_for_form_post_state_store_count(drv_b, 1L)

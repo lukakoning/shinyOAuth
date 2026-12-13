@@ -143,25 +143,6 @@ read_login_csrf_browser_state <- function(drv) {
   state
 }
 
-wait_for_login_csrf_auth_url <- function(drv, timeout = 15000) {
-  drv[["wait_for_js"]](
-    "
-    (function () {
-      var el = document.querySelector('#auth_url');
-      return !!(el && el.innerText && el.innerText !== '<none>');
-    })();
-  ",
-    timeout = timeout
-  )
-
-  read_login_csrf_browser_state(drv)
-}
-
-navigate_browser_to_url <- function(drv, url) {
-  url_json <- jsonlite::toJSON(url, auto_unbox = TRUE)
-  drv[["run_js"]](paste0("window.location.href = ", url_json, ";"))
-}
-
 testthat::test_that("browser login CSRF exposes the substituted subject for app-side rejection", {
   maybe_skip_keycloak()
   testthat::skip_if_not_installed("shinytest2")
@@ -213,7 +194,10 @@ testthat::test_that("browser login CSRF exposes the substituted subject for app-
   )
 
   drv[["set_inputs"]](prepare_login_btn = "click")
-  browser_state <- wait_for_login_csrf_auth_url(drv)
+  browser_state <- keycloak_wait_for_auth_url(
+    drv,
+    read_login_csrf_browser_state
+  )
 
   testthat::expect_match(
     browser_state[["ready_state"]],
@@ -235,7 +219,7 @@ testthat::test_that("browser login CSRF exposes the substituted subject for app-
     is.character(login[["callback_url"]]) && nzchar(login[["callback_url"]])
   )
 
-  navigate_browser_to_url(drv, login[["callback_url"]])
+  keycloak_navigate(drv, login[["callback_url"]])
 
   drv[["wait_for_js"]](
     "

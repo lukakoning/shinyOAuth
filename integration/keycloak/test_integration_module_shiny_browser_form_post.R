@@ -1,46 +1,5 @@
 ## Browser E2E: form_post response mode against a live Keycloak realm
 
-.read_form_post_browser_state <- function(drv) {
-  jsonlite::fromJSON(drv[["get_js"]](
-    "
-    JSON.stringify((function () {
-      var ready = document.querySelector('#ready_state');
-      var auth = document.querySelector('#auth_state');
-      var authUrl = document.querySelector('#auth_url');
-      var userInfo = document.querySelector('#user_info');
-      return {
-        ready_state: ready ? (ready.innerText || '') : '',
-        auth_state: auth ? (auth.innerText || '') : '',
-        auth_url: authUrl ? (authUrl.innerText || '') : '',
-        user_info: userInfo ? (userInfo.innerText || '') : '{}'
-      };
-    })())
-  "
-  ))
-}
-
-.wait_for_form_post_auth_url <- function(drv, timeout = 15000) {
-  drv[["wait_for_js"]](
-    "
-    (function () {
-      var authUrl = document.querySelector('#auth_url');
-      return !!(authUrl && authUrl.innerText && authUrl.innerText !== '<none>');
-    })();
-  ",
-    timeout = timeout
-  )
-
-  .read_form_post_browser_state(drv)
-}
-
-.navigate_form_post_browser_to_url <- function(drv, url) {
-  drv[["run_js"]](paste0(
-    "window.location.href = ",
-    jsonlite::toJSON(url, auto_unbox = TRUE),
-    ";"
-  ))
-}
-
 .repo_root <- function() {
   cwd <- normalizePath(".", winslash = "/", mustWork = TRUE)
   candidates <- unique(c(
@@ -527,12 +486,12 @@
 
   drv[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
 
-  prepared <- .wait_for_form_post_auth_url(drv)
+  prepared <- keycloak_wait_for_auth_url(drv, keycloak_browser_state)
   auth_url <- trimws(prepared[["auth_url"]] %||% "")
   testthat::expect_true(nzchar(auth_url))
   validate_auth_url(auth_url)
 
-  .navigate_form_post_browser_to_url(drv, auth_url)
+  keycloak_navigate(drv, auth_url)
 
   login_state <- keycloak_wait_for_login_or_auth_result(drv, timeout = 10000)
   if (identical(login_state, "login")) {

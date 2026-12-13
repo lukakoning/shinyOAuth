@@ -318,3 +318,75 @@ find_browser_token_cookie <- function(
     drv[["wait_for_idle"]](idle_ms)
   }
 }
+
+
+# 2 Authorization page navigation ----------------------------------------------
+
+#' Wait for the app to publish a login URL
+#'
+#' Wait for the common output before reading scenario-specific fields.
+#'
+#' @param drv Running Shiny app driver.
+#' @param read_state Function that reads the outputs used by this scenario.
+#' @param timeout Time to wait in milliseconds.
+#' @return The browser state returned by the reader.
+#' @keywords internal
+#' @noRd
+keycloak_wait_for_auth_url <- function(drv, read_state, timeout = 15000) {
+  drv[["wait_for_js"]](
+    "
+    (function () {
+      var el = document.querySelector('#auth_url');
+      return !!(el && el.innerText && el.innerText !== '<none>');
+    })();
+    ",
+    timeout = timeout
+  )
+  read_state(drv)
+}
+
+#' Read the shared login outputs
+#'
+#' Read readiness, authentication status, login URL and user information
+#' together.
+#'
+#' @param drv Running Shiny app driver.
+#' @return A snapshot of the four rendered values.
+#' @keywords internal
+#' @noRd
+keycloak_browser_state <- function(drv) {
+  jsonlite::parse_json(
+    drv[["get_js"]](
+      "
+    JSON.stringify((function () {
+      var ready = document.querySelector('#ready_state');
+      var auth = document.querySelector('#auth_state');
+      var authUrl = document.querySelector('#auth_url');
+      var userInfo = document.querySelector('#user_info');
+      return {
+        ready_state: ready ? (ready.innerText || '') : '',
+        auth_state: auth ? (auth.innerText || '') : '',
+        auth_url: authUrl ? (authUrl.innerText || '') : '',
+        user_info: userInfo ? (userInfo.innerText || '') : '{}'
+      };
+    })())
+  "
+    ),
+    simplifyVector = FALSE
+  )
+}
+
+#' Navigate a Keycloak test browser
+#'
+#' Encode the destination as a JavaScript string before changing the current
+#' location.
+#'
+#' @param drv Running Shiny app driver.
+#' @param url Destination URL.
+#' @return The result of the browser script.
+#' @keywords internal
+#' @noRd
+keycloak_navigate <- function(drv, url) {
+  url_json <- jsonlite::toJSON(url, auto_unbox = TRUE)
+  drv[["run_js"]](paste0("window.location.href = ", url_json, ";"))
+}
