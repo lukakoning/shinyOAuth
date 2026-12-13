@@ -763,20 +763,7 @@ testthat::test_that("Keycloak mTLS auth-code flow surfaces wrong certificate err
         wrong_client@state_store[["get"]](state_info[["key"]], missing = NULL)
       )
 
-      values[["error"]] <- NULL
-      values[["error_description"]] <- NULL
-      values[["error_uri"]] <- NULL
-      values[["browser_token"]] <- "__SKIPPED__"
-
-      values[[".process_query"]](query)
-      session[["flushReact"]]()
-
-      testthat::expect_identical(values[["error"]], "invalid_state")
-      testthat::expect_match(
-        values[["error_description"]] %||% "",
-        "state",
-        ignore.case = TRUE
-      )
+      expect_consumed_callback_rejected(values, session, query)
     }
   )
 })
