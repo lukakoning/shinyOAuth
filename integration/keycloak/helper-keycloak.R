@@ -1308,7 +1308,10 @@ make_provider_for_issuer <- function(
   if (issuer %in% c(get_issuer(), get_https_issuer())) {
     auth <- prov@endpoint_auth_metadata
     for (endpoint in c("token", "revocation")) {
-      auth[[endpoint]][["methods"]] <- union(auth[[endpoint]][["methods"]], "none")
+      auth[[endpoint]][["methods"]] <- union(
+        auth[[endpoint]][["methods"]],
+        "none"
+      )
     }
     prov@endpoint_auth_metadata <- auth
   }
