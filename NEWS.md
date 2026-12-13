@@ -6,6 +6,10 @@
 * With `reauth_after_seconds`, OpenID Connect still requires a fresh login
   after a denied sign-in or a refresh failure at the login deadline.
 
+* Managed connections now require a new sign-in if a provider returns a
+  malformed replacement refresh token. If the provider omits the replacement,
+  the existing token stays in use.
+
 * Printed clients and tokens now hide SMART scope filters that can contain
   patient identifiers. Detailed OpenTelemetry traces hide them too.
 
