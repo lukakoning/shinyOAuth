@@ -149,6 +149,7 @@ run_client_assertion_expiry <- function(alg, par) {
           "location"
         ))[["query"]]
         query <- paste0("?", httr2::url_query_build(callback))
+        original_binding <- values[["browser_token"]]
         values[[".process_query"]](query)
         session[["flushReact"]]()
         testthat::expect_identical(values[["error"]], "token_exchange_error")
@@ -157,9 +158,22 @@ run_client_assertion_expiry <- function(alg, par) {
           missing = NULL
         ))
         testthat::expect_length(observed, 1L)
+        # A failed exchange clears the binding. Replay waits for browser input.
+        testthat::expect_null(values[["browser_token"]])
         values[["error"]] <- NULL
         values[[".process_query"]](query)
         session[["flushReact"]]()
+        testthat::expect_identical(
+          values[["pending_callback"]][["type"]],
+          "code"
+        )
+        testthat::expect_length(observed, 1L)
+
+        # Even with the original binding the consumed transaction stays invalid.
+        values[["set_browser_token"]]()
+        session[["setInputs"]](shinyOAuth_sid = original_binding)
+        session[["flushReact"]]()
+        testthat::expect_null(values[["pending_callback"]])
         testthat::expect_identical(values[["error"]], "invalid_state")
         testthat::expect_length(observed, 1L)
       }
