@@ -64,19 +64,7 @@ expect_jwt_auth_code_flow_failure <- function(
         info = "State should be single-use even when token exchange fails"
       )
 
-      values[["error"]] <- NULL
-      values[["error_description"]] <- NULL
-      values[["error_uri"]] <- NULL
-
-      values[[".process_query"]](query)
-      session[["flushReact"]]()
-
-      testthat::expect_identical(values[["error"]], "invalid_state")
-      testthat::expect_match(
-        values[["error_description"]] %||% "",
-        "state",
-        ignore.case = TRUE
-      )
+      expect_consumed_callback_rejected(values, session, query)
     }
   )
 }

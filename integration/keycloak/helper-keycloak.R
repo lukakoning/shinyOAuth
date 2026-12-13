@@ -2293,6 +2293,25 @@ expect_state_store_entry_consumed <- function(client, state_ref, info = NULL) {
   invisible(NULL)
 }
 
+# A failed exchange can clear the browser binding. Restore the headless
+# binding so replay reaches the state check instead of waiting for a cookie.
+expect_consumed_callback_rejected <- function(values, session, query) {
+  values[["error"]] <- NULL
+  values[["error_description"]] <- NULL
+  values[["error_uri"]] <- NULL
+  values[["browser_token"]] <- "__SKIPPED__"
+
+  values[[".process_query"]](query)
+  session[["flushReact"]]()
+
+  testthat::expect_identical(values[["error"]], "invalid_state")
+  testthat::expect_match(
+    values[["error_description"]] %||% "",
+    "state",
+    ignore.case = TRUE
+  )
+}
+
 #' Expect a specific number of pending state-store entries
 #'
 #' @param client OAuth client under test.
