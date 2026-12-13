@@ -1315,7 +1315,8 @@ refresh_token_impl <- function(
           )
           # A malformed success cannot tell us whether rotation occurred.
           if (
-            "refresh_token" %in% names(tok) &&
+            "refresh_token" %in%
+              names(tok) &&
               !is_valid_string(tok[["refresh_token"]])
           ) {
             err_parse("Replacement refresh_token must be a non-empty string")

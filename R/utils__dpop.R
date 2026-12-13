@@ -59,7 +59,9 @@ dpop_worker_nonce <- function(client, token = NULL) {
   }
   state <- new.env(parent = emptyenv())
   state[["key"]] <- key
-  state[["nonce"]] <- dpop_token_nonce_cache[["get"]](key, missing = NULL)[["nonce"]]
+  state[["nonce"]] <- dpop_token_nonce_cache[["get"]](key, missing = NULL)[[
+    "nonce"
+  ]]
   dpop_nonce_sequence[["next"]] <- dpop_nonce_sequence[["next"]] + 1
   state[["order"]] <- dpop_nonce_sequence[["next"]]
   state
@@ -226,7 +228,11 @@ dpop_nonce_cache_get <- function(
   request_kind = c("token", "resource")
 ) {
   request_kind <- match.arg(request_kind)
-  cache <- if (request_kind == "token") dpop_token_nonce_cache else dpop_nonce_cache
+  cache <- if (request_kind == "token") {
+    dpop_token_nonce_cache
+  } else {
+    dpop_nonce_cache
+  }
   cache_key <- dpop_nonce_cache_key(client, url, request_kind = request_kind)
   if (!is_valid_string(cache_key)) {
     return(NULL)
@@ -264,7 +270,11 @@ dpop_nonce_cache_set <- function(
   request_kind = c("token", "resource")
 ) {
   request_kind <- match.arg(request_kind)
-  cache <- if (request_kind == "token") dpop_token_nonce_cache else dpop_nonce_cache
+  cache <- if (request_kind == "token") {
+    dpop_token_nonce_cache
+  } else {
+    dpop_nonce_cache
+  }
   cache_key <- dpop_nonce_cache_key(client, url, request_kind = request_kind)
   nonce <- normalize_dpop_nonce(nonce)
   if (!(is_valid_string(cache_key) && is_valid_string(nonce))) {

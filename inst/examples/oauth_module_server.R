@@ -166,7 +166,11 @@ if (
             query = list(per_page = 30)
           )
           httr2::resp_check_status(resp)
-          httr2::resp_check_content_type(resp, "application/json", valid_suffix = "json")
+          httr2::resp_check_content_type(
+            resp,
+            "application/json",
+            valid_suffix = "json"
+          )
           jsonlite::parse_json(
             httr2::resp_body_string(resp, "UTF-8"),
             simplifyVector = TRUE

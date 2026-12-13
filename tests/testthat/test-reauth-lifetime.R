@@ -301,7 +301,9 @@ test_that("a verified denial preserves forced login in a new session", {
     )
     session[["flushReact"]]()
     url <- NULL
-    promises::then(values[["build_auth_url"]](), function(x) url <<- x)
+    promises::then(values[["build_auth_url"]](), function(x) {
+      url <<- x
+    })
     browser <<- browser_ack[["token"]]
     session[["setInputs"]](
       shinyOAuth_sid = browser,
@@ -317,7 +319,9 @@ test_that("a verified denial preserves forced login in a new session", {
     values[[".process_query"]](paste0("?error=access_denied&state=", state))
     expect_identical(values[["error"]], "access_denied")
     url <- NULL
-    promises::then(values[["build_auth_url"]](), function(x) url <<- x)
+    promises::then(values[["build_auth_url"]](), function(x) {
+      url <<- x
+    })
     session[["setInputs"]](
       shinyOAuth_sid = browser_ack[["token"]],
       shinyOAuth_cookie_ack = list(requestId = browser_ack[["id"]])

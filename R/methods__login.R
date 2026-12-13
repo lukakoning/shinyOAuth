@@ -1417,7 +1417,14 @@ handle_callback <- function(
     "client",
     "oauth_client"
   )
-  handle_direct_callback(oauth_client, code, payload, browser_token, shiny_session, iss)
+  handle_direct_callback(
+    oauth_client,
+    code,
+    payload,
+    browser_token,
+    shiny_session,
+    iss
+  )
 }
 
 #' Validate a direct callback and notify its owner after state consumption

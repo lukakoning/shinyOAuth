@@ -112,7 +112,11 @@ spotify_get <- function(token, path, query = list()) {
     stop(msg, call. = FALSE)
   }
 
-  httr2::resp_check_content_type(resp, "application/json", valid_suffix = "json")
+  httr2::resp_check_content_type(
+    resp,
+    "application/json",
+    valid_suffix = "json"
+  )
   jsonlite::parse_json(
     httr2::resp_body_string(resp, "UTF-8"),
     simplifyVector = FALSE
@@ -135,7 +139,11 @@ spotify_get_maybe_empty <- function(token, path, query = list()) {
     stop(msg, call. = FALSE)
   }
 
-  httr2::resp_check_content_type(resp, "application/json", valid_suffix = "json")
+  httr2::resp_check_content_type(
+    resp,
+    "application/json",
+    valid_suffix = "json"
+  )
   jsonlite::parse_json(
     httr2::resp_body_string(resp, "UTF-8"),
     simplifyVector = FALSE

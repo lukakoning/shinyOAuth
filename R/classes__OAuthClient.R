@@ -1244,7 +1244,10 @@ oauth_client <- function(
   }
   claims_validation <- match.arg(claims_validation)
   if (!is.null(claims)) {
-    problem <- provider_discovery_problem(provider, "claims_parameter_supported")
+    problem <- provider_discovery_problem(
+      provider,
+      "claims_parameter_supported"
+    )
     if (!is.null(problem)) {
       warn_pkg(problem, "The provider may ignore the requested claims.")
     }

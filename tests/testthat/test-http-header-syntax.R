@@ -72,7 +72,11 @@ test_that("resource_req validates static extra headers and preserves their redac
     secret_value <- getExportedValue("httr2", "secret_value")
     secrets <- c(secrets, list(secret_value("synthetic-header")))
     expect_error(
-      resource_req(NULL, url, headers = list("X-App" = secret_value("invalid\nvalue"))),
+      resource_req(
+        NULL,
+        url,
+        headers = list("X-App" = secret_value("invalid\nvalue"))
+      ),
       "control characters",
       class = "shinyOAuth_input_error"
     )
@@ -131,7 +135,10 @@ test_that("header validation rejects deferred values without invoking them", {
   url <- "https://example.com/resource"
   if ("secret_value" %in% getNamespaceExports("httr2")) {
     req <- httr2::request(url) |> httr2::req_auth_bearer_token(deferred)
-    expect_error(validate_http_request_headers(req), class = "shinyOAuth_input_error")
+    expect_error(
+      validate_http_request_headers(req),
+      class = "shinyOAuth_input_error"
+    )
   }
   expect_error(
     resource_req("synthetic-token", url, headers = list(`X-App` = deferred)),

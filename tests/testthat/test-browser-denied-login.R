@@ -131,7 +131,11 @@ test_that("completed denied logins do not exhaust browser cookie headers", {
           REQUEST_METHOD = "GET",
           PATH_INFO = "/app",
           QUERY_STRING = httr2::url_query_build(c(
-            if (attempt <= 100L) list(error = "access_denied") else list(code = "ok"),
+            if (attempt <= 100L) {
+              list(error = "access_denied")
+            } else {
+              list(code = "ok")
+            },
             list(state = state, iss = provider@issuer)
           )),
           HTTP_HOST = paste0("127.0.0.1:", ports[[1L]]),
