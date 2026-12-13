@@ -427,3 +427,141 @@ parse_module_callback_fields <- function(
   )
   query
 }
+
+
+# 3 Choose a callback handler --------------------------------------------------
+
+#' Choose how to handle a parsed query
+#'
+#' Only query JARM clients reserve the response parameter. Other apps can use it
+#' for their own data. A bridge handle needs its own module ownership check
+#' before the stored response can be read.
+#'
+#' @param query Validated fields from parse_module_callback_fields().
+#' @param jarm Configured JARM transport, or NULL for plain callbacks.
+#' @param response_reserved Whether the raw query contains a response field
+#'   reserved for query JARM.
+#' @param form_post Whether the client requires a plain form_post response.
+#' @return A list with the route type and, for rejected queries, the error and
+#'   cleanup details.
+#' @keywords internal
+#' @noRd
+classify_callback_query <- function(query, jarm, response_reserved, form_post) {
+  if (!is.null(query[[oauth_form_post_handle_param]])) {
+    return(list(type = "bridge"))
+  }
+
+  reject <- function(
+    description,
+    reason,
+    drop_response = FALSE,
+    error_code = "invalid_callback_query"
+  ) {
+    list(
+      type = "reject",
+      description = description,
+      reason = reason,
+      drop_response = drop_response,
+      error_code = error_code
+    )
+  }
+
+  direct <- any(
+    c("code", "state", "error", "error_description", "error_uri") %in%
+      names(query)
+  )
+  if (response_reserved) {
+    if (!oauth_module_query_has_jarm_response(query[["response"]])) {
+      return(reject(
+        description = paste(
+          "Query-based JARM callbacks must carry a compact JWT in the",
+          "response parameter."
+        ),
+        reason = "invalid_query_jarm_response",
+        drop_response = TRUE
+      ))
+    }
+    if (direct) {
+      return(reject(
+        description = paste(
+          "JARM response must not be combined with direct OAuth callback",
+          "parameters"
+        ),
+        reason = "mixed_jarm_and_direct_callback_params",
+        drop_response = TRUE
+      ))
+    }
+    return(list(type = "jarm"))
+  }
+
+  if (
+    identical(jarm[["transport"]], "form_post") &&
+      oauth_module_query_has_jarm_response(query[["response"]])
+  ) {
+    return(reject(
+      description = paste(
+        "JARM clients configured for",
+        jarm[["mode"]],
+        "must not receive compact query response parameters; resume from",
+        "the validated form_post callback handle instead."
+      ),
+      reason = "wrong_jarm_callback_transport",
+      drop_response = TRUE
+    ))
+  }
+
+  if (!direct) {
+    return(list(type = "none"))
+  }
+  if (!is.null(jarm)) {
+    return(reject(
+      description = if (identical(jarm[["transport"]], "query")) {
+        paste(
+          "JARM clients must receive the callback in the response",
+          "parameter; direct OAuth callback parameters are not accepted."
+        )
+      } else {
+        paste(
+          "JARM clients must resume from the validated form_post",
+          "callback handle; direct OAuth callback parameters are not",
+          "accepted."
+        )
+      },
+      reason = "direct_callback_params_for_jarm_client"
+    ))
+  }
+  if (form_post) {
+    return(reject(
+      description = paste(
+        "form_post clients must resume from the validated callback handle;",
+        "direct OAuth query parameters are not accepted."
+      ),
+      reason = "wrong_callback_transport"
+    ))
+  }
+
+  type <- tryCatch(
+    validate_oauth_callback_shape(
+      code = query[["code"]],
+      state = query[["state"]],
+      error = query[["error"]],
+      context = "OAuth query callback"
+    ),
+    error = identity
+  )
+  if (!inherits(type, "error")) {
+    return(list(type = type))
+  }
+
+  if (
+    xor(!is.null(query[["code"]]), !is.null(query[["error"]])) &&
+      !is_valid_string(query[["state"]])
+  ) {
+    return(reject(
+      conditionMessage(type),
+      "missing_direct_callback_state",
+      error_code = "invalid_state"
+    ))
+  }
+  reject(conditionMessage(type), "invalid_direct_callback_shape")
+}

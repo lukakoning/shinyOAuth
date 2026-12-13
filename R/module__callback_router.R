@@ -305,7 +305,6 @@ module_callback_router <- function(
   ) {
     limits <- oauth_callback_limits()
     configured_jarm_transport <- resolve_jarm_callback_transport(client)
-    jarm_client <- !is.null(configured_jarm_transport)
     query_jarm_client <- identical(
       configured_jarm_transport[["transport"]] %||% NULL,
       "query"
@@ -332,9 +331,9 @@ module_callback_router <- function(
     # touching sealed/single-use state. Every module observes the same Shiny
     # URL, so this boundary prevents a module for one authorization server
     # from consuming a response delivered to another server's redirect URI.
-    response_is_reserved_for_query_jarm <- query_jarm_client &&
+    response_reserved <- query_jarm_client &&
       length(oauth_module_query_raw_values(query_string, "response")) > 0L
-    callback_keys_present <- response_is_reserved_for_query_jarm ||
+    callback_keys_present <- response_reserved ||
       oauth_module_query_has_callback_keys(query_string)
     if (
       callback_keys_present &&
@@ -356,7 +355,7 @@ module_callback_router <- function(
           session,
           tab_title_replacement,
           tab_title_cleaning,
-          drop_response = response_is_reserved_for_query_jarm
+          drop_response = response_reserved
         )
       }
       return(invisible(NULL))
@@ -366,177 +365,46 @@ module_callback_router <- function(
       parse_module_callback_fields(
         query_string %||% "",
         query_jarm_client,
-        response_is_reserved_for_query_jarm,
+        response_reserved,
         limits
       ),
       error = identity
     )
     if (inherits(query, "error")) {
-      reject_invalid_query(query, response_is_reserved_for_query_jarm)
+      reject_invalid_query(query, response_reserved)
       return(invisible(NULL))
     }
-    if (!is.null(query[[oauth_form_post_handle_param]])) {
-      return(handle_bridge(
-        query,
-        query_string,
-        response_is_reserved_for_query_jarm
+    route <- classify_callback_query(
+      query,
+      configured_jarm_transport,
+      response_reserved,
+      form_post = identical(
+        resolve_oauth_client_response_mode(client)[["mode"]],
+        "form_post"
+      )
+    )
+    type <- route[["type"]]
+    if (type == "bridge") {
+      return(handle_bridge(query, query_string, response_reserved))
+    }
+    if (type == "reject") {
+      return(reject_callback_query(
+        description = route[["description"]],
+        reason = route[["reason"]],
+        drop_response = route[["drop_response"]],
+        error_code = route[["error_code"]]
       ))
     }
-
-    response <- query[["response"]]
-    outer_iss <- query[["iss"]] %||% NULL
-    direct_callback_params_present <- !all(vapply(
-      list(
-        query[["code"]],
-        query[["state"]],
-        query[["error"]],
-        query[["error_description"]],
-        query[["error_uri"]]
-      ),
-      is.null,
-      logical(1)
-    ))
-    response_looks_like_jarm <-
-      isTRUE(oauth_module_query_has_jarm_response(response))
-    response_is_jarm <-
-      isTRUE(response_is_reserved_for_query_jarm) &&
-      isTRUE(response_looks_like_jarm)
-    response_is_invalid_query_jarm <-
-      isTRUE(response_is_reserved_for_query_jarm) &&
-      !isTRUE(response_is_jarm)
-
-    if (
-      isTRUE(response_looks_like_jarm) &&
-        isTRUE(jarm_client) &&
-        !isTRUE(query_jarm_client)
-    ) {
-      reject_callback_query(
-        description = paste(
-          "JARM clients configured for",
-          configured_jarm_transport[["mode"]],
-          "must not receive compact query response parameters; resume from",
-          "the validated form_post callback handle instead."
-        ),
-        reason = "wrong_jarm_callback_transport",
-        drop_response = TRUE
-      )
-      return(invisible(NULL))
-    }
-
-    if (isTRUE(response_is_jarm)) {
-      if (isTRUE(direct_callback_params_present)) {
-        reject_callback_query(
-          description = paste(
-            "JARM response must not be combined with direct OAuth callback",
-            "parameters"
-          ),
-          reason = "mixed_jarm_and_direct_callback_params",
-          drop_response = TRUE
-        )
-        return(invisible(NULL))
-      }
-
+    if (type == "jarm") {
       handlers[["jarm"]](
-        response,
+        query[["response"]],
         transport = "query",
-        outer_iss = outer_iss
+        outer_iss = query[["iss"]]
       )
       return(invisible(NULL))
     }
-
-    if (isTRUE(response_is_invalid_query_jarm)) {
-      reject_callback_query(
-        description = paste(
-          "Query-based JARM callbacks must carry a compact JWT in the",
-          "response parameter."
-        ),
-        reason = "invalid_query_jarm_response",
-        drop_response = TRUE
-      )
-      return(invisible(NULL))
-    }
-
-    if (isTRUE(jarm_client) && isTRUE(direct_callback_params_present)) {
-      reject_callback_query(
-        description = if (isTRUE(query_jarm_client)) {
-          paste(
-            "JARM clients must receive the callback in the response",
-            "parameter; direct OAuth callback parameters are not accepted."
-          )
-        } else {
-          paste(
-            "JARM clients must resume from the validated form_post",
-            "callback handle; direct OAuth callback parameters are not",
-            "accepted."
-          )
-        },
-        reason = "direct_callback_params_for_jarm_client"
-      )
-      return(invisible(NULL))
-    }
-
-    if (
-      isTRUE(direct_callback_params_present) &&
-        identical(
-          resolve_oauth_client_response_mode(client)[["mode"]],
-          "form_post"
-        )
-    ) {
-      reject_callback_query(
-        description = paste(
-          "form_post clients must resume from the validated callback handle;",
-          "direct OAuth query parameters are not accepted."
-        ),
-        reason = "wrong_callback_transport"
-      )
-      return(invisible(NULL))
-    }
-
-    # Validate the complete direct response shape before error handling or
-    # code exchange can validate and consume the single-use state entry.
-    if (isTRUE(direct_callback_params_present)) {
-      shape_error <- tryCatch(
-        {
-          validate_oauth_callback_shape(
-            code = query[["code"]],
-            state = query[["state"]],
-            error = query[["error"]],
-            context = "OAuth query callback"
-          )
-          NULL
-        },
-        error = identity
-      )
-      if (!is.null(shape_error)) {
-        has_exactly_one_response <- xor(
-          !is.null(query[["code"]]),
-          !is.null(query[["error"]])
-        )
-        missing_state <- !is_valid_string(query[["state"]])
-        missing_response_state <- isTRUE(has_exactly_one_response) &&
-          isTRUE(missing_state)
-        reject_callback_query(
-          description = conditionMessage(shape_error),
-          reason = if (missing_response_state) {
-            "missing_direct_callback_state"
-          } else {
-            "invalid_direct_callback_shape"
-          },
-          error_code = if (missing_response_state) {
-            "invalid_state"
-          } else {
-            "invalid_callback_query"
-          }
-        )
-        return(invisible(NULL))
-      }
-    }
-
-    if (!is.null(query[["error"]]) || !is.null(query[["code"]])) {
-      return(handlers[["deliver"]](
-        query,
-        type = if (!is.null(query[["error"]])) "error" else "code"
-      ))
+    if (type %in% c("code", "error")) {
+      return(handlers[["deliver"]](query, type = type))
     }
 
     # Otherwise, initiate authentication via automatic redirect.
