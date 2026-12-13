@@ -397,3 +397,104 @@ coerce_introspection_active <- function(x) {
   }
   x[[1]]
 }
+
+
+# 4 Validate a refresh against introspection -----------------------------------
+
+#' Apply introspection to a candidate refresh
+#'
+#' Reconcile granted scopes, token type and sender binding. The session checks
+#' the subject after fetching any required UserInfo.
+#'
+#' @param oauth_client Client that owns the grant.
+#' @param refreshed_token Candidate token for this refresh.
+#' @param token_set Verified response fields.
+#' @param policy Validated resource and scope limits.
+#' @param requested_scopes Scopes used to verify this grant.
+#' @param intro_res Provider introspection result.
+#' @return The candidate token with the observed binding and token type.
+#' @keywords internal
+#' @noRd
+apply_refresh_introspection <- function(
+  oauth_client,
+  refreshed_token,
+  token_set,
+  policy,
+  requested_scopes,
+  intro_res
+) {
+  scope_request <- policy[["scope_request"]]
+  target_request <- policy[["target_request"]]
+  if (!is.null(scope_request) && "scope" %in% names(intro_res[["raw"]])) {
+    validate_response_scope(
+      intro_res[["raw"]][["scope"]],
+      err_token,
+      allow_empty = client_uses_smart_scopes(oauth_client) ||
+        length(scope_request[["scopes"]]) == 0L
+    )
+    validate_refresh_scope_grant(
+      oauth_client,
+      normalize_scope_tokens(intro_res[["raw"]][["scope"]]),
+      scope_request
+    )
+  }
+  scopes <- requested_scopes %||% effective_client_scopes(oauth_client)
+  if (
+    length(scope_request[["refresh_consent"]]) &&
+      !is.null(intro_res[["raw"]][["scope"]])
+  ) {
+    scopes <- setdiff(scopes, scope_request[["refresh_consent"]])
+  }
+  refreshed_token <- enforce_token_introspection_policy(
+    oauth_client = oauth_client,
+    token = refreshed_token,
+    introspection_result = intro_res,
+    requested_scopes = scopes,
+    phase = "refresh_token",
+    token_response_cnf = token_set[["cnf"]],
+    expires_in_missing = is.null(token_set[["expires_in"]]),
+    defer_subject_match = TRUE,
+    target_request = target_request
+  )
+  validate_token_cnf_consistency(
+    access_token = refreshed_token@access_token,
+    cnf = token_set[["cnf"]],
+    introspection_result = intro_res,
+    error_context = "token",
+    phase = "refresh_token"
+  )
+  refreshed_token@cnf <- resolve_refresh_token_cnf(
+    cnf = token_set[["cnf"]],
+    access_token = refreshed_token@access_token,
+    introspection_result = intro_res
+  )
+  refreshed_token@token_type <- resolve_effective_access_token_type(
+    oauth_client,
+    token_set = token_set,
+    introspection_result = intro_res,
+    phase = "refresh_token"
+  )
+  validate_token_dpop_binding(
+    oauth_client = oauth_client,
+    token = refreshed_token,
+    error_context = "token",
+    phase = "refresh_token"
+  )
+  validate_observed_dpop_cnf_required(
+    oauth_client = oauth_client,
+    token = refreshed_token,
+    introspection_result = intro_res,
+    error_context = "token",
+    phase = "refresh_token"
+  )
+
+  # Validate newly observed binding even when missing confirmation
+  # was permitted before introspection.
+  validate_token_certificate_binding(
+    token = refreshed_token,
+    oauth_client = oauth_client,
+    error_context = "token",
+    phase = "refresh_token"
+  )
+  refreshed_token
+}

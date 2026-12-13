@@ -276,81 +276,13 @@ exchange_refresh_token <- function(
               async = FALSE,
               shiny_session = shiny_session
             )
-            if (
-              !is.null(scope_request) && "scope" %in% names(intro_res[["raw"]])
-            ) {
-              validate_response_scope(
-                intro_res[["raw"]][["scope"]],
-                err_token,
-                allow_empty = client_uses_smart_scopes(oauth_client) ||
-                  length(scope_request[["scopes"]]) == 0L
-              )
-              validate_refresh_scope_grant(
-                oauth_client,
-                normalize_scope_tokens(intro_res[["raw"]][["scope"]]),
-                scope_request
-              )
-            }
-            refreshed_token <- enforce_token_introspection_policy(
-              oauth_client = oauth_client,
-              token = refreshed_token,
-              introspection_result = intro_res,
-              requested_scopes = if (
-                length(scope_request[["refresh_consent"]]) &&
-                  !is.null(intro_res[["raw"]][["scope"]])
-              ) {
-                setdiff(
-                  requested_scopes %||% effective_client_scopes(oauth_client),
-                  scope_request[["refresh_consent"]]
-                )
-              } else {
-                requested_scopes %||% effective_client_scopes(oauth_client)
-              },
-              phase = "refresh_token",
-              token_response_cnf = token_set[["cnf"]],
-              expires_in_missing = is.null(token_set[["expires_in"]]),
-              defer_subject_match = TRUE,
-              target_request = target_request
-            )
-            validate_token_cnf_consistency(
-              access_token = refreshed_token@access_token,
-              cnf = token_set[["cnf"]],
-              introspection_result = intro_res,
-              error_context = "token",
-              phase = "refresh_token"
-            )
-            refreshed_token@cnf <- resolve_refresh_token_cnf(
-              cnf = token_set[["cnf"]],
-              access_token = refreshed_token@access_token,
-              introspection_result = intro_res
-            )
-            refreshed_token@token_type <- resolve_effective_access_token_type(
+            refreshed_token <- apply_refresh_introspection(
               oauth_client,
-              token_set = token_set,
-              introspection_result = intro_res,
-              phase = "refresh_token"
-            )
-            validate_token_dpop_binding(
-              oauth_client = oauth_client,
-              token = refreshed_token,
-              error_context = "token",
-              phase = "refresh_token"
-            )
-            validate_observed_dpop_cnf_required(
-              oauth_client = oauth_client,
-              token = refreshed_token,
-              introspection_result = intro_res,
-              error_context = "token",
-              phase = "refresh_token"
-            )
-
-            # Validate newly observed binding even when missing confirmation
-            # was permitted before introspection.
-            validate_token_certificate_binding(
-              token = refreshed_token,
-              oauth_client = oauth_client,
-              error_context = "token",
-              phase = "refresh_token"
+              refreshed_token,
+              token_set,
+              policy,
+              requested_scopes,
+              intro_res
             )
           }
 
