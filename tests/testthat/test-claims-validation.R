@@ -673,46 +673,18 @@ test_that("claims_validation = 'strict' errors during handle_callback for missin
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  # Mock token exchange returning an ID token without auth_time
-  # We need id_token_validation = FALSE so it doesn't fail on signature
-  # Create a minimal JWT payload without auth_time
-  # Note: gsub removes newlines that jsonlite::base64url_enc may insert
-  header <- gsub(
-    "\n",
-    "",
-    jsonlite::base64url_enc(
-      jsonlite::toJSON(list(alg = "none", typ = "JWT"), auto_unbox = TRUE)
-    )
-  )
-  payload <- gsub(
-    "\n",
-    "",
-    jsonlite::base64url_enc(
-      jsonlite::toJSON(
-        list(
-          sub = "user1",
-          iss = "https://issuer.example.com",
-          aud = "abc",
-          exp = as.numeric(Sys.time()) + 3600,
-          iat = as.numeric(Sys.time())
-        ),
-        auto_unbox = TRUE
-      )
-    )
-  )
-  fake_jwt <- paste(header, payload, "", sep = ".")
+  fake_jwt <- build_dummy_jwt(list(
+    sub = "user1",
+    iss = "https://issuer.example.com",
+    aud = "abc",
+    exp = as.numeric(Sys.time()) + 3600,
+    iat = as.numeric(Sys.time())
+  ))
 
   expect_error(
     with_mocked_bindings(
       validate_id_token = mock_verified_id_token,
-      swap_code_for_token_set = function(client, code, code_verifier, ...) {
-        list(
-          access_token = "t",
-          token_type = "Bearer",
-          id_token = fake_jwt,
-          expires_in = 3600
-        )
-      },
+      swap_code_for_token_set = mock_bearer_exchange("t", id_token = fake_jwt),
       .package = "shinyOAuth",
       shinyOAuth:::handle_callback(
         cli,
@@ -740,43 +712,19 @@ test_that("claims_validation = 'strict' errors during handle_callback for mismat
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  header <- gsub(
-    "\n",
-    "",
-    jsonlite::base64url_enc(
-      jsonlite::toJSON(list(alg = "none", typ = "JWT"), auto_unbox = TRUE)
-    )
-  )
-  payload <- gsub(
-    "\n",
-    "",
-    jsonlite::base64url_enc(
-      jsonlite::toJSON(
-        list(
-          sub = "user1",
-          iss = "https://issuer.example.com",
-          aud = "abc",
-          acr = "urn:example:bronze",
-          exp = as.numeric(Sys.time()) + 3600,
-          iat = as.numeric(Sys.time())
-        ),
-        auto_unbox = TRUE
-      )
-    )
-  )
-  fake_jwt <- paste(header, payload, "", sep = ".")
+  fake_jwt <- build_dummy_jwt(list(
+    sub = "user1",
+    iss = "https://issuer.example.com",
+    aud = "abc",
+    acr = "urn:example:bronze",
+    exp = as.numeric(Sys.time()) + 3600,
+    iat = as.numeric(Sys.time())
+  ))
 
   expect_error(
     with_mocked_bindings(
       validate_id_token = mock_verified_id_token,
-      swap_code_for_token_set = function(client, code, code_verifier, ...) {
-        list(
-          access_token = "t",
-          token_type = "Bearer",
-          id_token = fake_jwt,
-          expires_in = 3600
-        )
-      },
+      swap_code_for_token_set = mock_bearer_exchange("t", id_token = fake_jwt),
       .package = "shinyOAuth",
       shinyOAuth:::handle_callback(
         cli,
@@ -803,40 +751,19 @@ test_that("claims_validation = 'none' does not error for missing ID token essent
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  header <- gsub(
-    "\n",
-    "",
-    jsonlite::base64url_enc(
-      jsonlite::toJSON(list(alg = "none", typ = "JWT"), auto_unbox = TRUE)
-    )
-  )
-  payload <- gsub(
-    "\n",
-    "",
-    jsonlite::base64url_enc(
-      jsonlite::toJSON(
-        list(
-          sub = "user1",
-          iss = "https://example.com",
-          aud = "abc",
-          exp = as.numeric(Sys.time()) + 3600,
-          iat = as.numeric(Sys.time())
-        ),
-        auto_unbox = TRUE
-      )
-    )
-  )
-  fake_jwt <- paste(header, payload, "", sep = ".")
+  fake_jwt <- build_dummy_jwt(list(
+    sub = "user1",
+    iss = "https://example.com",
+    aud = "abc",
+    exp = as.numeric(Sys.time()) + 3600,
+    iat = as.numeric(Sys.time())
+  ))
 
   result <- with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier, ...) {
-      list(
-        access_token = "my_access_token",
-        token_type = "Bearer",
-        id_token = fake_jwt,
-        expires_in = 3600
-      )
-    },
+    swap_code_for_token_set = mock_bearer_exchange(
+      "my_access_token",
+      id_token = fake_jwt
+    ),
     .package = "shinyOAuth",
     shinyOAuth:::handle_callback(
       cli,

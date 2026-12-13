@@ -2,14 +2,21 @@
 # This ensures cryptographic validation occurs before making external calls
 # or exposing PII via the userinfo endpoint.
 
-test_that("login retrieves UserInfo after validating the ID token", {
-  # Create a provider with OIDC features that require ID token validation
-  # and userinfo fetch
-  id_token <- build_dummy_jwt(list(
-    sub = "user123",
-    iss = "https://test.example.com"
-  ))
-
+#' Create a nonce-enabled client for UserInfo login tests
+#'
+#' Each client gets fresh login state and a fresh key cache.
+#'
+#' @param id_token_validation Whether the provider explicitly requires ID token
+#'   validation.
+#' @param userinfo_id_token_match Whether to explicitly require matching
+#'   subjects.
+#' @return An OAuth client.
+#' @keywords internal
+#' @noRd
+userinfo_login_client <- function(
+  id_token_validation = TRUE,
+  userinfo_id_token_match = FALSE
+) {
   prov <- oauth_provider(
     name = "test",
     auth_url = "https://test.example.com/auth",
@@ -21,15 +28,15 @@ test_that("login retrieves UserInfo after validating the ID token", {
     pkce_method = "S256",
     userinfo_required = TRUE,
     id_token_required = TRUE,
-    id_token_validation = TRUE,
-    userinfo_id_token_match = FALSE,
+    id_token_validation = id_token_validation,
+    userinfo_id_token_match = userinfo_id_token_match,
     token_auth_style = "body",
     jwks_cache = cachem::cache_mem(max_age = 60),
     id_token_allowed_algs = c("RS256"),
     allowed_token_types = c("Bearer")
   )
 
-  cli <- oauth_client(
+  oauth_client(
     provider = prov,
     client_id = "test-client",
     client_secret = "",
@@ -41,6 +48,50 @@ test_that("login retrieves UserInfo after validating the ID token", {
       "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
     )
   )
+}
+
+#' Create a client for UserInfo subject checks during token verification
+#'
+#' Require matching subjects independently of the browser nonce.
+#'
+#' @return An OAuth client.
+#' @keywords internal
+#' @noRd
+userinfo_subject_client <- function() {
+  prov <- oauth_provider(
+    name = "test",
+    auth_url = "https://test.example.com/auth",
+    token_url = "https://test.example.com/token",
+    userinfo_url = "https://test.example.com/userinfo",
+    issuer = "https://test.example.com",
+    use_nonce = FALSE,
+    use_pkce = FALSE,
+    userinfo_required = TRUE,
+    id_token_required = FALSE,
+    id_token_validation = TRUE,
+    userinfo_id_token_match = TRUE,
+    token_auth_style = "body",
+    allowed_token_types = c("Bearer"),
+    jwks_cache = cachem::cache_mem(max_age = 60)
+  )
+
+  oauth_client(
+    provider = prov,
+    client_id = "test-client",
+    client_secret = "secret",
+    redirect_uri = "http://localhost:8100",
+    scopes = c("openid"),
+    scope_validation = "none"
+  )
+}
+
+test_that("login retrieves UserInfo after validating the ID token", {
+  id_token <- build_dummy_jwt(list(
+    sub = "user123",
+    iss = "https://test.example.com"
+  ))
+
+  cli <- userinfo_login_client()
 
   tok <- valid_browser_token()
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
@@ -105,37 +156,7 @@ test_that("handle_callback binds userinfo to a nonce-validated id_token even whe
     iss = "https://test.example.com"
   ))
 
-  prov <- oauth_provider(
-    name = "test",
-    auth_url = "https://test.example.com/auth",
-    token_url = "https://test.example.com/token",
-    userinfo_url = "https://test.example.com/userinfo",
-    issuer = "https://test.example.com",
-    use_nonce = TRUE,
-    use_pkce = TRUE,
-    pkce_method = "S256",
-    userinfo_required = TRUE,
-    id_token_required = TRUE,
-    id_token_validation = FALSE,
-    userinfo_id_token_match = FALSE,
-    token_auth_style = "body",
-    jwks_cache = cachem::cache_mem(max_age = 60),
-    id_token_allowed_algs = c("RS256"),
-    allowed_token_types = c("Bearer")
-  )
-
-  cli <- oauth_client(
-    provider = prov,
-    client_id = "test-client",
-    client_secret = "",
-    redirect_uri = "http://localhost:8100",
-    scopes = c("openid", "profile"),
-    state_store = cachem::cache_mem(max_age = 600),
-    state_key = paste0(
-      "0123456789abcdefghijklmnopqrstuvwxyz",
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-    )
-  )
+  cli <- userinfo_login_client(id_token_validation = FALSE)
 
   tok <- valid_browser_token()
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
@@ -220,37 +241,7 @@ test_that("oauth_provider accepts and infers nonce-driven userinfo subject bindi
 
 test_that("login skips UserInfo when ID token validation fails", {
   # Ensure that if ID token validation fails, we never reach the userinfo call
-  prov <- oauth_provider(
-    name = "test",
-    auth_url = "https://test.example.com/auth",
-    token_url = "https://test.example.com/token",
-    userinfo_url = "https://test.example.com/userinfo",
-    issuer = "https://test.example.com",
-    use_nonce = TRUE,
-    use_pkce = TRUE,
-    pkce_method = "S256",
-    userinfo_required = TRUE,
-    id_token_required = TRUE,
-    id_token_validation = TRUE,
-    userinfo_id_token_match = FALSE,
-    token_auth_style = "body",
-    jwks_cache = cachem::cache_mem(max_age = 60),
-    id_token_allowed_algs = c("RS256"),
-    allowed_token_types = c("Bearer")
-  )
-
-  cli <- oauth_client(
-    provider = prov,
-    client_id = "test-client",
-    client_secret = "",
-    redirect_uri = "http://localhost:8100",
-    scopes = c("openid", "profile"),
-    state_store = cachem::cache_mem(max_age = 600),
-    state_key = paste0(
-      "0123456789abcdefghijklmnopqrstuvwxyz",
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-    )
-  )
+  cli <- userinfo_login_client()
 
   tok <- valid_browser_token()
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
@@ -331,31 +322,7 @@ test_that("verify_token_set: initial login does not call userinfo match (no user
   )
   id_token <- jose::jwt_encode_sig(claims, key)
 
-  prov <- oauth_provider(
-    name = "test",
-    auth_url = "https://test.example.com/auth",
-    token_url = "https://test.example.com/token",
-    userinfo_url = "https://test.example.com/userinfo",
-    issuer = "https://test.example.com",
-    use_nonce = FALSE,
-    use_pkce = FALSE,
-    userinfo_required = TRUE,
-    id_token_required = FALSE,
-    id_token_validation = TRUE, # Required when userinfo_id_token_match = TRUE
-    userinfo_id_token_match = TRUE, # Enabled, but should not run in verify_token_set for initial login
-    token_auth_style = "body",
-    allowed_token_types = c("Bearer"),
-    jwks_cache = cachem::cache_mem(max_age = 60)
-  )
-
-  cli <- oauth_client(
-    provider = prov,
-    client_id = "test-client",
-    client_secret = "secret",
-    redirect_uri = "http://localhost:8100",
-    scopes = c("openid"),
-    scope_validation = "none"
-  )
+  cli <- userinfo_subject_client()
 
   # Token set WITH id_token but WITHOUT userinfo (simulating state when verify_token_set is called)
   token_set <- list(
@@ -414,31 +381,7 @@ test_that("verify_token_set: refresh with both userinfo and id_token calls match
   id_token <- jose::jwt_encode_sig(claims, key)
   original_id_token <- id_token # Same token for original
 
-  prov <- oauth_provider(
-    name = "test",
-    auth_url = "https://test.example.com/auth",
-    token_url = "https://test.example.com/token",
-    userinfo_url = "https://test.example.com/userinfo",
-    issuer = "https://test.example.com",
-    use_nonce = FALSE,
-    use_pkce = FALSE,
-    userinfo_required = TRUE,
-    id_token_required = FALSE,
-    id_token_validation = TRUE, # Required when userinfo_id_token_match = TRUE
-    userinfo_id_token_match = TRUE,
-    token_auth_style = "body",
-    allowed_token_types = c("Bearer"),
-    jwks_cache = cachem::cache_mem(max_age = 60)
-  )
-
-  cli <- oauth_client(
-    provider = prov,
-    client_id = "test-client",
-    client_secret = "secret",
-    redirect_uri = "http://localhost:8100",
-    scopes = c("openid"),
-    scope_validation = "none"
-  )
+  cli <- userinfo_subject_client()
 
   # Token set WITH both userinfo and id_token
   token_set <- list(
@@ -495,31 +438,7 @@ test_that("verify_token_set: refresh without userinfo skips match", {
   id_token <- jose::jwt_encode_sig(claims, key)
   original_id_token <- id_token
 
-  prov <- oauth_provider(
-    name = "test",
-    auth_url = "https://test.example.com/auth",
-    token_url = "https://test.example.com/token",
-    userinfo_url = "https://test.example.com/userinfo",
-    issuer = "https://test.example.com",
-    use_nonce = FALSE,
-    use_pkce = FALSE,
-    userinfo_required = TRUE,
-    id_token_required = FALSE,
-    id_token_validation = TRUE, # Required when userinfo_id_token_match = TRUE
-    userinfo_id_token_match = TRUE,
-    token_auth_style = "body",
-    allowed_token_types = c("Bearer"),
-    jwks_cache = cachem::cache_mem(max_age = 60)
-  )
-
-  cli <- oauth_client(
-    provider = prov,
-    client_id = "test-client",
-    client_secret = "secret",
-    redirect_uri = "http://localhost:8100",
-    scopes = c("openid"),
-    scope_validation = "none"
-  )
+  cli <- userinfo_subject_client()
 
   # Token set with id_token but NO userinfo
   token_set <- list(
@@ -565,31 +484,7 @@ test_that("verify_token_set: refresh without id_token fails closed when policy r
   # During refresh, if userinfo is present but no validated ID token baseline is
   # available, userinfo_id_token_match = TRUE must fail closed.
 
-  prov <- oauth_provider(
-    name = "test",
-    auth_url = "https://test.example.com/auth",
-    token_url = "https://test.example.com/token",
-    userinfo_url = "https://test.example.com/userinfo",
-    issuer = "https://test.example.com",
-    use_nonce = FALSE,
-    use_pkce = FALSE,
-    userinfo_required = TRUE,
-    id_token_required = FALSE,
-    id_token_validation = TRUE, # Required when userinfo_id_token_match = TRUE
-    userinfo_id_token_match = TRUE,
-    token_auth_style = "body",
-    allowed_token_types = c("Bearer"),
-    jwks_cache = cachem::cache_mem(max_age = 60)
-  )
-
-  cli <- oauth_client(
-    provider = prov,
-    client_id = "test-client",
-    client_secret = "secret",
-    redirect_uri = "http://localhost:8100",
-    scopes = c("openid"),
-    scope_validation = "none"
-  )
+  cli <- userinfo_subject_client()
 
   # Token set with userinfo but NO id_token
   token_set <- list(
@@ -617,42 +512,7 @@ test_that("verify_token_set: refresh without id_token fails closed when policy r
 # Test that handle_callback DOES perform userinfo/id_token match after fetching userinfo
 
 test_that("handle_callback: userinfo/id_token match IS performed after userinfo fetch", {
-  # This test confirms that handle_callback explicitly calls
-
-  # verify_userinfo_id_token_subject_match AFTER fetching userinfo,
-  # when userinfo_id_token_match = TRUE.
-
-  prov <- oauth_provider(
-    name = "test",
-    auth_url = "https://test.example.com/auth",
-    token_url = "https://test.example.com/token",
-    userinfo_url = "https://test.example.com/userinfo",
-    issuer = "https://test.example.com",
-    use_nonce = TRUE,
-    use_pkce = TRUE,
-    pkce_method = "S256",
-    userinfo_required = TRUE,
-    id_token_required = TRUE,
-    id_token_validation = TRUE,
-    userinfo_id_token_match = TRUE, # This is the key setting
-    token_auth_style = "body",
-    jwks_cache = cachem::cache_mem(max_age = 60),
-    id_token_allowed_algs = c("RS256"),
-    allowed_token_types = c("Bearer")
-  )
-
-  cli <- oauth_client(
-    provider = prov,
-    client_id = "test-client",
-    client_secret = "",
-    redirect_uri = "http://localhost:8100",
-    scopes = c("openid", "profile"),
-    state_store = cachem::cache_mem(max_age = 600),
-    state_key = paste0(
-      "0123456789abcdefghijklmnopqrstuvwxyz",
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-    )
-  )
+  cli <- userinfo_login_client(userinfo_id_token_match = TRUE)
 
   tok <- valid_browser_token()
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
@@ -717,37 +577,7 @@ test_that("handle_callback: userinfo/id_token mismatch aborts login", {
   # When userinfo_id_token_match = TRUE and subjects don't match,
   # handle_callback must abort with the appropriate error.
 
-  prov <- oauth_provider(
-    name = "test",
-    auth_url = "https://test.example.com/auth",
-    token_url = "https://test.example.com/token",
-    userinfo_url = "https://test.example.com/userinfo",
-    issuer = "https://test.example.com",
-    use_nonce = TRUE,
-    use_pkce = TRUE,
-    pkce_method = "S256",
-    userinfo_required = TRUE,
-    id_token_required = TRUE,
-    id_token_validation = TRUE,
-    userinfo_id_token_match = TRUE,
-    token_auth_style = "body",
-    jwks_cache = cachem::cache_mem(max_age = 60),
-    id_token_allowed_algs = c("RS256"),
-    allowed_token_types = c("Bearer")
-  )
-
-  cli <- oauth_client(
-    provider = prov,
-    client_id = "test-client",
-    client_secret = "",
-    redirect_uri = "http://localhost:8100",
-    scopes = c("openid", "profile"),
-    state_store = cachem::cache_mem(max_age = 600),
-    state_key = paste0(
-      "0123456789abcdefghijklmnopqrstuvwxyz",
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-    )
-  )
+  cli <- userinfo_login_client(userinfo_id_token_match = TRUE)
 
   tok <- valid_browser_token()
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)

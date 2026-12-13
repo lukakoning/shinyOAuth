@@ -59,13 +59,15 @@ acknowledge_browser_cookie <- function(session, browser_ack) {
 #' @param access_token Token string returned to the caller.
 #' @param expires_in Token lifetime in seconds.
 #' @param scope Optional space-separated scopes in the response.
+#' @param id_token Optional ID token returned with the access token.
 #' @return A test double for `swap_code_for_token_set()`.
 #' @keywords internal
 #' @noRd
 mock_bearer_exchange <- function(
   access_token,
   expires_in = 3600,
-  scope = NULL
+  scope = NULL,
+  id_token = NULL
 ) {
   function(...) {
     response <- list(
@@ -76,12 +78,25 @@ mock_bearer_exchange <- function(
     if (!is.null(scope)) {
       response[["scope"]] <- scope
     }
+    if (!is.null(id_token)) {
+      response[["id_token"]] <- id_token
+    }
     response
   }
 }
 
-build_dummy_jwt <- function(payload = list(sub = "user1")) {
-  header <- list(alg = "none", typ = "JWT")
+#' Build a JWT with an empty signature
+#'
+#' Use this when only the payload matters or a test expects an unsigned token to
+#' be rejected.
+#'
+#' @param payload Claims to encode.
+#' @param alg Algorithm declared in the header. The signature is always empty.
+#' @return Compact JWT string.
+#' @keywords internal
+#' @noRd
+build_dummy_jwt <- function(payload = list(sub = "user1"), alg = "none") {
+  header <- list(alg = alg, typ = "JWT")
   encoded_header <- shinyOAuth:::base64url_encode(charToRaw(jsonlite::toJSON(
     header,
     auto_unbox = TRUE
@@ -94,8 +109,17 @@ build_dummy_jwt <- function(payload = list(sub = "user1")) {
   paste0(encoded_header, ".", encoded_payload, ".")
 }
 
-# Return the same claims and verification marker as validate_id_token().
-# Only use this for tests that exercise what happens after verification.
+#' Return claims for tests that assume successful verification
+#'
+#' Use this in place of validate_id_token() only when testing behavior after
+#' signature verification.
+#'
+#' @param client Client passed by the caller.
+#' @param id_token JWT containing the claims needed for the test.
+#' @param ... Other validation arguments accepted by the test double.
+#' @return Decoded claims with the signature verification marker.
+#' @keywords internal
+#' @noRd
 mock_verified_id_token <- function(client, id_token, ...) {
   claims <- shinyOAuth:::parse_jwt_payload(id_token)
   attr(claims, "signature_verified") <- TRUE

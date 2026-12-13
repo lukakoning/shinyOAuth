@@ -123,20 +123,6 @@ test_that("OAuthClient validates introspect configuration at construction time",
   )
 })
 
-.build_dummy_jwt <- function(payload) {
-  # Minimal JWT string for parse_jwt_payload(): header.payload.signature
-  hdr <- list(alg = "none", typ = "JWT")
-  h <- shinyOAuth:::base64url_encode(charToRaw(jsonlite::toJSON(
-    hdr,
-    auto_unbox = TRUE
-  )))
-  p <- shinyOAuth:::base64url_encode(charToRaw(jsonlite::toJSON(
-    payload,
-    auto_unbox = TRUE
-  )))
-  paste0(h, ".", p, ".")
-}
-
 # Helper to create a test client with introspection configured
 make_introspect_client <- function(...) {
   cli <- make_test_client(...)
@@ -265,7 +251,7 @@ test_that("introspect_elements can require sub match from a validated id_token",
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  idt <- .build_dummy_jwt(list(sub = "u1"))
+  idt <- build_dummy_jwt(list(sub = "u1"))
 
   with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier, ...) {
@@ -344,7 +330,7 @@ test_that("introspect_elements sub falls back to userinfo before an unvalidated 
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  idt <- .build_dummy_jwt(list(sub = "u1"))
+  idt <- build_dummy_jwt(list(sub = "u1"))
 
   with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier, ...) {
@@ -430,7 +416,7 @@ test_that("introspect_elements sub uses userinfo_id_selector for userinfo fallba
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  idt <- .build_dummy_jwt(list(sub = "id-token-sub"))
+  idt <- build_dummy_jwt(list(sub = "id-token-sub"))
 
   with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier, ...) {
@@ -866,7 +852,7 @@ test_that("introspect_elements errors when required fields are missing", {
   url <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc <- parse_query_param(url, "state")
 
-  idt <- .build_dummy_jwt(list(sub = "u1"))
+  idt <- build_dummy_jwt(list(sub = "u1"))
 
   with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier, ...) {
@@ -919,7 +905,7 @@ test_that("handle_callback rejects conflicting introspection cnf values", {
   with_mocked_bindings(
     swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
-        access_token = .build_dummy_jwt(list(
+        access_token = build_dummy_jwt(list(
           sub = "u1",
           cnf = list(jkt = correct_jkt)
         )),
