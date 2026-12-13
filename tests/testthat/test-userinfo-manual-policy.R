@@ -144,7 +144,10 @@ test_that("manual UserInfo applies the configured claim requirements", {
       )
     }
   )
-  expect_error(get_userinfo(client, "token"), class = "shinyOAuth_userinfo_error")
+  expect_error(
+    get_userinfo(client, "token"),
+    class = "shinyOAuth_userinfo_error"
+  )
   client@claims_validation <- "warn"
   expect_warning(get_userinfo(client, "token"), "email_verified")
   client@claims_validation <- "none"

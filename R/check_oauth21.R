@@ -490,9 +490,12 @@ check_oauth21 <- function(
       } else {
         algorithms <- provider@userinfo_allowed_algs %||% provider@allowed_algs
         status(
-          any(!startsWith(toupper(algorithms), "HS")) &&
+          !all(startsWith(toupper(algorithms), "HS")) &&
             !(dev &&
-              isTRUE(getOption("shinyOAuth.allow_unsigned_userinfo_jwt", FALSE)))
+              isTRUE(getOption(
+                "shinyOAuth.allow_unsigned_userinfo_jwt",
+                FALSE
+              )))
         )
       },
       "Signed UserInfo needs an allowed asymmetric algorithm and signature verification.",
