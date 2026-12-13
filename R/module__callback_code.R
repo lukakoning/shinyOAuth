@@ -77,22 +77,22 @@ create_code_handler <- function(
       return(invisible(NULL))
     }
 
-    # If browser token isn't here yet, defer (set as pending) and wait for browser token
-    if (!is_valid_string(values[["browser_token"]])) {
-      browser[["defer"]](list(
-        type = "code",
-        code = code,
-        state = state,
-        iss = iss,
-        decrypted_payload = decrypted_payload,
-        state_store_values = state_store_values,
-        drop_response = drop_response,
-        callback_validated = callback_validated
-      ))
+    callback <- list(
+      type = "code",
+      code = code,
+      state = state,
+      iss = iss,
+      decrypted_payload = decrypted_payload,
+      state_store_values = state_store_values,
+      drop_response = drop_response,
+      callback_validated = callback_validated
+    )
+    binding <- values[["browser_token"]]
+    if (!is_valid_string(binding)) {
+      browser[["defer"]](callback)
       return(invisible(NULL))
     }
 
-    binding <- values[["browser_token"]]
     generation <- browser[["ack"]][["generation"]]
     consumed <- FALSE
     on_state_validated <- function(payload) {
@@ -248,190 +248,33 @@ create_code_handler <- function(
         with_trace_id(
           callback_hint[["trace_id"]] %||% NULL,
           {
-            async_fallback <- FALSE
             res <- if (isTRUE(async)) {
-              # Use mirai to move work off the main thread. To avoid
-              # cross-process cache visibility issues with client@state_store,
-              # pre-decrypt the payload and prefetch+remove the state_store entry on the
-              # main thread, then pass both to the worker.
-
-              # Capture Shiny session context on the main thread for audit events
-              # emitted from the async worker (which lacks reactive domain access)
               captured_shiny_session <- capture_shiny_session_context()
-              parent_shiny_session <- normalize_shiny_session_context(
-                captured_shiny_session
+              callback_parent <- start_worker_callback_span(
+                client,
+                id,
+                captured_shiny_session,
+                callback_hint
               )
-              callback_parent <- otel_start_async_parent(
-                "shinyOAuth.callback",
-                attributes = otel_client_attributes(
-                  client = client,
-                  module_id = id,
-                  shiny_session = parent_shiny_session,
-                  async = TRUE,
-                  phase = "callback",
-                  extra = list(
-                    oauth.introspect = isTRUE(client@introspect),
-                    oauth.introspect_elements_count = otel_count_items(
-                      client@introspect_elements %||% character(0)
-                    ),
-                    oauth.userinfo.required = isTRUE(
-                      client@provider@userinfo_required
-                    ),
-                    oauth.userinfo.id_token_match_required = isTRUE(
-                      client@provider@userinfo_id_token_match
-                    ),
-                    oauth.id_token.validation_enabled = isTRUE(
-                      client@provider@id_token_validation
-                    )
-                  )
-                ),
-                parent = callback_hint[["parent"]] %||% NA
-              )
-
               otel_with_active_span(
                 callback_parent[["span"]],
-                {
-                  # Capture shinyOAuth.* options for propagation to the async worker.
-                  # This ensures audit hooks, HTTP settings, and other options are
-                  # available in the worker process.
-                  captured_async_options <- capture_async_options()
-
-                  pre_payload <- decrypted_payload
-                  if (is.null(pre_payload)) {
-                    pre_payload <- tryCatch(
-                      with_otel_span(
-                        "shinyOAuth.callback.validate",
-                        {
-                          payload <- state_payload_decrypt_validate(
-                            client,
-                            state,
-                            shiny_session = captured_shiny_session,
-                            audit_success = FALSE
-                          )
-                          if (
-                            !is_valid_string(
-                              callback_hint[["trace_id"]] %||%
-                                NA_character_
-                            )
-                          ) {
-                            otel_set_span_attributes(
-                              attributes = list(
-                                shinyoauth.trace_id = payload[["trace_id"]] %||%
-                                  NULL
-                              )
-                            )
-                          }
-                          payload
-                        },
-                        attributes = otel_client_attributes(
-                          client = client,
-                          module_id = id,
-                          shiny_session = captured_shiny_session,
-                          async = TRUE,
-                          phase = "callback.state_payload"
-                        )
-                      ),
-                      error = function(e) {
-                        hooks[["set_error"]](
-                          oauth_module_callback_failure_error_code(e),
-                          e,
-                          phase = "async_payload_validation"
-                        )
-                        rethrow_with_context(
-                          e,
-                          phase = "async_payload_validation"
-                        )
-                      }
-                    )
-                  }
-
-                  captured_trace_id <- pre_payload[["trace_id"]] %||%
-                    resolve_trace_id()
-
-                  with_trace_id(
-                    captured_trace_id,
-                    {
-                      if (
-                        !is_valid_string(
-                          callback_hint[["trace_id"]] %||%
-                            NA_character_
-                        )
-                      ) {
-                        otel_set_span_attributes(
-                          span = callback_parent[["span"]],
-                          attributes = list(
-                            shinyoauth.trace_id = captured_trace_id
-                          )
-                        )
-                      }
-
-                      # Capture the browser token value on the main thread to avoid
-                      # touching reactive values inside the worker.
-                      captured_browser_token <- tryCatch(
-                        shiny::isolate(values[["browser_token"]]),
-                        error = function(...) values[["browser_token"]]
-                      )
-
-                      pre_state <- state_store_values
-                      if (is.null(pre_state)) {
-                        pre_state <- prepare_module_callback_record(
-                          client,
-                          pre_payload,
-                          captured_shiny_session,
-                          id,
-                          captured_browser_token,
-                          managed_context[["json"]],
-                          hooks[["set_error"]]
-                        )
-                      }
-                      on_state_validated(pre_payload)
-                      # Build a serialization-safe client for the worker.
-                      # The state_store is already consumed on the main thread, so
-                      # prepare_client_for_worker() replaces it with a lightweight
-                      # serializable dummy and checks worker safety/serialization.
-                      client_for_worker <- prepare_client_for_worker(client)
-                      async_fallback <- is.null(client_for_worker)
-
-                      if (async_fallback) {
-                        warn_async_worker_fallback()
-                        # Fall back to synchronous execution using pre-computed values
-                        # (state_store was already consumed above, so we must use
-                        # complete_authorization with the pre-fetched data)
-                        complete_authorization(
-                          oauth_client = client,
-                          code = code,
-                          payload = state,
-                          browser_token = captured_browser_token,
-                          decrypted_payload = pre_payload,
-                          state_store_values = pre_state,
-                          shiny_session = captured_shiny_session,
-                          .transaction_context = managed_context[["json"]]
-                        )
-                      } else {
-                        dispatch_module_callback(
-                          client,
-                          id,
-                          callback_parent[["headers"]],
-                          worker_args = list(
-                            captured_trace_id = captured_trace_id,
-                            captured_async_options = captured_async_options,
-                            captured_shiny_session = captured_shiny_session,
-                            client_for_worker = client_for_worker,
-                            dpop_state = dpop_worker_nonce(client),
-                            code = code,
-                            state = state,
-                            captured_browser_token = captured_browser_token,
-                            captured_managed_context = managed_context[[
-                              "json"
-                            ]],
-                            pre_payload = pre_payload,
-                            pre_state = pre_state
-                          )
-                        )
-                      }
-                    }
-                  )
-                }
+                dispatch_module_callback(
+                  client,
+                  id,
+                  callback,
+                  browser_token = tryCatch(
+                    shiny::isolate(values[["browser_token"]]),
+                    error = function(...) values[["browser_token"]]
+                  ),
+                  transaction_context = managed_context[["json"]],
+                  shiny_session = captured_shiny_session,
+                  parent = callback_parent,
+                  trace_seeded = is_valid_string(
+                    callback_hint[["trace_id"]] %||% NA_character_
+                  ),
+                  set_error = hooks[["set_error"]],
+                  on_state_validated = on_state_validated
+                )
               )
             } else {
               # The module already checked the issuer before deferring or
@@ -471,9 +314,8 @@ create_code_handler <- function(
               })
             }
 
-            # Handle async/sync
-            if (isTRUE(async) && !isTRUE(async_fallback)) {
-              # Mark that we exercised the async pathway (testing aid)
+            # A local fallback returns a token immediately.
+            if (isTRUE(async) && promises::is.promise(res)) {
               values[["last_login_async_used"]] <- TRUE
 
               res |>
@@ -517,127 +359,4 @@ create_code_handler <- function(
 
     invisible(NULL)
   }
-}
-
-
-# 2 Prepare a callback for worker dispatch -------------------------------------
-
-#' Prepare state on the main process
-#'
-#' Resolve the binding and consume state before dispatching a worker. Preserve
-#' the module error phase for both store operations.
-#'
-#' @param client Client that initiated the login.
-#' @param payload Decrypted state payload.
-#' @param shiny_session Captured Shiny session context.
-#' @param id Module identifier.
-#' @param browser_token Binding presented by the browser.
-#' @param transaction_context Verified managed context or NULL.
-#' @param set_error Record the module error before propagating it.
-#' @return The consumed record for the worker or local fallback.
-#' @keywords internal
-#' @noRd
-prepare_module_callback_record <- function(
-  client,
-  payload,
-  shiny_session,
-  id,
-  browser_token,
-  transaction_context,
-  set_error
-) {
-  fail <- function(e, phase = "async_state_store_lookup") {
-    set_error(oauth_module_callback_failure_error_code(e), e, phase = phase)
-    rethrow_with_context(e, phase = phase)
-  }
-  record <- tryCatch(
-    lookup_callback_record(client, payload, shiny_session, id),
-    error = fail
-  )
-  verify_callback_browser(
-    client,
-    payload,
-    shiny_session,
-    id,
-    record,
-    browser_token,
-    function(e) fail(e, "browser_token_validation")
-  )
-  tryCatch(
-    consume_callback_record(
-      client,
-      payload,
-      shiny_session,
-      id,
-      record,
-      transaction_context
-    ),
-    error = fail
-  )
-}
-
-#' Dispatch a prepared callback to the worker
-#'
-#' Resolve functions from the package namespace in the worker. Only the captured
-#' inputs cross the process boundary.
-#'
-#' @param client Client used to describe the worker span.
-#' @param id Module identifier.
-#' @param headers Trace headers from the parent span.
-#' @param worker_args Explicitly captured, serializable inputs for the code
-#'   exchange.
-#' @return A promise for the exchange result.
-#' @keywords internal
-#' @noRd
-dispatch_module_callback <- function(client, id, headers, worker_args) {
-  # Use namespace-qualified calls to avoid passing function closures to mirai
-  # (functions carry their enclosing environments, causing serialization overhead)
-  async_dispatch(
-    expr = quote({
-      .ns <- asNamespace("shinyOAuth")
-      if (!is.null(dpop_state)) {
-        attr(
-          client_for_worker,
-          "shinyOAuth.dpop_nonce"
-        ) <- dpop_state
-      }
-      # Restore shinyOAuth.* options in the async worker
-      .ns[["with_trace_id"]](captured_trace_id, {
-        .ns[["with_async_options"]](
-          captured_async_options,
-          {
-            # Set async context so errors include session info with is_async = TRUE
-            .ns[["with_async_session_context"]](
-              captured_shiny_session,
-              {
-                .ns[["complete_authorization"]](
-                  oauth_client = client_for_worker,
-                  code = code,
-                  payload = state,
-                  browser_token = captured_browser_token,
-                  decrypted_payload = pre_payload,
-                  state_store_values = pre_state,
-                  shiny_session = captured_shiny_session,
-                  .transaction_context = captured_managed_context
-                )
-              }
-            )
-          }
-        )
-      })
-    }),
-    args = worker_args,
-    otel_context = list(
-      headers = headers,
-      worker_span_name = "shinyOAuth.callback.worker",
-      shiny_session = worker_args[["captured_shiny_session"]],
-      attributes = otel_client_attributes(
-        client = client,
-        module_id = id,
-        shiny_session = worker_args[["captured_shiny_session"]],
-        async = TRUE,
-        phase = "callback.worker"
-      )
-    )
-  )
 }
