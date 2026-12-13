@@ -373,3 +373,19 @@ test_that("async POST sends only the current authorization after worker completi
     )
   }
 })
+
+test_that("a POST URL request fails before browser acknowledgement", {
+  local_options(shinyOAuth.skip_browser_token = FALSE)
+  client <- make_test_client()
+  client@authorization_method <- "POST"
+  shiny::testServer(
+    oauth_module_server,
+    args = list(id = "auth", client = client, auto_redirect = FALSE),
+    {
+      session[["flushReact"]]()
+      expect_error(values[["build_auth_url"]](), "request_login", class = "shinyOAuth_config_error")
+      expect_null(browser_ack[["id"]])
+      expect_null(values[["error"]])
+    }
+  )
+})

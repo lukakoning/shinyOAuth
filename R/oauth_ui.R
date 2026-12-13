@@ -56,6 +56,9 @@
 #'   see [oauth_form_post_ui()] for proxy requirements.
 #' @param clients Optional named list of [OAuthClient] objects keyed by module
 #'   ID, mutually exclusive with `id` and `client`.
+#' @param app_base_path Public directory of the Shiny application, with leading
+#'   and trailing slashes. Set this to the public mount prefix (e.g. `"/portal/"`)
+#'   behind a proxy. Nested callback pages use this base for relative assets.
 #' @return A UI function to use as the `ui` argument to [shiny::shinyApp()].
 #' @seealso [oauth_module_server()], [oauth_form_post_ui()], [use_shinyOAuth()]
 #' @export
@@ -74,9 +77,13 @@ oauth_ui <- function(
   id = NULL,
   client = NULL,
   request_uri_resolver = NULL,
-  clients = NULL
+  clients = NULL,
+  app_base_path = "/"
 ) {
-  oauth_ui_impl(base_ui, id, client, request_uri_resolver, clients)
+  oauth_ui_impl(
+    base_ui, id, client, request_uri_resolver, clients,
+    app_base_path = app_base_path
+  )
 }
 
 # Private extension point: only the manager can supply a pending-state router.
@@ -88,7 +95,8 @@ oauth_ui_impl <- function(
   clients = NULL,
   allow_shared_issuer = FALSE,
   select_client = NULL,
-  rejection_cache = NULL
+  rejection_cache = NULL,
+  app_base_path = NULL
 ) {
   registry <- if (!is.null(clients)) {
     if (!is.null(id) || !is.null(client)) {
@@ -102,6 +110,44 @@ oauth_ui_impl <- function(
     S7::check_is_S7(client, class = OAuthClient)
     if (!is_valid_string(id)) {
       err_input("`id` must be a single non-empty string.")
+    }
+  }
+  bridge_clients <- if (is.null(client)) clients else list(client)
+  # The manager supplies its own document base after owner verification.
+  if (!is.null(app_base_path)) {
+    if (
+      !is_valid_string(app_base_path) ||
+        !startsWith(app_base_path, "/") || startsWith(app_base_path, "//") ||
+        !endsWith(app_base_path, "/") || grepl("[?#[:space:][:cntrl:]]", app_base_path)
+    ) {
+      err_config("app_base_path must be an absolute application directory path")
+    }
+    resource_binding_path(app_base_path)
+  }
+  nested_paths <- character()
+  for (configured in bridge_clients) {
+    if (
+      !is.null(app_base_path) &&
+        !startsWith(oauth_form_post_redirect_path(configured), app_base_path)
+    ) {
+      err_config("All callbacks must be inside app_base_path")
+    }
+    if (!is.null(app_base_path)) {
+      relative <- substring(oauth_form_post_redirect_path(configured), nchar(app_base_path) + 1L)
+      if (grepl("/", relative, fixed = TRUE)) {
+        nested_paths <- c(
+          nested_paths,
+          oauth_form_post_redirect_path(configured)
+        )
+      }
+    }
+    store <- configured@state_store
+    if (
+      !inherits(store, "cache_mem") &&
+        !isTRUE(getOption("shinyOAuth.allow_non_atomic_state_store")) &&
+        (!is.function(store[["take"]]) || !is.function(store[["set_if_absent"]]))
+    ) {
+      err_config("OAuth callback store requires atomic take and set_if_absent methods")
     }
   }
   if (is.null(request_uri_resolver)) {
@@ -154,7 +200,9 @@ oauth_ui_impl <- function(
     if (
       is.null(registry) &&
         identical(req[["REQUEST_METHOD"]], "GET") &&
-        oauth_get_query_is_callback(req[["QUERY_STRING"]] %||% "", client)
+        oauth_get_query_is_callback(
+          req[["QUERY_STRING"]] %||% "", client, request_uri_resolver(req)
+        )
     ) {
       if (is.null(client)) {
         return(oauth_get_setup_error(
@@ -194,6 +242,22 @@ oauth_ui_impl <- function(
       !is.null(response) &&
         grepl("^text/html", response[["content_type"]], ignore.case = TRUE)
     ) {
+      # Keep the browser on the registered route for module verification.
+      # Only the configured application directory may supply the asset base.
+      # The browser removes the one-time handle after sign-in. Reloading
+      # the same route still needs the app's public asset directory.
+      if (length(nested_paths)) {
+        uri <- tryCatch(request_uri_resolver(req), error = function(...) NULL)
+        if (
+          (is_valid_string(uri) && url_raw_path(uri) %in% nested_paths) ||
+            length(oauth_module_query_raw_values(
+              req[["QUERY_STRING"]] %||% "",
+              oauth_form_post_handle_param
+            ))
+        ) {
+          response <- oauth_document_base(response, app_base_path)
+        }
+      }
       headers <- response[["headers"]]
       headers <- headers[
         !tolower(names(headers)) %in%
@@ -219,7 +283,7 @@ oauth_ui_impl <- function(
   oauth_callback_rejection_wrap(ui, rejection_cache)
 }
 
-oauth_get_query_is_callback <- function(query, client = NULL) {
+oauth_get_query_is_callback <- function(query, client = NULL, uri = NULL) {
   keys <- setdiff(
     oauth_module_callback_query_keys,
     c(oauth_form_post_handle_param, oauth_form_post_id_param)
@@ -232,7 +296,15 @@ oauth_get_query_is_callback <- function(query, client = NULL) {
     oauth_module_query_has_raw_jarm_response(query) ||
     (!is.null(client) &&
       !is.null(resolve_jarm_callback_transport(client)) &&
-      length(oauth_module_query_raw_values(query, "response")) > 0L)
+      length(oauth_module_query_raw_values(query, "response")) > 0L &&
+      oauth_query_response_reserved(client, uri))
+}
+
+# A compact response or other OAuth fields are always callback material.
+# Reserve an ordinary response value only on the registered JARM route.
+oauth_query_response_reserved <- function(client, uri) {
+  route <- tryCatch(oauth_callback_route(uri), error = function(...) NULL)
+  is.null(route) || identical(route, oauth_callback_route(client@redirect_uri))
 }
 
 # Apply the callback query budget to every request at the HTTP boundary: route

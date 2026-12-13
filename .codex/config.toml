@@ -1,0 +1,5 @@
+[mcp_servers.r-audit]
+command = "node"
+args = ["tools/r-audit/r-audit.mjs", "serve", "--agent", "codex"]
+tool_timeout_sec = 1810
+env_vars = ["R_AUDIT_RSCRIPT", "R_AUDIT_REVIEW"]

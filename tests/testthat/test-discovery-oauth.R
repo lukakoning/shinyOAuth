@@ -229,3 +229,34 @@ test_that("OAuth discovery retains endpoint, JWT client auth and PAR checks", {
     class = "shinyOAuth_input_error"
   )
 })
+
+test_that("discovery flags missing OAuth PKCE evidence and incompatible code grants", {
+  doc <- oauth_metadata()
+  doc[["token_endpoint_auth_methods_supported"]] <- list("none")
+  doc[["code_challenge_methods_supported"]] <- NULL
+  doc[["jwks_uri"]] <- paste0(doc[["issuer"]], "keys")
+  doc[["subject_types_supported"]] <- list("public")
+  doc[["id_token_signing_alg_values_supported"]] <- list("RS256")
+  local_mocked_bindings(
+    .discover_fetch_response = function(...) list(),
+    .discover_parse_json = function(...) doc
+  )
+  expect_warning(
+    provider <- oauth_provider_oauth_discover(doc[["issuer"]]),
+    class = "shinyOAuth_pkce_not_advertised"
+  )
+  expect_identical(provider@pkce_method, "S256")
+  expect_true(provider@use_pkce)
+  expect_silent(oauth_provider_oauth_discover(
+    doc[["issuer"]],
+    pkce_method = "S256"
+  ))
+  expect_silent(oauth_provider_oidc_discover(doc[["issuer"]]))
+  doc[["grant_types_supported"]] <- list("client_credentials")
+  for (discover in list(
+    oauth_provider_oauth_discover,
+    oauth_provider_oidc_discover
+  )) {
+    expect_error(discover(doc[["issuer"]]), "must include authorization_code")
+  }
+})

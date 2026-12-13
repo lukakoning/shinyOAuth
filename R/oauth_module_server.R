@@ -61,11 +61,12 @@
 #' the retained login, while connection methods check the selected API token.
 #'
 #' @section Advanced worker behavior:
-#' Signed-request preparation, pushed authorization requests (PAR) and query
-#' JARM verification can run in workers. State-store access and publication of
-#' hosted Request Objects stay in the main process. Setup-time discovery,
-#' standalone [prepare_call()] and JARM verification in [oauth_form_post_ui()]
-#' remain synchronous. Configure timeouts for those operations; see the
+#' Signed-request preparation, pushed authorization requests (PAR) and direct
+#' module query JARM verification can run in workers. Both [oauth_ui()] (GET)
+#' and [oauth_form_post_ui()] (POST) verify JARM synchronously before handoff.
+#' A signing-key cache miss can block the Shiny process even with `async = TRUE`.
+#' State-store access, hosted Request Object publication, setup-time discovery
+#' and standalone [prepare_call()] also stay synchronous. For timeouts see the
 #' [package options reference](https://lukakoning.github.io/shinyOAuth/articles/package-options.html).
 #'
 #' @param id A name for this Shiny module, such as `"auth"`.
@@ -99,7 +100,8 @@
 #'   schedules refresh at approximately `expires_at - refresh_lead_seconds`.
 #'
 #' @param refresh_lead_seconds Number of seconds before expiry to attempt
-#'  proactive refresh (default: 60). An already running refresh, including one
+#'  proactive refresh (default 60). Supply a positive lead when proactive
+#'  refresh is enabled. An already running refresh, including one
 #'  requested on demand, has this many seconds plus 5 after access-token expiry
 #'  to finish before the module clears the authorization. This grace period
 #'  never extends `reauth_after_seconds`.
@@ -331,6 +333,9 @@ oauth_module_server_impl <- function(
     err_input(
       "`refresh_lead_seconds` must be a single non-negative number."
     )
+  }
+  if (refresh_proactively && refresh_lead_seconds == 0) {
+    err_input("Use positive refresh_lead_seconds or disable refresh_proactively.")
   }
   if (
     !(is.numeric(refresh_check_interval) &&
@@ -1711,14 +1716,6 @@ oauth_module_server_impl <- function(
     # @return Authorization URL string, or `NA_character_` after recording a
     #   module error.
     .build_auth_url <- function(.authorization_request = FALSE) {
-      if (
-        !isTRUE(.authorization_request) &&
-          identical(client@authorization_method, "POST")
-      ) {
-        err_config(
-          "POST authorization requires request_login(); build_auth_url() returns a URL only"
-        )
-      }
       if (.is_authenticated_now()) {
         .warn_about_authenticated_login_request("build_auth_url")
         return(NA_character_)
@@ -1973,6 +1970,14 @@ oauth_module_server_impl <- function(
     # @return No return value; may redirect the browser and set
     #   `values[["auto_redirected"]]`.
     .initiate_login <- function(cookie_acknowledged = FALSE) {
+      generation <- auth_operations[["login_generation"]]
+      if (
+        !is.null(.managed) &&
+          !identical(generation, .managed[["login_generation"]]())
+      ) {
+        values[["pending_login"]] <- FALSE
+        return(invisible(FALSE))
+      }
       if (!cookie_acknowledged) {
         return(.with_fresh_browser_token(function() .initiate_login(TRUE)))
       }
@@ -1983,6 +1988,8 @@ oauth_module_server_impl <- function(
         if (
           !isTRUE(auth_operations[["session_active"]]) ||
             !identical(epoch, auth_operations[["epoch"]]) ||
+            (!is.null(.managed) &&
+              !identical(generation, .managed[["login_generation"]]())) ||
             .is_authenticated_now()
         ) {
           return(invisible(FALSE))
@@ -2010,6 +2017,11 @@ oauth_module_server_impl <- function(
       }
 
       .advance_auth_epoch()
+      if (!is.null(.managed)) {
+        auth_operations[["login_generation"]] <- .managed[[
+          "login_generation"
+        ]]()
+      }
       values[["pending_login"]] <- TRUE
       if (isTRUE(allow_skip_browser_token()) && !.has_browser_token()) {
         .set_browser_token()
@@ -2050,6 +2062,11 @@ oauth_module_server_impl <- function(
     # @return Authorization URL string, or `NA_character_` after recording a
     #   module error.
     values[["build_auth_url"]] <- function() {
+      if (identical(client@authorization_method, "POST")) {
+        err_config(
+          "POST authorization requires request_login(); build_auth_url() returns a URL only"
+        )
+      }
       if (!.is_authenticated_now()) {
         .advance_auth_epoch()
       }
@@ -3862,6 +3879,26 @@ oauth_module_server_impl <- function(
         return(invisible(NULL))
       }
 
+      binding <- values[["browser_token"]]
+      generation <- browser_ack[["generation"]]
+      consumed <- FALSE
+      on_state_validated <- function(payload) {
+        if (.auth_operation_can_apply(login_operation, "login")) {
+          consumed <<- TRUE
+          .retain_reauthorization_policy(payload)
+        }
+      }
+      clear_failed_binding <- function() {
+        # An exchange error ends this transaction only. A later login may
+        # already be waiting for its own browser acknowledgment.
+        if (
+          consumed &&
+            identical(browser_ack[["generation"]], generation) &&
+            identical(values[["browser_token"]], binding)
+        ) {
+          .clear_browser_token()
+        }
+      }
       login_operation <- .begin_auth_operation(
         "login",
         source_token = values[["token"]],
@@ -4201,11 +4238,7 @@ oauth_module_server_impl <- function(
                             }
                           )
                         }
-                        if (
-                          .auth_operation_can_apply(login_operation, "login")
-                        ) {
-                          .retain_reauthorization_policy(pre_payload)
-                        }
+                        on_state_validated(pre_payload)
                         # Build a serialization-safe client for the worker.
                         # The state_store is already consumed on the main thread, so
                         # prepare_client_for_worker() replaces it with a lightweight
@@ -4234,6 +4267,12 @@ oauth_module_server_impl <- function(
                           async_dispatch(
                             expr = quote({
                               .ns <- asNamespace("shinyOAuth")
+                              if (!is.null(dpop_state)) {
+                                attr(
+                                  client_for_worker,
+                                  "shinyOAuth.dpop_nonce"
+                                ) <- dpop_state
+                              }
                               # Restore shinyOAuth.* options in the async worker
                               .ns[["with_trace_id"]](captured_trace_id, {
                                 .ns[["with_async_options"]](
@@ -4264,6 +4303,7 @@ oauth_module_server_impl <- function(
                               captured_async_options = captured_async_options,
                               captured_shiny_session = captured_shiny_session,
                               client_for_worker = client_for_worker,
+                              dpop_state = dpop_worker_nonce(client),
                               code = code,
                               state = state,
                               captured_browser_token = captured_browser_token,
@@ -4311,19 +4351,16 @@ oauth_module_server_impl <- function(
                     decrypted_payload = decrypted_payload,
                     state_store_values = state_store_values,
                     .transaction_context = managed_context[["json"]],
-                    .on_state_validated = function(payload) {
-                      if (.auth_operation_can_apply(login_operation, "login")) {
-                        .retain_reauthorization_policy(payload)
-                      }
-                    }
+                    .on_state_validated = on_state_validated
                   )
                 } else {
-                  handle_callback(
-                    client = client,
+                  handle_direct_callback(
+                    oauth_client = client,
                     code = code,
-                    state = state,
-                    browser_token = values[["browser_token"]],
-                    iss = iss
+                    payload = state,
+                    browser_token = binding,
+                    iss = iss,
+                    on_state_validated = on_state_validated
                   )
                 }
               }
@@ -4421,6 +4458,7 @@ oauth_module_server_impl <- function(
                       .finish_auth_operation(login_operation, "login")
                       return(invisible(NULL))
                     }
+                    clear_failed_binding()
                     .set_error(
                       oauth_module_callback_failure_error_code(e),
                       e,
@@ -4506,6 +4544,7 @@ oauth_module_server_impl <- function(
             .finish_auth_operation(login_operation, "login")
             return(invisible(NULL))
           }
+          clear_failed_binding()
           .set_error(
             oauth_module_callback_failure_error_code(e),
             e,
@@ -4637,6 +4676,36 @@ oauth_module_server_impl <- function(
 
     ## 2.8 Shared refresh ownership --------------------------------------------
 
+    # A blocking refresh can finish before the expiry observer gets to run.
+    .expire_access_token <- function(tok) {
+      secondary <- values[["targets"]][["tokens"]]
+      .advance_auth_epoch()
+      auth_operations[["force_oidc_reauth"]] <- FALSE
+      values[["token"]] <- NULL
+      values[["error"]] <- "token_expired"
+      .revoke_automatically_retired_credentials(tok, secondary)
+      values[["error_description"]] <- "Access token expired"
+      try(
+        audit_event(
+          "session_cleared",
+          context = list(
+            provider = client@provider@name %||% NA_character_,
+            issuer = client@provider@issuer %||% NA_character_,
+            client_id_digest = string_digest(client@client_id),
+            reason = "token_expired"
+          )
+        ),
+        silent = TRUE
+      )
+      if (
+        isTRUE(auto_redirect) &&
+          !isTRUE(values[["reauth_triggered"]])
+      ) {
+        values[["reauth_triggered"]] <- TRUE
+        try(values[["request_login"]]())
+      }
+    }
+
     .refresh_current_token <- module_refresh_controller(
       client,
       values,
@@ -4646,6 +4715,7 @@ oauth_module_server_impl <- function(
         can_apply = .auth_operation_can_apply,
         finish = .finish_auth_operation,
         discard = .revoke_stale_credentials,
+        expire = .expire_access_token,
         retire = .revoke_automatically_retired_credentials,
         set_error = .set_error
       ),
@@ -4789,32 +4859,7 @@ oauth_module_server_impl <- function(
                 shiny::invalidateLater(500L, session)
                 return()
               }
-              secondary <- values[["targets"]][["tokens"]]
-              .advance_auth_epoch()
-              auth_operations[["force_oidc_reauth"]] <- FALSE
-              values[["token"]] <- NULL
-              values[["error"]] <- "token_expired"
-              .revoke_automatically_retired_credentials(tok, secondary)
-              values[["error_description"]] <- "Access token expired"
-              try(
-                audit_event(
-                  "session_cleared",
-                  context = list(
-                    provider = client@provider@name %||% NA_character_,
-                    issuer = client@provider@issuer %||% NA_character_,
-                    client_id_digest = string_digest(client@client_id),
-                    reason = "token_expired"
-                  )
-                ),
-                silent = TRUE
-              )
-              if (
-                isTRUE(auto_redirect) &&
-                  !isTRUE(values[["reauth_triggered"]])
-              ) {
-                values[["reauth_triggered"]] <- TRUE
-                try(values[["request_login"]]())
-              }
+              .expire_access_token(tok)
               shiny::invalidateLater(250L, session)
               return()
             }
@@ -4827,6 +4872,8 @@ oauth_module_server_impl <- function(
           if (is.finite(exp) && !is.na(exp)) {
             if (now >= exp) {
               values[["token_stale"]] <- TRUE
+            } else {
+              wake_ms <- min(wake_ms, shiny_timer_delay_ms(exp - now, minimum_ms = 1))
             }
           }
         }
@@ -5142,43 +5189,37 @@ oauth_callback_uri_query <- function(uri) {
   sub("^[^?]*\\?", "", uri)
 }
 
+#' Parse fixed callback parameters without losing repeated names
+#'
+#' Use identical decoding rules at client construction and during callbacks.
+#' @param query Query string with an optional leading question mark.
+#' @return Named list of decoded values grouped by parameter name.
+#' @keywords internal
+#' @noRd
+oauth_callback_query_pairs <- function(query) {
+  fields <- decode_form_pairs(sub("^\\?", "", query %||% ""), "redirect_uri")
+  if (!length(fields)) {
+    return(list())
+  }
+  keys <- names(fields)
+  values <- unlist(fields, use.names = FALSE)
+  if (!all(nzchar(keys)) || !all(validUTF8(c(keys, values)))) {
+    err_input("Invalid callback query encoding or empty name")
+  }
+  split(values, keys)
+}
+
 # Compare each registered name as a multiset, retaining duplicate values.
 # Additional OAuth fields and application parameters do not change the fixed
 # context, but an extra value for a registered name does.
 oauth_callback_fixed_query_matches <- function(current, registered) {
-  pairs <- function(query) {
-    query <- sub("^\\?", "", query %||% "")
-    parts <- strsplit(query, "&", fixed = TRUE)[[1L]]
-    parts <- parts[nzchar(parts)]
-    decode <- function(value) {
-      if (grepl("(?i)%00|%(?![0-9a-f]{2})", value, perl = TRUE)) {
-        stop("Invalid query encoding")
-      }
-      value <- utils::URLdecode(gsub("+", " ", value, fixed = TRUE))
-      if (!validUTF8(value)) {
-        stop("Invalid query encoding")
-      }
-      value
-    }
-    keys <- vapply(parts, function(part) decode(sub("=.*$", "", part)), "")
-    values <- vapply(
-      parts,
-      function(part) {
-        decode(
-          if (grepl("=", part, fixed = TRUE)) sub("^[^=]*=", "", part) else ""
-        )
-      },
-      ""
-    )
-    split(unname(values), keys)
-  }
   if (!nzchar(registered)) {
     return(TRUE)
   }
   tryCatch(
     {
-      expected <- pairs(registered)
-      actual <- pairs(current)
+      expected <- oauth_callback_query_pairs(registered)
+      actual <- oauth_callback_query_pairs(current)
       all(vapply(
         names(expected),
         function(name) {

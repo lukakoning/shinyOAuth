@@ -4932,3 +4932,41 @@ test_that("JARM verifies Ed25519 signatures and rejects corruption", {
   jwk[["crv"]] <- "Ed448"
   expect_error(shinyOAuth:::jwk_to_pubkey(jwk), "only Ed25519")
 })
+
+test_that("the GET wrapper verifies JARM before handing off to the module", {
+  client <- make_jarm_test_client()
+  key <- openssl::rsa_keygen()
+  ui <- oauth_ui(shiny::fluidPage(), "auth", client)
+  url <- prepare_call(client, valid_browser_token())
+  jwt <- make_signed_jarm(
+    list(iss = client@provider@issuer, aud = "abc", exp = as.numeric(Sys.time()) + 120,
+         state = parse_query_param(url, "state"), code = "ok"),
+    key, kid = "sig-1"
+  )
+  fetched <- NULL
+  local_mocked_bindings(fetch_jwks = function(...) {
+    fetched <<- Sys.getpid()
+    list(keys = list(make_jarm_public_jwk(key)))
+  })
+  req <- callback_rejection_request(paste0("response=", jwt), path = "/")
+  result <- ui(req)
+  expect_identical(fetched, Sys.getpid())
+  expect_match(result[["headers"]][["Location"]], "shinyOAuth_form_post")
+})
+
+test_that("JARM bridges reserve generic response values only on the callback route", {
+  client <- make_jarm_test_client()
+  client@redirect_uri <- "http://localhost:8100/app/callback"
+  for (ui in list(
+    oauth_ui(shiny::fluidPage("app"), "auth", client),
+    oauth_ui(shiny::fluidPage("app"), clients = list(auth = client))
+  )) {
+    get <- function(path, query) {
+      callback_rejection_terminal(ui, callback_rejection_request(query, path = path))
+    }
+    expect_equal(get("/app/", "response=ok")[["status"]], 200L)
+    expect_equal(get("/app/callback", "response=ok")[["status"]], 400L)
+    expect_equal(get("/app/", "response=abc.def.ghi")[["status"]], 400L)
+    expect_equal(get("/app/", "response=ok&state=state")[["status"]], 400L)
+  }
+})

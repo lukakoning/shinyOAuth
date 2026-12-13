@@ -1121,7 +1121,7 @@ otel_e2e("token.exchange span captures request and response attributes", {
   s <- r[["traces"]][["shinyOAuth.token.exchange"]]
   expect_identical(
     s[["attributes"]][["oauth.client_auth_style"]],
-    "body"
+    "public"
   )
   expect_identical(
     as.integer(s[["attributes"]][["oauth.extra_token_params_count"]]),
@@ -1157,6 +1157,7 @@ otel_e2e("token.exchange span captures request and response attributes", {
 })
 
 otel_e2e("token.exchange span captures sender-constraint inference attributes", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   cli <- make_test_client(use_pkce = TRUE)
   key <- openssl::rsa_keygen()
   cli@dpop_private_key <- key
@@ -1736,7 +1737,7 @@ otel_e2e("revoke_token sync emits revoke + HTTP child span", {
     r[["traces"]][["shinyOAuth.token.revoke"]][["attributes"]][[
       "oauth.client_auth_style"
     ]],
-    "body"
+    "public"
   )
   expect_identical(
     as.integer(r[["traces"]][["shinyOAuth.token.revoke"]][["attributes"]][[
@@ -1798,7 +1799,7 @@ otel_e2e("introspect_token HTTP span marked error on 500", {
     r[["traces"]][["shinyOAuth.token.introspect"]][["attributes"]][[
       "oauth.client_auth_style"
     ]],
-    "body"
+    "public"
   )
   expect_identical(
     as.integer(r[["traces"]][["shinyOAuth.token.introspect"]][["attributes"]][[
@@ -1859,7 +1860,7 @@ otel_e2e("refresh_token sync emits span hierarchy", {
     r[["traces"]][["shinyOAuth.refresh"]][["attributes"]][[
       "oauth.client_auth_style"
     ]],
-    "body"
+    "public"
   )
   expect_identical(
     as.integer(r[["traces"]][["shinyOAuth.refresh"]][["attributes"]][[

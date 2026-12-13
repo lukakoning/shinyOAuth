@@ -24,19 +24,10 @@ if (!exists("make_provider", mode = "function")) {
   ))
 }
 
-make_provider <- function() {
-  prov <- shinyOAuth::oauth_provider_keycloak(
-    base_url = "http://localhost:8080",
-    realm = "shinyoauth"
-  )
-  prov@par_url <- NA_character_
-  prov
-}
-
 testthat::test_that("Keycloak PKCE happy path (public client)", {
   skip_common()
   local_test_options()
-  prov <- make_provider()
+  prov <- make_provider(name = "keycloak-shinyoauth")
   client <- make_public_client(prov)
   shiny::testServer(
     app = shinyOAuth::oauth_module_server,
@@ -64,7 +55,7 @@ testthat::test_that("Keycloak PKCE happy path (public client)", {
 testthat::test_that("Keycloak PKCE unhappy path: missing code_verifier", {
   skip_common()
   local_test_options()
-  prov <- make_provider()
+  prov <- make_provider(name = "keycloak-shinyoauth")
   client <- make_public_client(prov)
   shiny::testServer(
     app = shinyOAuth::oauth_module_server,
@@ -98,19 +89,7 @@ testthat::test_that("Keycloak PKCE unhappy path: missing code_verifier", {
         client@state_store[["get"]](state[["info"]][["key"]], missing = NULL)
       )
 
-      values[["error"]] <- NULL
-      values[["error_description"]] <- NULL
-      values[["error_uri"]] <- NULL
-
-      values[[".process_query"]](query)
-      session[["flushReact"]]()
-
-      testthat::expect_identical(values[["error"]], "invalid_state")
-      testthat::expect_match(
-        values[["error_description"]] %||% "",
-        "state",
-        ignore.case = TRUE
-      )
+      expect_consumed_callback_rejected(values, session, query)
     }
   )
 })
@@ -118,7 +97,7 @@ testthat::test_that("Keycloak PKCE unhappy path: missing code_verifier", {
 testthat::test_that("Keycloak PKCE unhappy path: wrong code_verifier", {
   skip_common()
   local_test_options()
-  prov <- make_provider()
+  prov <- make_provider(name = "keycloak-shinyoauth")
   client <- make_public_client(prov)
   shiny::testServer(
     app = shinyOAuth::oauth_module_server,
@@ -163,19 +142,7 @@ testthat::test_that("Keycloak PKCE unhappy path: wrong code_verifier", {
         client@state_store[["get"]](state[["info"]][["key"]], missing = NULL)
       )
 
-      values[["error"]] <- NULL
-      values[["error_description"]] <- NULL
-      values[["error_uri"]] <- NULL
-
-      values[[".process_query"]](query)
-      session[["flushReact"]]()
-
-      testthat::expect_identical(values[["error"]], "invalid_state")
-      testthat::expect_match(
-        values[["error_description"]] %||% "",
-        "state",
-        ignore.case = TRUE
-      )
+      expect_consumed_callback_rejected(values, session, query)
     }
   )
 })

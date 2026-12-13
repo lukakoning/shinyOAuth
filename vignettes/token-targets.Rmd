@@ -8,7 +8,7 @@ vignette: >
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+knitr::opts_chunk[["set"]](collapse = TRUE, comment = "#>")
 library(shinyOAuth)
 ```
 
@@ -143,10 +143,17 @@ For RFC 8707 providers, reduce one target's permissions with, for example,
 `connection$refresh(scopes = "calendar.read", target = "calendar")`. The selected
 scopes must include the target's required permissions.
 
-`auth$reauthorize()` starts a replacement login with the reduced permissions.
-For managed connections, pass the connection ID. Once replacement starts,
-cancelling does not restore the old login. An ordinary new login asks for the
-client's original permissions again.
+A replacement login with `auth[["reauthorize"]]()` keeps each API's reduced
+permissions when requesting its token. The authorization URL sends one combined
+scope list for all requested resources. If calendar drops `write` but contacts
+keeps it, the URL still includes `write`. The calendar token request asks only
+for the permissions retained for calendar. Use API-specific scope names or
+separate grants when the authorization request itself must express different
+limits for each API.
+
+For managed connections, pass the connection ID to `reauthorize()`. Once
+replacement starts, cancelling does not restore the old login. An ordinary
+new login asks for the client's original permissions again.
 
 ## Microsoft example
 
@@ -203,6 +210,10 @@ For OIDC, put identity scopes such as `openid`, `profile` and `email` at client
 level. `offline_access` requests refresh consent through client `scopes`; it is
 not an API permission and is rejected in `required_scopes`. The provider still
 decides whether to issue a refresh token.
+
+For ordinary OIDC, set `extra_auth_params = list(prompt = "consent")` on
+the provider unless it allows offline access under other conditions.
+Only SMART OIDC adds the consent prompt automatically.
 
 When narrowing a target, retain any identity and refresh-consent scopes you
 still need. Later refreshes preserve reductions; a replacement OIDC login still

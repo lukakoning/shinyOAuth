@@ -45,7 +45,8 @@ manager_test_cookie <- function(f) {
 manager_test_fixture <- function(
   retention = "browser",
   owner = NULL,
-  api_origin = "https://api.example"
+  api_origin = "https://api.example",
+  store = oauth_connection_store_memory()
 ) {
   redirects <- paste0("https://app.example/callback/", c("a", "b"))
   clients <- lapply(c("a", "b"), function(id) {
@@ -73,7 +74,7 @@ manager_test_fixture <- function(
     clients,
     "https://app.example",
     retention = retention,
-    store = oauth_connection_store_memory(),
+    store = store,
     owner_policy = owner,
     keys = list(
       credentials = openssl::rand_bytes(32L),

@@ -17,6 +17,72 @@ runtime_discovery_fixture <- function(issuer) {
   list(client = client, jwt = jwt, jwks = list(keys = list(jwk)))
 }
 
+
+test_that("runtime key retrieval enforces HTTPS across overrides and cache reads", {
+  local_options(
+    shinyOAuth.allowed_non_https_hosts = c("localhost", "issuer.example"),
+    shinyOAuth.allow_insecure_oidc_loopback = FALSE
+  )
+  fixture <- runtime_discovery_fixture("https://localhost")
+  requests <- character()
+  local_mocked_bindings(req_with_retry = function(req, ...) {
+    url <- req[["url"]]
+    requests <<- c(requests, url)
+    body <- if (url == uri) {
+      fixture[["jwks"]]
+    } else {
+      list(issuer = issuer, jwks_uri = uri)
+    }
+    httr2::response(
+      url,
+      status_code = 200L,
+      headers = list("content-type" = "application/json"),
+      body = charToRaw(jsonlite::toJSON(body, auto_unbox = TRUE))
+    )
+  })
+  for (explicit in c(FALSE, TRUE)) {
+    for (host in c("issuer.example", "localhost")) {
+      issuer <- paste0("https://", host)
+      uri <- paste0("http://", host, "/jwks")
+      provider <- fixture[["client"]]@provider
+      provider@issuer <- issuer
+      if (explicit) {
+        provider@jwks_uri <- uri
+      }
+      cache <- cachem::cache_mem()
+      fetch <- function() fetch_jwks(issuer, cache, provider = provider)
+      options(shinyOAuth.allow_insecure_oidc_loopback = FALSE)
+      requests <- character()
+      expect_error(fetch(), "HTTPS")
+      expect_false(uri %in% requests)
+      options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
+      if (host != "localhost") {
+        expect_error(fetch(), "HTTPS")
+        next
+      }
+      expect_identical(fetch(), fixture[["jwks"]])
+      requests <- character()
+      expect_identical(fetch(), fixture[["jwks"]])
+      expect_length(requests, 0)
+      if (!explicit) {
+        # A legacy entry with only the correct hostname has no scheme evidence.
+        key <- cache[["keys"]]()[[1L]]
+        entry <- cache[["get"]](key)
+        entry[["jwks_uri"]] <- NULL
+        cache[["set"]](key, entry)
+        expect_identical(fetch(), fixture[["jwks"]])
+        expect_true(uri %in% requests)
+        requests <- character()
+      }
+      options(shinyOAuth.allow_insecure_oidc_loopback = FALSE)
+      expect_error(fetch(), "HTTPS")
+      expect_false(uri %in% requests)
+    }
+  }
+  expect_error(fetch_jwks("http://localhost", cache), "HTTPS")
+})
+
+
 test_that("runtime metadata retrieval obeys tightened host and scheme policy", {
   for (issuer in c("https://retired.example", "http://retired.example")) {
     local_options(

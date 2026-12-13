@@ -28,6 +28,7 @@ make_callback_swap_browser_app <- function(client, title, module_id) {
   )
 
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     auth <- shinyOAuth::oauth_module_server(
       module_id,
       client,
@@ -214,9 +215,9 @@ testthat::test_that("separate app deployments reject swapped callbacks and retai
     ))
   }
 
-  provider <- shinyOAuth::oauth_provider_keycloak(
-    base_url = "http://localhost:8080",
-    realm = "shinyoauth"
+  provider <- make_provider_for_issuer(
+    name = "keycloak-shinyoauth",
+    use_par = TRUE
   )
   client_a <- shinyOAuth::oauth_client(
     provider = provider,

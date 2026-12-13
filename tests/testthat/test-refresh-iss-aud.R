@@ -985,3 +985,30 @@ test_that("verify_token_set accepts matching iss/aud on refresh (direct call)", 
   )
   expect_identical(result[["access_token"]], "new_at")
 })
+
+test_that("a newly supplied auth_time is bounded by the login ID token", {
+  original <- list(aud = "abc", iat = 1000)
+  check <- function(time) {
+    compare_refresh_id_token_continuity(
+      list(aud = "abc", iat = 2000, auth_time = time), original, leeway = 30
+    )
+  }
+  expect_no_error(check(900))
+  expect_no_error(check(1030))
+  expect_error(check(1031), "auth_time.*original")
+  local_options(shinyOAuth.skip_id_sig = TRUE)
+  cli <- make_refresh_client(id_token_validation = TRUE)
+  now <- as.numeric(Sys.time())
+  claims <- list(iss = "https://issuer.example.com", sub = "user-1",
+                 aud = "abc", exp = now + 3600, iat = now - 1800)
+  token <- make_existing_refresh_token(make_fake_jwt(claims))
+  claims[["iat"]] <- now
+  renew <- function(previous, jwt) {
+    mock_refresh_response(jwt, function() {
+      refresh_token(cli, previous, async = FALSE, introspect = FALSE)
+    })
+  }
+  first <- renew(token, make_fake_jwt(claims))
+  claims[["auth_time"]] <- now
+  expect_error(renew(first, make_fake_jwt(claims)), "auth_time.*original")
+})

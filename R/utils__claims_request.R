@@ -139,6 +139,42 @@ claims_request_json <- function(claims) {
       requested <- extract_requested_claim_values(entry)
       for (value in requested) {
         validate_claim_constraint_numbers(value)
+        if (
+          (name == "sub" ||
+            (target == "id_token" &&
+              name %in% c("iss", "nonce", "azp", "at_hash", "c_hash"))) &&
+            !is_valid_string(value)
+        ) {
+          err_config(paste0(
+            "Claims request '",
+            name,
+            "' must be a JSON string"
+          ))
+        }
+        if (
+          target == "id_token" &&
+            name %in% c("auth_time", "iat", "exp", "nbf") &&
+            !(is.numeric(value) && length(value) == 1L && is.finite(value))
+        ) {
+          err_config(paste0(
+            "Claims request '",
+            name,
+            "' must be a JSON number"
+          ))
+        }
+        if (
+          target == "id_token" &&
+            name == "aud" &&
+            !is_valid_string(value) &&
+            !(is.list(value) &&
+              is.null(names(value)) &&
+              length(value) &&
+              all(vapply(value, is_valid_string, logical(1))))
+        ) {
+          err_config(
+            "Claims request 'aud' must be a string or array of strings"
+          )
+        }
         validate_oidc_standard_claim_types(
           stats::setNames(list(value), name),
           err_config,

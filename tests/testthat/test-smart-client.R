@@ -480,11 +480,14 @@ test_that("SMART capabilities match resource scope spellings on the wire", {
     for (requested in list(
       "user/Patient.read",
       "user/Patient.rs",
-      c("user/Patient.read", "user/Observation.rs")
+      "user/Observation.rs?code=example.read",
+      "user/Observation.rs?code=example.write",
+      "user/Observation.rs?code=example.*",
+      c("user/Patient.read", "user/Observation.rs?code=example.read")
     )) {
       needed <- if (length(requested) == 2L) {
         c("permission-v1", "permission-v2")
-      } else if (endsWith(requested, ".read")) {
+      } else if (requested == "user/Patient.read") {
         "permission-v1"
       } else {
         "permission-v2"
@@ -495,7 +498,7 @@ test_that("SMART capabilities match resource scope spellings on the wire", {
           "example",
           "https://app.example/callback",
           scopes = requested,
-          allow_v1_scopes = TRUE
+          allow_v1_scopes = "permission-v1" %in% needed
         )
       }
       if (all(needed %in% advertised)) {

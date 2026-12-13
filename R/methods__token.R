@@ -736,6 +736,11 @@ introspect_token <- function(
 #' replacement and automatic refresh for their connections.
 #'
 #' @details
+#' When requesting OIDC `offline_access` at login, set
+#' `extra_auth_params = list(prompt = "consent")` on the provider unless it
+#' allows offline access under other conditions. SMART OIDC adds this prompt
+#' by default. The provider decides whether to issue a refresh token.
+#'
 #' The provider may replace the refresh token too; otherwise the old refresh
 #' token is kept. Required userinfo is fetched again, and configured client
 #' introspection must succeed before the refreshed token is returned.
@@ -1266,6 +1271,9 @@ refresh_token_impl <- function(
                 if (identical(e[["oauth_error"]], "invalid_grant")) {
                   outcome[["value"]] <- "rejected"
                 } else if (
+                  (client_has_dpop(oauth_client) &&
+                    identical(e[["oauth_error"]], "use_dpop_nonce") &&
+                    resp_is_dpop_nonce_challenge(resp)) ||
                   (!is.null(target_request) &&
                     identical(
                       oauth_client@provider@token_target_mode,
@@ -1471,14 +1479,7 @@ refresh_token_impl <- function(
             is_refresh = TRUE,
             original_id_token = original_id_token,
             refresh_request_started_at = token_request_started_at,
-            requested_scopes = if (
-              length(scope_request[["refresh_consent"]]) &&
-                !is.null(token_set[["scope"]])
-            ) {
-              setdiff(requested_scopes, scope_request[["refresh_consent"]])
-            } else {
-              requested_scopes
-            },
+            requested_scopes = requested_scopes,
             prior_granted_scopes = requested_scopes %||% token@granted_scopes,
             shiny_session = shiny_session,
             defer_certificate_binding = defer_certificate_binding,
@@ -2049,6 +2050,12 @@ dispatch_token_async <- function(
       expr = quote({
         .ns <- asNamespace("shinyOAuth")
         .fn <- get(function_name, envir = .ns, inherits = FALSE)
+        if (!is.null(dpop_state)) {
+          attr(
+            call_args[["oauth_client"]],
+            "shinyOAuth.dpop_nonce"
+          ) <- dpop_state
+        }
         .ns[["with_trace_id"]](captured_trace_id, {
           .ns[["with_async_options"]](captured_async_options, {
             .ns[["with_async_session_context"]](captured_shiny_session, {
@@ -2069,6 +2076,9 @@ dispatch_token_async <- function(
       args = list(
         function_name = function_name,
         call_args = call_args,
+        dpop_state = if (function_name == "refresh_token_impl") {
+          dpop_worker_nonce(client, call_args[["token"]])
+        },
         captured_trace_id = captured_trace_id,
         captured_async_options = captured_async_options,
         captured_shiny_session = captured_shiny_session

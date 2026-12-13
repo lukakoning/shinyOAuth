@@ -24,9 +24,72 @@ client_has_dpop <- function(client) {
 
 # Cache DPoP nonces per issuer, endpoint path, request class, and client key.
 # An origin can host independent tenants and resource protection spaces; reuse
-# is conservatively limited to the same endpoint. Bound the cache by
-# age and entry count so long-lived apps do not accumulate unbounded state.
+# is conservatively limited to the same endpoint. Resource paths can have
+# high cardinality, so they must not evict authorization-server nonces.
 dpop_nonce_cache <- cachem::cache_mem(max_age = 300, max_n = 256, evict = "lru")
+# RFC 9449 section 8.2 gives token nonces no time limit. Bound storage by
+# client/key/endpoint count, independently of access token lifetime.
+dpop_token_nonce_cache <- cachem::cache_mem(max_n = 4096, evict = "lru")
+
+# Order parent writes and worker dispatches independently of wall clocks.
+dpop_nonce_sequence <- new.env(parent = emptyenv())
+dpop_nonce_sequence[["next"]] <- 0
+
+#' Snapshot the token endpoint nonce for a single background operation
+#'
+#' Carry only the nonce scoped to this endpoint, client and proof key. The
+#' worker records changes in the private environment attached to its copy.
+#' @param client Client to dispatch.
+#' @param token Optional token being refreshed.
+#' @return A private environment, or NULL for clients without DPoP.
+#' @keywords internal
+#' @noRd
+dpop_worker_nonce <- function(client, token = NULL) {
+  if (!client_has_dpop(client)) {
+    return(NULL)
+  }
+  url <- resolve_provider_endpoint_url(
+    client@provider,
+    "token_endpoint",
+    prefer_mtls = client_uses_mtls_endpoint(client, token = token)
+  )
+  key <- dpop_nonce_cache_key(client, url, "token")
+  if (!is_valid_string(key)) {
+    return(NULL)
+  }
+  state <- new.env(parent = emptyenv())
+  state[["key"]] <- key
+  state[["nonce"]] <- dpop_token_nonce_cache[["get"]](key, missing = NULL)[[
+    "nonce"
+  ]]
+  dpop_nonce_sequence[["next"]] <- dpop_nonce_sequence[["next"]] + 1
+  state[["order"]] <- dpop_nonce_sequence[["next"]]
+  state
+}
+
+#' Merge a token nonce observed by an async worker
+#'
+#' An earlier dispatch cannot overwrite a newer response already applied.
+#' @param state Optional nonce state returned by the worker.
+#' @return Invisibly returns NULL.
+#' @keywords internal
+#' @noRd
+merge_dpop_worker_nonce <- function(state) {
+  if (isTRUE(state[["updated"]])) {
+    key <- state[["key"]]
+    entry <- dpop_token_nonce_cache[["get"]](key, missing = NULL)
+    if (state[["order"]] > (entry[["order"]] %||% 0)) {
+      dpop_token_nonce_cache[["set"]](
+        key,
+        list(
+          nonce = state[["nonce"]],
+          order = state[["order"]]
+        )
+      )
+    }
+  }
+  invisible(NULL)
+}
 
 #' Resolve the local DPoP nonce resource limit
 #'
@@ -164,16 +227,23 @@ dpop_nonce_cache_get <- function(
   url,
   request_kind = c("token", "resource")
 ) {
+  request_kind <- match.arg(request_kind)
+  cache <- if (request_kind == "token") {
+    dpop_token_nonce_cache
+  } else {
+    dpop_nonce_cache
+  }
   cache_key <- dpop_nonce_cache_key(client, url, request_kind = request_kind)
   if (!is_valid_string(cache_key)) {
     return(NULL)
   }
-  if (!isTRUE(dpop_nonce_cache[["exists"]](cache_key))) {
-    return(NULL)
+  worker <- attr(client, "shinyOAuth.dpop_nonce", exact = TRUE)
+  entry <- if (identical(worker[["key"]], cache_key)) {
+    worker
+  } else {
+    cache[["get"]](cache_key, missing = NULL)
   }
-
-  nonce <- dpop_nonce_cache[["get"]](cache_key)
-  nonce <- normalize_dpop_nonce(nonce)
+  nonce <- normalize_dpop_nonce(entry[["nonce"]])
   if (!is_valid_string(nonce)) {
     return(NULL)
   }
@@ -199,13 +269,32 @@ dpop_nonce_cache_set <- function(
   nonce,
   request_kind = c("token", "resource")
 ) {
+  request_kind <- match.arg(request_kind)
+  cache <- if (request_kind == "token") {
+    dpop_token_nonce_cache
+  } else {
+    dpop_nonce_cache
+  }
   cache_key <- dpop_nonce_cache_key(client, url, request_kind = request_kind)
   nonce <- normalize_dpop_nonce(nonce)
   if (!(is_valid_string(cache_key) && is_valid_string(nonce))) {
     return(invisible(nonce))
   }
 
-  dpop_nonce_cache[["set"]](cache_key, nonce)
+  worker <- attr(client, "shinyOAuth.dpop_nonce", exact = TRUE)
+  if (identical(worker[["key"]], cache_key)) {
+    worker[["nonce"]] <- nonce
+    worker[["updated"]] <- TRUE
+  } else {
+    dpop_nonce_sequence[["next"]] <- dpop_nonce_sequence[["next"]] + 1
+    cache[["set"]](
+      cache_key,
+      list(
+        nonce = nonce,
+        order = dpop_nonce_sequence[["next"]]
+      )
+    )
+  }
   invisible(nonce)
 }
 
@@ -344,7 +433,9 @@ validate_observed_dpop_cnf_required <- function(
   if (S7::S7_inherits(token, class = OAuthToken)) {
     cnf <- token@cnf
     access_token <- token@access_token
-    token_type <- token@token_type %||% token_type
+    if (is_valid_string(token@token_type)) {
+      token_type <- token@token_type
+    }
   }
 
   if (!S7::S7_inherits(oauth_client, class = OAuthClient)) {
@@ -837,6 +928,26 @@ build_dpop_proof <- function(
   proof
 }
 
+#' Enforce the DPoP redirect policy before signing or entering the retry loop
+#'
+#' A proof applies only to its original target.
+#' @param req An httr2 request.
+#' @return The request with redirects disabled.
+#' @keywords internal
+#' @noRd
+dpop_no_redirect <- function(req) {
+  follow <- req[["options"]][["followlocation"]] %||% allow_redirect()
+  if (
+    !identical(follow, FALSE) && !identical(follow, 0L) && !identical(follow, 0)
+  ) {
+    err_input(c(
+      "DPoP requests cannot follow HTTP redirects because each target requires a new proof",
+      "i" = "Use follow_redirect = FALSE for resource requests and disable shinyOAuth.allow_redirect for provider requests."
+    ))
+  }
+  httr2::req_options(req, followlocation = FALSE)
+}
+
 #' Add a DPoP proof header to a request
 #'
 #' Used by outbound request builders when DPoP is enabled.
@@ -858,16 +969,7 @@ req_add_dpop_proof <- function(
     return(req)
   }
 
-  follow <- req[["options"]][["followlocation"]] %||% allow_redirect()
-  if (
-    !identical(follow, FALSE) && !identical(follow, 0L) && !identical(follow, 0)
-  ) {
-    err_input(c(
-      "DPoP requests cannot follow HTTP redirects because each target requires a new proof",
-      "i" = "Use follow_redirect = FALSE for resource requests and disable shinyOAuth.allow_redirect for provider requests."
-    ))
-  }
-  req <- httr2::req_options(req, followlocation = FALSE)
+  req <- dpop_no_redirect(req)
 
   method <- resolve_client_bearer_method(req = req)
   url <- httr2::req_get_url(req)
@@ -948,54 +1050,11 @@ parse_http_auth_challenges <- function(value) {
     return(list())
   }
 
-  # Bound untrusted work before allocating or scanning. Header/body transport
-  # limits and HTTP timeouts do not constrain CPU spent parsing a response.
-  if (nchar(value, type = "bytes") > 65536L) {
-    err_token(
-      "WWW-Authenticate response header exceeds the maximum of 65536 bytes"
-    )
-  }
-  chars <- strsplit(value, "", fixed = TRUE)[[1]]
-  separators <- integer(255L)
-  count <- 0L
-  quoted <- FALSE
-  escaped <- FALSE
-  for (i in seq_along(chars)) {
-    ch <- chars[[i]]
-    if (escaped) {
-      escaped <- FALSE
-      next
-    }
-    if (quoted && identical(ch, "\\")) {
-      escaped <- TRUE
-      next
-    }
-    if (identical(ch, '"')) {
-      quoted <- !quoted
-      next
-    }
-    if (!quoted && identical(ch, ",")) {
-      if (count == length(separators)) {
-        err_token(
-          "WWW-Authenticate response header exceeds the maximum of 256 challenge/parameter parts"
-        )
-      }
-      count <- count + 1L
-      separators[[count]] <- i
-    }
-  }
-  if (quoted) {
-    return(list())
-  }
-  separators <- separators[seq_len(count)]
-  # Slice each part once instead of copying a growing vector per character.
-  parts <- trimws(substring(
+  parts <- http_field_parts(
     value,
-    c(1L, separators + 1L),
-    c(separators - 1L, length(chars))
-  ))
-  parts <- parts[nzchar(parts)]
-
+    "WWW-Authenticate",
+    "challenge/parameter parts"
+  )
   token_pattern <- "[!#$%&'*+.^_`|~0-9A-Za-z-]+"
   challenges <- list()
   current_challenge <- NULL
@@ -1166,6 +1225,7 @@ req_with_dpop_retry <- function(
     return(finish(req_with_retry(req, idempotent = idempotent)))
   }
 
+  req <- dpop_no_redirect(req)
   url <- req[["url"]] %||% NA_character_
   request_kind <- if (is_valid_string(access_token)) "resource" else "token"
   prior_prepare_attempt <- req[["shinyOAuth_prepare_attempt"]] %||% NULL
@@ -1188,34 +1248,19 @@ req_with_dpop_retry <- function(
     if (is.function(prior_response_observer)) prior_response_observer(resp)
   }
 
-  build_prepare_attempt <- function() {
-    function(attempt_req, attempt) {
-      if (is.function(prior_prepare_attempt)) {
-        attempt_req <- prior_prepare_attempt(attempt_req, attempt)
-      }
-
-      req_add_dpop_proof(
-        attempt_req,
-        client,
-        access_token = access_token,
-        nonce = current_nonce
-      )
+  req[["shinyOAuth_prepare_attempt"]] <- function(attempt_req, attempt) {
+    if (is.function(prior_prepare_attempt)) {
+      attempt_req <- prior_prepare_attempt(attempt_req, attempt)
     }
+    req_add_dpop_proof(
+      attempt_req,
+      client,
+      access_token = access_token,
+      nonce = current_nonce
+    )
   }
 
-  req_with_proof <- req_add_dpop_proof(
-    req,
-    client,
-    access_token = access_token,
-    nonce = nonce
-  )
-  req_with_proof[["shinyOAuth_prepare_attempt"]] <- build_prepare_attempt()
-
-  resp <- req_with_retry(
-    req_with_proof,
-    idempotent = idempotent
-  )
-
+  resp <- req_with_retry(req, idempotent = idempotent)
   nonce <- resp_get_dpop_nonce(resp)
   if (is_valid_string(nonce)) {
     dpop_nonce_cache_set(client, url, nonce, request_kind = request_kind)
@@ -1239,15 +1284,7 @@ req_with_dpop_retry <- function(
 
   current_nonce <- nonce
   started_at <- as.numeric(Sys.time())
-  retry_req <- req_add_dpop_proof(
-    req,
-    client,
-    access_token = access_token,
-    nonce = nonce
-  )
-  retry_req[["shinyOAuth_prepare_attempt"]] <- build_prepare_attempt()
-
-  resp <- req_with_retry(retry_req, idempotent = idempotent)
+  resp <- req_with_retry(req, idempotent = idempotent)
 
   next_nonce <- resp_get_dpop_nonce(resp)
   if (is_valid_string(next_nonce)) {

@@ -37,7 +37,8 @@
 #'   `Sys.getenv()`. Omit it for registrations that do not use a secret.
 #'
 #'   It is required for `token_auth_style = "header"`. With `"body"` and PKCE,
-#'   an empty secret is omitted. With `"public"` (alias `"none"`), it is never
+#'   an empty secret sends only the client ID. Discovery must then advertise
+#'   `"none"`. With `"public"` (alias `"none"`), the secret is never
 #'   sent for client authentication. HMAC-signed ID token validation still
 #'   requires a non-empty secret, regardless of the client authentication method.
 #'
@@ -53,7 +54,10 @@
 #'   declarations. Explicit `scopes` must include every target's API scopes;
 #'   they are never expanded from declarations. With no targets, the default
 #'   requests no API scopes. OIDC adds `"openid"`; request further identity and
-#'   refresh-consent scopes explicitly.
+#'   refresh-consent scopes explicitly. When requesting `"offline_access"`
+#'   with OIDC, set `extra_auth_params = list(prompt = "consent")` on the
+#'   provider unless it allows offline access under other conditions. SMART
+#'   OIDC adds the prompt automatically unless configured as preauthorized.
 #'
 #' @param token_targets Optional named list for obtaining tokens for several APIs
 #'   through one login. Build entries with [oauth_token_target()] or plain named
@@ -92,7 +96,9 @@
 #'   vector of absolute URIs to request audience-restricted tokens for one or
 #'   more protected resources. Each value is sent as a repeated `resource`
 #'   parameter on the authorization request, initial token exchange, and token
-#'   refresh requests. Default is `character(0)`.
+#'   refresh requests. Default is `character(0)`. When configured, remove
+#'   `resource` from provider `extra_auth_params` and `extra_token_params`.
+#'   Defining it in both places raises a configuration error.
 #'
 #' @param claims Optional request for specific OIDC user information, beyond scopes.
 #'   Default `NULL` sends no request. Supply a list with `userinfo` and/or
@@ -198,8 +204,9 @@
 #'   patient context.
 #'
 #' @param claims_validation What to do if requested claims are missing or have
-#'   unexpected values: `"warn"` continues with a warning, `"strict"` stops
-#'   login, and `"none"` skips the check. When omitted, [oauth_client()] uses
+#'   unexpected values. `"warn"` continues with a warning, `"strict"` stops
+#'   login, refresh or [get_userinfo()], and `"none"` skips the check.
+#'   When omitted, [oauth_client()] uses
 #'   `"warn"` if `claims` includes `essential = TRUE`, `value`, or `values`
 #'   requirements, and `"none"` otherwise. Checks on `claims[["id_token"]]` require
 #'   ID token validation (`id_token_validation = TRUE` or `use_nonce = TRUE`).
@@ -216,7 +223,8 @@
 #'   requirements, such as a provider's multi-factor authentication (MFA) policy.
 #'   Use the provider's Authentication Context Class Reference (ACR) identifiers.
 #'   The validated ID token must contain a matching `acr` or login fails.
-#'   The request also sends `acr_values` as a hint to the provider.
+#'   The request also sends `acr_values` as a hint unless the ID token
+#'   claims request already specifies one or more `acr` values.
 #'   Requires `id_token_validation = TRUE` and an `issuer`.
 #'   Default `character(0)` imposes no requirement.
 #'
@@ -368,7 +376,7 @@
 #'   `mtls_require_observed_cnf = FALSE`.
 #' @param mtls_require_observed_cnf Logical, default `TRUE`. When
 #'   `mtls_certificate_bound_access_tokens = TRUE`, require `cnf[["x5t#S256"]]`
-#'   in the token response, JWT access token, or introspection and verify that
+#'   in the token response or introspection by default and verify that
 #'   it matches the configured certificate. `FALSE` allows missing confirmation
 #'   for server-enforced opaque bindings. Observed confirmation is validated;
 #'   mismatches and conflicting claims are rejected.
@@ -408,12 +416,11 @@
 #'
 #' @param dpop_require_observed_cnf Logical. When `TRUE`, shinyOAuth rejects
 #'   `token_type = "DPoP"` access tokens unless it can observe `cnf[["jkt"]]`
-#'   locally, from the token response, introspection, or optional JWT access-token
-#'   inspection. Set `options(shinyOAuth.access_token_cnf = "opaque")` to disable
-#'   access-token decoding for both DPoP and mTLS; the compatibility default
-#'   `"jwt"` inspects JWT `cnf` without treating it as signature validation.
-#'   Opaque tokens then need binding metadata in the token response or
-#'   introspection result.
+#'   in the token response or introspection by default. Access tokens stay
+#'   opaque for both DPoP and mTLS (RFC 9068 section 6). For other provider
+#'   contracts, `options(shinyOAuth.access_token_cnf = "jwt")` also counts
+#'   locally decoded `cnf` as observed. This does not verify the signature.
+#'   Keep the default when you need independent confirmation from the provider.
 #'   Default is `FALSE`.
 #'
 #' @param request_object_mode Controls how the authorization request is
@@ -917,6 +924,13 @@ OAuthClient <- api_preserve_constructor(
 #'
 #' @inheritParams OAuthClient
 #' @inheritSection OAuthClient Claims requests
+#' @param client_assertion_profile Constructor preset for JWT client authentication.
+#'   For new registrations that support RFC 10070, use `"rfc10070"`. It sets
+#'   the sole audience to the trusted, concrete HTTPS issuer and the type
+#'   to `"client-authentication+jwt"` across all endpoints. Conflicting explicit
+#'   settings are rejected. The default `"provider"` preserves endpoint-specific
+#'   defaults and overrides. Neither preset selects an authentication method
+#'   or applies to JWT authorization grants.
 #' @param ... Deprecated renamed arguments accepted temporarily for backward
 #'   compatibility.
 #'
@@ -997,7 +1011,8 @@ oauth_client <- function(
   } else {
     character()
   },
-  state_transport = c("encrypted", "reference")
+  state_transport = c("encrypted", "reference"),
+  client_assertion_profile = c("provider", "rfc10070")
 ) {
   introspect_elements <- resolve_argument_alias(
     introspection_checks,
@@ -1079,6 +1094,30 @@ oauth_client <- function(
 
   authorization_server_mode <- match.arg(authorization_server_mode)
   state_transport <- match.arg(state_transport)
+  client_assertion_profile <- match.arg(client_assertion_profile)
+  if (client_assertion_profile == "rfc10070") {
+    issuer <- provider@issuer
+    if (!oauth21_https(issuer) || grepl("[?#{}]|%7[bBdD]", issuer)) {
+      err_config("RFC 10070 client authentication requires a concrete HTTPS issuer")
+    }
+    problem <- endpoint_auth_config_problem(endpoint_auth)
+    if (!is.null(problem)) err_config(problem)
+    typ <- "client-authentication+jwt"
+    settings <- list(
+      client_assertion_audience = client_assertion_audience,
+      client_assertion_typ = if (!missing(client_assertion_typ)) client_assertion_typ
+    )
+    for (entry in c(list(settings), endpoint_auth)) {
+      if (
+        !identical(entry[["client_assertion_audience"]] %||% issuer, issuer) ||
+          !identical(entry[["client_assertion_typ"]] %||% typ, typ)
+      ) {
+        err_config("JWT assertion audience or type conflicts with the RFC 10070 preset")
+      }
+    }
+    client_assertion_audience <- issuer
+    client_assertion_typ <- typ
+  }
   response_mode_info <- resolve_auth_response_mode(
     response_mode,
     arg = "response_mode",
@@ -1208,6 +1247,15 @@ oauth_client <- function(
     claims_validation <- "warn"
   }
   claims_validation <- match.arg(claims_validation)
+  if (!is.null(claims)) {
+    problem <- provider_discovery_problem(
+      provider,
+      "claims_parameter_supported"
+    )
+    if (!is.null(problem)) {
+      warn_pkg(problem, "The provider may ignore the requested claims.")
+    }
+  }
   request_object_mode <- match.arg(request_object_mode)
   jarm_encrypted_response_alg <- jarm_encrypted_response_alg %||%
     NA_character_
@@ -1502,6 +1550,21 @@ oauth_client_validate <- function(self) {
     return("OAuthClient: provider must be an OAuthProvider object")
   }
 
+  if (
+    is_valid_string(self@provider@par_url) &&
+      !is.null(self@endpoint_auth[["par"]])
+  ) {
+    par <- resolve_endpoint_auth_method(
+      self@provider,
+      "par",
+      self@endpoint_auth[["par"]],
+      self
+    )
+    if (!is.null(par[["problem"]])) {
+      return(paste("OAuthClient: PAR", par[["problem"]]))
+    }
+  }
+
   # Require a non-empty client_id
   if (!is_valid_string(self@client_id)) {
     return("OAuthClient: client_id must be a non-empty string")
@@ -1549,23 +1612,19 @@ oauth_client_validate <- function(self) {
   }
 
   fixed_query <- oauth_callback_uri_query(self@redirect_uri)
-  fixed_parts <- strsplit(fixed_query, "&", fixed = TRUE)[[1L]]
-  fixed_keys <- tryCatch(
-    vapply(
-      fixed_parts[nzchar(fixed_parts)],
-      function(part) {
-        decode_form_member(sub("=.*$", "", part), "redirect_uri", "query name")
-      },
-      character(1)
-    ),
-    error = function(...) NULL
+  fixed <- tryCatch(
+    oauth_callback_query_pairs(fixed_query),
+    error = function(...) NULL,
+    warning = function(...) NULL
   )
-  if (is.null(fixed_keys)) {
-    return("OAuthClient: redirect_uri contains an invalid fixed query name")
+  if (is.null(fixed)) {
+    return(
+      "OAuthClient: redirect_uri contains an invalid fixed query name or value"
+    )
   }
   if (
     any(
-      fixed_keys %in%
+      names(fixed) %in%
         c(
           oauth_module_callback_query_keys,
           "response",
@@ -1738,7 +1797,18 @@ oauth_client_validate <- function(self) {
       )
     }
   } else if (identical(tok_style, "body")) {
-    # For client_secret_post (body) auth, allow secretless only with PKCE
+    # Manual PKCE providers may accept client_id alone. Discovery must
+    # advertise public authentication for that form of the request.
+    if (uses_pkce && !is_valid_string(self@client_secret)) {
+      method <- resolve_endpoint_auth_method(
+        self@provider,
+        "token",
+        client = self
+      )
+      if (!is.null(method[["problem"]])) {
+        return(paste("OAuthClient: token", method[["problem"]]))
+      }
+    }
     if (!uses_pkce && !is_valid_string(self@client_secret)) {
       return(
         "OAuthClient: client_secret is required unless using PKCE with token_auth_style = 'body'"
@@ -3307,6 +3377,18 @@ oauth_client_validate <- function(self) {
     return("OAuthClient: required_acr_values must not contain empty strings")
   }
   if (length(racr) > 0) {
+    acr <- extract_target_claims(self@claims, "id_token")[["acr"]]
+    requested <- extract_requested_claim_values(acr)
+    if (
+      length(requested) &&
+        (isTRUE(acr[["essential"]]) ||
+          identical(self@claims_validation, "strict")) &&
+        !any(racr %in% unlist(requested, use.names = FALSE))
+    ) {
+      return(
+        "OAuthClient: required_acr_values conflicts with the requested acr claim"
+      )
+    }
     # acr enforcement requires an OIDC-capable provider (issuer + id_token_validation)
     if (!is_valid_string(self@provider@issuer)) {
       return(

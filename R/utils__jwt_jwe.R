@@ -370,6 +370,8 @@ jwk_is_compatible_with_jwe_alg <- function(jwk, alg) {
 #' @param kid Optional key id used to select one provider encryption key.
 #' @param pins Optional character vector of JWK thumbprints (base64url, RFC 7638)
 #'   to restrict recipient keys to.
+#' @param shared_signatures Whether the client also verifies RSA signatures
+#'   using this provider key set.
 #' @return Filtered list of candidate JWK objects.
 #' @keywords internal
 #' @noRd
@@ -377,9 +379,32 @@ select_candidate_jwks_for_encryption <- function(
   jwks_or_keys,
   alg,
   kid = NULL,
-  pins = NULL
+  pins = NULL,
+  shared_signatures = FALSE
 ) {
-  keys <- normalize_request_object_encryption_jwks(jwks_or_keys)
+  keys <- bind_jwks_rsa_algorithms(normalize_request_object_encryption_jwks(
+    jwks_or_keys
+  ))
+  keys <- Filter(function(key) jwk_is_compatible_with_jwe_alg(key, alg), keys)
+  if (shared_signatures) {
+    # Reserve unlabelled material eligible for verification for signatures,
+    # including aliases with separate key IDs or usage restrictions.
+    signing <- Filter(
+      function(key) {
+        identical(key[["kty"]], "RSA") && is.null(key[["alg"]])
+      },
+      select_candidate_jwks(keys)
+    )
+    if (length(signing)) {
+      reserved <- vapply(signing, compute_jwk_thumbprint, character(1))
+      keys <- Filter(
+        function(key) {
+          !is.null(key[["alg"]]) || !compute_jwk_thumbprint(key) %in% reserved
+        },
+        keys
+      )
+    }
+  }
 
   if (!is.null(pins) && length(pins) > 0L) {
     pins <- unique(as.character(pins))
@@ -452,13 +477,6 @@ select_candidate_jwks_for_encryption <- function(
       keys
     )
   }
-
-  keys <- Filter(
-    function(key) {
-      jwk_is_compatible_with_jwe_alg(key, alg)
-    },
-    keys
-  )
 
   Filter(
     function(key) {
@@ -638,7 +656,9 @@ resolve_authorization_request_encryption_public_key <- function(
     pin_mode = client@provider@jwks_pin_mode,
     provider = client@provider
   )
+  shared_signatures <- length(client_rsa_signature_algorithms(client)) > 0L
   candidates <- select_candidate_jwks_for_encryption(
+    shared_signatures = shared_signatures,
     jwks_or_keys = jwks,
     alg = alg,
     kid = kid,
@@ -656,6 +676,7 @@ resolve_authorization_request_encryption_public_key <- function(
     if (!is.null(refreshed)) {
       candidates <- select_candidate_jwks_for_encryption(
         refreshed,
+        shared_signatures = shared_signatures,
         alg = alg,
         kid = kid,
         pins = client@provider@jwks_pins

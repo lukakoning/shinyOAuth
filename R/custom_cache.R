@@ -40,8 +40,12 @@
 #' including those in
 #' [cachem::cache_disk()], can let two workers consume the same state.
 #' See the [deployment guidance](https://lukakoning.github.io/shinyOAuth/articles/usage.html#multiple-r-processes).
-#' For the `form_post` and `form_post.jwt` callback bridges, also implement
+#' For GET and POST callback bridges, including [oauth_ui()], also implement
 #' `set_if_absent` to reserve callback slots without replacing pending responses.
+#' For shared deployments, also supply `take_if_equal` to prevent an old
+#' callback from removing a newer response that reused its slot. Without it,
+#' the bridge can only try to restore a concurrent replacement if the slot
+#' is still empty.
 #'
 #' The backend preserves stored R values and enforces access controls, expiry
 #' and atomic consumption. Pending login records are encrypted. An upgrade can
@@ -126,8 +130,14 @@
 #'   backend can be serialized and used in another R process. Applies when the
 #'   cache is used as `jwks_cache`; see the worker-safety requirements above.
 #'
+#' @param take_if_equal Optional function(key, expected, missing = NULL).
+#'   Atomically compare the stored value with `expected` and remove and
+#'   return it only on an exact match. If absent or different, leave the
+#'   slot unchanged and return `missing`. For example, use a conditional SQL
+#'   delete with a returning clause. This complements `take` for callbacks.
+#'
 #' @return An R6 object exposing cachem-like `[["get"]]/[["set"]]/[["remove"]]/[["info"]]` methods
-#'   and the optional `[["take"]]` and `[["set_if_absent"]]` atomic methods.
+#'   and optional atomic methods `take`, `set_if_absent` and `take_if_equal`.
 #'
 #' @example inst/examples/custom_cache.R
 #'
@@ -139,8 +149,12 @@ custom_cache <- function(
   take = NULL,
   info = NULL,
   set_if_absent = NULL,
-  worker_safe = FALSE
+  worker_safe = FALSE,
+  take_if_equal = NULL
 ) {
+  if (!is.null(take_if_equal) && !is.function(take_if_equal)) {
+    err_input("custom_cache: take_if_equal must be a function")
+  }
   if (!is.logical(worker_safe) || length(worker_safe) != 1L || is.na(worker_safe)) {
     err_input("custom_cache: worker_safe must be TRUE or FALSE")
   }
@@ -189,6 +203,7 @@ custom_cache <- function(
       # provided; remains NULL otherwise.  Duck-typing check
       # is.function(store[["take"]]) naturally returns TRUE/FALSE.
       take = NULL,
+      take_if_equal = NULL,
       set_if_absent = NULL,
       initialize = function(
         .get,
@@ -197,9 +212,11 @@ custom_cache <- function(
         .take,
         .info,
         .set_if_absent,
-        .worker_safe
+        .worker_safe,
+        .take_if_equal
       ) {
         self[["worker_safe"]] <- .worker_safe
+        self[["take_if_equal"]] <- .take_if_equal
         private[[".get"]] <- .get
         private[[".set"]] <- .set
         private[[".remove"]] <- .remove
@@ -244,5 +261,14 @@ custom_cache <- function(
     )
   )
 
-  CacheCls[["new"]](get, set, remove, take, info, set_if_absent, worker_safe)
+  CacheCls[["new"]](
+    get,
+    set,
+    remove,
+    take,
+    info,
+    set_if_absent,
+    worker_safe,
+    take_if_equal
+  )
 }

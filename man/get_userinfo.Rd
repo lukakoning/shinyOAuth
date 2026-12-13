@@ -45,6 +45,10 @@ For OIDC, shinyOAuth checks that the returned profile belongs to the validated
 login. A raw access-token string cannot provide that identity check.
 
 \code{userinfo_required = FALSE} disables automatic profile retrieval.
+Manual retrieval applies the same \code{claims_validation} policy as login and
+refresh. For example, if the client requires \code{email_verified = TRUE} and
+uses \code{"strict"}, reloading a profile that no longer meets that requirement
+raises a UserInfo error.
 }
 \section{Advanced response validation}{
 
@@ -66,28 +70,32 @@ for those configurations.
 }
 
 \examples{
-# get_userinfo(), introspect_token(), and refresh_token() are typically
-# called by oauth_module_server() according to your provider/client and
-# module settings, rather than directly by application code. The module
-# also calls revoke_token() during logout when the provider supports it.
-# These helpers are exported for custom login flows, on-demand profile or
-# token checks, and applications that manage token lifetime themselves.
-#
-# The examples below require a real token from a completed login.
-# Inside a reactive expression in server(), after creating auth with
-# oauth_module_server() and confirming auth[["authenticated"]]:
+# In server(), let the module replace and revoke the tokens it owns.
+# Each button triggers a separate action.
 if (interactive()) {
-  token <- auth[["token"]]
-  user_info <- get_userinfo(client, token)
+  shiny::observeEvent(input[["profile"]], {
+    shiny::req(auth[["authenticated"]])
+    user_info <- get_userinfo(client, auth[["token"]])
+  })
+  shiny::observeEvent(input[["renew"]], {
+    connection <- shiny::req(auth[["connection"]]())
+    connection[["refresh"]]()
+  })
+  shiny::observeEvent(input[["sign_out"]], auth[["logout"]]())
+}
 
+# Outside the module, use these helpers only for tokens your code manages.
+if (interactive()) {
   # Requires an introspection endpoint. NA means activity is unknown.
-  result <- introspect_token(client, token)
+  result <- introspect_token(client, my_token)
   isTRUE(result[["active"]])
 
-  # Returns replacement credentials using the refresh token.
-  token <- refresh_token(client, token)
+  # When refreshing, keep the replacement, including any rotated refresh token.
+  my_token <- refresh_token(client, my_token)
+}
 
-  # Requires a revocation endpoint to invalidate the token at the provider.
-  result <- revoke_token(client, token, token_kind = "refresh")
+# Call this separately when the user disconnects.
+disconnect <- function(client, my_token) {
+  revoke_token(client, my_token, token_kind = "refresh")
 }
 }

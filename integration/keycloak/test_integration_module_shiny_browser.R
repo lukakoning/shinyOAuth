@@ -108,9 +108,9 @@ testthat::test_that("Shiny module E2E in headless browser against Keycloak", {
     ))
   }
 
-  provider <- shinyOAuth::oauth_provider_keycloak(
-    base_url = "http://localhost:8080",
-    realm = "shinyoauth"
+  provider <- make_provider_for_issuer(
+    name = "keycloak-shinyoauth",
+    use_par = TRUE
   )
 
   client <- shinyOAuth::oauth_client(
@@ -136,6 +136,7 @@ testthat::test_that("Shiny module E2E in headless browser against Keycloak", {
   )
 
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     auth <- shinyOAuth::oauth_module_server("auth", client)
 
     shiny::observeEvent(input[["login_btn"]], ignoreInit = TRUE, {
@@ -356,6 +357,7 @@ testthat::test_that("Shiny module E2E with introspect=TRUE succeeds", {
     shiny::verbatimTextOutput("auth_state")
   )
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     auth <- shinyOAuth::oauth_module_server("auth", client)
     output[["auth_state"]] <- shiny::renderText({
       paste(

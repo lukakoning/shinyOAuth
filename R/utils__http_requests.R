@@ -207,9 +207,7 @@ add_req_defaults <- function(
 #' @keywords internal
 #' @noRd
 apply_direct_client_auth <- function(req, params, client, context) {
-  tas <- normalize_token_auth_style(
-    client@provider@token_auth_style %||% "header"
-  )
+  tas <- effective_client_auth_style(client)
 
   if (identical(tas, "header")) {
     encoded_client_id <- encode_client_secret_basic_credential(
@@ -223,11 +221,7 @@ apply_direct_client_auth <- function(req, params, client, context) {
   } else if (identical(tas, "body")) {
     params[["client_id"]] <- params[["client_id"]] %||%
       client@client_id
-    # client_secret_post can omit client_secret for PKCE/public-like flows,
-    # but it still sends the secret when one is configured.
-    if (is_valid_string(client@client_secret)) {
-      params[["client_secret"]] <- client@client_secret
-    }
+    params[["client_secret"]] <- client@client_secret
   } else if (identical(tas, "public")) {
     params[["client_id"]] <- params[["client_id"]] %||%
       client@client_id

@@ -30,7 +30,9 @@ token_target_default_scopes <- function(targets, provider) {
   scopes <- unique(unlist(scopes, use.names = FALSE)) %||% character()
   scopes <- ensure_openid_scope(scopes, provider, warn = FALSE)
   if (!authorization_scopes_bounded(scopes)) {
-    err_config("Token target authorizations allow at most 128 distinct scopes and 8192 scope bytes in total")
+    err_config(
+      "Token target authorizations allow at most 128 distinct scopes and 8192 scope bytes in total"
+    )
   }
   scopes
 }
@@ -43,10 +45,12 @@ token_target_name <- function(client, target = NULL) {
     return(NULL)
   }
   target <- target %||% client@token_target_default
-  if (!is_valid_string(target) || !target %in% names(client@token_targets)) {
+  targets <- names(client@token_targets)
+  index <- if (is_valid_string(target)) match(target, targets) else NA_integer_
+  if (is.na(index)) {
     connection_access_error("unknown_target")
   }
-  target
+  targets[[index]]
 }
 
 token_target_prefix <- function(resource) paste0(resource, "/")
@@ -757,7 +761,7 @@ token_target_select <- function(record, target = NULL) {
   } else {
     NA_character_
   }
-  if (!identical(target, client@token_target_default)) {
+  if (!identical(target, token_target_name(client))) {
     record[["token"]] <- record[["targets"]][["tokens"]][[target]]
   }
   record[["target_scopes"]] <- normalize_scope_tokens(
@@ -800,7 +804,7 @@ token_target_commit <- function(client, primary, bundle, fresh, request) {
   )
   bundle[["limits"]] <- validate_token_target_limits(client, bundle[["limits"]])
   refresh <- fresh@refresh_token
-  if (identical(target, client@token_target_default)) {
+  if (identical(target, token_target_name(client))) {
     primary <- fresh
   } else {
     fresh@refresh_token <- NA_character_

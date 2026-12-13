@@ -130,6 +130,10 @@ fetch_authorization_server_metadata <- function(issuer, tls_minimum = NULL) {
   last_response <- NULL
   last_error_message <- NULL
   for (target in targets) {
+    .discover_require_https(
+      target[["url"]],
+      "Authorization server metadata URL"
+    )
     if (!is_ok_host(target[["url"]])) {
       err_config("Authorization server metadata host or scheme is not allowed")
     }
@@ -166,12 +170,12 @@ fetch_authorization_server_metadata <- function(issuer, tls_minimum = NULL) {
       next
     }
 
-    if (httr2::resp_is_error(resp)) {
+    if (httr2::resp_status(resp) != 200L) {
       last_response <- resp
       next
     }
 
-    # Once a metadata endpoint returns 2xx, fail closed on body/JSON
+    # Once a metadata endpoint returns 200, fail closed on body/JSON
     # validation errors. A valid generic OAuth metadata document may omit the
     # optional jwks_uri, however, so continue to OIDC-compatible locations in
     # that one case.
@@ -308,6 +312,10 @@ fetch_jwks <- function(
   now <- as.numeric(Sys.time())
   issuer_match <- provider_issuer_match(provider)
   jwks_uri_override <- provider_jwks_uri(provider)
+  if (!is_valid_string(jwks_uri_override)) {
+    # A cached key set also depends on the transport used for discovery.
+    .discover_require_https(issuer, "Authorization server metadata issuer")
+  }
 
   # Extract host-policy from provider (if available)
   host_match <- FALSE
@@ -340,47 +348,23 @@ fetch_jwks <- function(
     ) {
       return(FALSE)
     }
-    if (
-      is.character(cached_jwks_uri) &&
-        length(cached_jwks_uri) == 1L &&
-        !is.na(cached_jwks_uri) &&
-        nzchar(cached_jwks_uri)
-    ) {
-      global_ok <- try(is_ok_host(cached_jwks_uri), silent = TRUE)
-      if (!isTRUE(global_ok)) {
-        return(FALSE)
-      }
-
-      host_ok <- try(
+    # A hostname alone cannot establish how the keys were fetched.
+    if (!is_valid_string(cached_jwks_uri)) {
+      return(FALSE)
+    }
+    valid <- try(
+      {
+        .discover_require_https(cached_jwks_uri, "JWKS URI")
         validate_jwks_host_matches_issuer(
           issuer,
           cached_jwks_uri,
           provider = provider
-        ),
-        silent = TRUE
-      )
-      return(!inherits(host_ok, "try-error"))
-    }
-
-    cached_jwks_host <- entry[["jwks_uri_host"]] %||% NULL
-    if (
-      is.character(cached_jwks_host) &&
-        length(cached_jwks_host) == 1L &&
-        !is.na(cached_jwks_host) &&
-        nzchar(cached_jwks_host)
-    ) {
-      host_ok <- try(
-        validate_jwks_host_matches_issuer(
-          issuer,
-          paste0("https://", cached_jwks_host, "/jwks"),
-          provider = provider
-        ),
-        silent = TRUE
-      )
-      return(!inherits(host_ok, "try-error"))
-    }
-
-    FALSE
+        )
+        is_ok_host(cached_jwks_uri)
+      },
+      silent = TRUE
+    )
+    isTRUE(valid)
   }
 
   # Both the backend's lifetime and the provider's HTTP freshness must permit
@@ -488,6 +472,7 @@ fetch_jwks <- function(
       "i" = "See `?is_ok_host` to configure allowed hosts"
     ))
   }
+  .discover_require_https(jwks_uri, "JWKS URI")
   validate_jwks_host_matches_issuer(issuer, jwks_uri, provider = provider)
   # Capture the JWKS host so we can store both the original URI and host for
   # defense-in-depth re-validation on cache reads.
@@ -554,11 +539,15 @@ fetch_jwks <- function(
 # Apply origin freshness to cached public key material (RFC 9111). A full fetch
 # revalidates stale/no-cache entries; no conditional-cache support is required.
 jwks_http_freshness <- function(resp, requested_at, received_at) {
-  directives <- trimws(strsplit(
-    tolower(httr2::resp_header(resp, "cache-control") %||% ""),
-    ",",
-    fixed = TRUE
-  )[[1]])
+  lines <- httr2::resp_headers(resp, "^cache-control$")
+  directives <- http_field_parts(
+    tolower(paste(unlist(lines, use.names = FALSE), collapse = ", ")),
+    "Cache-Control",
+    "directives"
+  )
+  if (is.null(directives)) {
+    return(list(store = FALSE, fresh_until = received_at))
+  }
   names <- trimws(sub("=.*$", "", directives))
   store <- !("no-store" %in% names)
   if (!store || "no-cache" %in% names) {
@@ -924,8 +913,18 @@ normalize_jwks_host_pin <- function(value, fail = err_config) {
   }
   host <- tolower(trimws(value))
   if (grepl("^https?://", host)) {
-    host <- parse_url_host(host, "jwks_host_allow_only")
-  } else if (!grepl("^[A-Za-z0-9.-]+$", host)) {
+    host <- tryCatch(
+      parse_url_host(host, "jwks_host_allow_only"),
+      error = function(...) invalid()
+    )
+  }
+  if (grepl(":", host, fixed = TRUE)) {
+    return(tryCatch(
+      normalize_mtls_registration_ipv6_literal(host),
+      error = function(...) invalid()
+    ))
+  }
+  if (!grepl("^[A-Za-z0-9.-]+$", host)) {
     invalid()
   }
   host <- sub("\\.$", "", host)
@@ -980,6 +979,9 @@ validate_jwks_host_matches_issuer <- function(
   # If a pinned host is configured, enforce exact match to it
   if (!is.na(pinned_host)) {
     ph <- pinned_host
+    if (grepl(":", jwks_host, fixed = TRUE)) {
+      jwks_host <- normalize_jwks_host_pin(jwks_host)
+    }
     if (!identical(jwks_host, ph)) {
       err_config(c(
         "x" = "jwks_uri host must equal configured jwks_host_allow_only",

@@ -628,6 +628,8 @@ local_test_options <- function(.local_envir = parent.frame()) {
     list(
       shinyOAuth.skip_browser_token = TRUE,
       shinyOAuth.allow_insecure_oidc_loopback = TRUE,
+      # This realm issues JWTs. Its DPoP and mTLS tests check token bindings.
+      shinyOAuth.access_token_cnf = "jwt",
       shinyOAuth.expose_error_body = FALSE,
       shinyOAuth.timeout = 10
     ),
@@ -1300,6 +1302,19 @@ make_provider_for_issuer <- function(
     jarm_tolerate_duplicate_top_level_iss = jarm_tolerate_duplicate_top_level_iss,
     ...
   )
+  # The test realm registers public PKCE clients in realm-shinyoauth.json.
+  # Keycloak omits their "none" method from its discovery document. Add only
+  # that known registration to the local fixture, preserving the other methods.
+  if (issuer %in% c(get_issuer(), get_https_issuer())) {
+    auth <- prov@endpoint_auth_metadata
+    for (endpoint in c("token", "revocation")) {
+      auth[[endpoint]][["methods"]] <- union(
+        auth[[endpoint]][["methods"]],
+        "none"
+      )
+    }
+    prov@endpoint_auth_metadata <- auth
+  }
   if (!isTRUE(use_par)) {
     prov@par_url <- NA_character_
   }
@@ -1329,19 +1344,16 @@ make_mtls_provider <- function(
   use_par = FALSE,
   ...
 ) {
-  prov <- shinyOAuth::oauth_provider_oidc_discover(
+  make_provider_for_issuer(
     issuer = get_https_issuer(),
+    use_par = use_par,
+    jarm_tolerate_duplicate_top_level_iss = FALSE,
     token_auth_style = token_auth_style,
     allowed_token_types = allowed_token_types,
     id_token_required = TRUE,
     id_token_validation = TRUE,
     ...
   )
-
-  if (!isTRUE(use_par)) {
-    prov@par_url <- NA_character_
-  }
-  prov
 }
 
 make_dpop_private_key <- function() {
@@ -2282,6 +2294,25 @@ expect_state_store_entry_consumed <- function(client, state_ref, info = NULL) {
   )
 
   invisible(NULL)
+}
+
+# A failed exchange can clear the browser binding. Restore the headless
+# binding so replay reaches the state check instead of waiting for a cookie.
+expect_consumed_callback_rejected <- function(values, session, query) {
+  values[["error"]] <- NULL
+  values[["error_description"]] <- NULL
+  values[["error_uri"]] <- NULL
+  values[["browser_token"]] <- "__SKIPPED__"
+
+  values[[".process_query"]](query)
+  session[["flushReact"]]()
+
+  testthat::expect_identical(values[["error"]], "invalid_state")
+  testthat::expect_match(
+    values[["error_description"]] %||% "",
+    "state",
+    ignore.case = TRUE
+  )
 }
 
 #' Expect a specific number of pending state-store entries

@@ -28,6 +28,7 @@ make_login_csrf_browser_app <- function(client, title, module_id = "auth") {
   )
 
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     auth <- shinyOAuth::oauth_module_server(
       module_id,
       client,

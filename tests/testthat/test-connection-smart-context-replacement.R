@@ -40,7 +40,7 @@ test_that("SMART replacements retain context policy and acquire a new encounter"
     }
     # An initial provider can narrow the API grant. Later code responses must
     # respect the replacement request, including deliberate API narrowing.
-    if (code && !"patient/Patient.rs" %in% requested) {
+    if ((code || is.null(body[["scope"]])) && !"patient/Patient.rs" %in% requested) {
       scopes <- intersect(requested, c("patient/Patient.r", "offline_access"))
     }
     response <- list(
@@ -130,6 +130,7 @@ test_that("SMART replacements retain context policy and acquire a new encounter"
             ))
             expect_null(values[["error"]])
             check_replacement(values[["token"]])
+            expect_true(values[["connection"]]()[["refresh"]]())
             values[["reauthorize"]]()
             values[["browser_token"]] <- browser
             expect_setequal(
@@ -177,6 +178,7 @@ test_that("SMART replacements retain context policy and acquire a new encounter"
               },
               controller[["records"]]()
             )[[1L]]
+            expect_true(connection(row[["stored"]][["id"]])[["refresh"]]())
             controller[["reauthorize"]](row[["stored"]][["id"]])
             expect_setequal(
               hooks[["prepare"]]()[["requested_scopes"]],

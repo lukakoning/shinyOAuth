@@ -162,6 +162,17 @@ oauth_connections <- function(
   )
   routes <- lapply(clients, function(client) {
     if (
+      !token_targets_configured(client) &&
+        !authorization_scopes_bounded(
+          effective_client_scopes(client, warn = FALSE),
+          client
+        )
+    ) {
+      err_config(
+        "Requested scopes exceed the managed authorization scope limit"
+      )
+    }
+    if (
       identical(callback_policy, "distinct_routes") &&
         length(clients) > 1L &&
         !identical(client@authorization_server_mode, "multi_redirect_uri")
@@ -333,12 +344,17 @@ connection_manager_subscribe <- function(manager, owner) {
     # module that first subscribes; the last subscriber releases it below.
     entry[["signal"]] <- shiny::withReactiveDomain(NULL, shiny::reactiveVal(0))
     entry[["subscribers"]] <- 0L
+    entry[["login_generation"]] <- 0
     signals[[owner]] <- entry
   }
   entry[["subscribers"]] <- entry[["subscribers"]] + 1L
   subscribed <- TRUE
   list(
     changed = entry[["signal"]],
+    login_generation = function() entry[["login_generation"]],
+    cancel_logins = function() {
+      entry[["login_generation"]] <- entry[["login_generation"]] + 1
+    },
     release = function() {
       if (subscribed) {
         subscribed <<- FALSE
@@ -402,8 +418,7 @@ connection_manager_revoke <- function(
     if (!which %in% kinds) {
       return("not_attempted")
     }
-    remaining <- deadline - as.numeric(Sys.time())
-    if (remaining <= 0) {
+    if (deadline - as.numeric(Sys.time()) < 0.001) {
       return("not_attempted")
     }
     keys <- connection_credential_keys(manager, client, token)
@@ -416,6 +431,12 @@ connection_manager_revoke <- function(
     }
     on.exit(release(), add = TRUE)
     settings <- capture_async_options()
+    # Reservation and option capture consume the same logout budget. A timeout
+    # below one millisecond would select the HTTP helper's default instead.
+    remaining <- deadline - as.numeric(Sys.time())
+    if (remaining < 0.001) {
+      return("not_attempted")
+    }
     settings[["shinyOAuth.timeout"]] <- min(2, remaining)
     settings[["shinyOAuth.retry_max_tries"]] <- 1L
     tryCatch(
@@ -566,7 +587,21 @@ connection_manager_controller <- function(
   }
   launch_queue <- new.env(parent = emptyenv())
   reauthorization_queue <- new.env(parent = emptyenv())
+  # Other sessions for this owner may disconnect while this session waits
+  # for the browser. Discard its queued parameters before the next login.
+  queued_generation <- subscription[["login_generation"]]()
+  login_generation <- function() {
+    current <- subscription[["login_generation"]]()
+    if (!identical(queued_generation, current)) {
+      for (queue in list(launch_queue, reauthorization_queue)) {
+        rm(list = ls(queue, all.names = TRUE), envir = queue)
+      }
+      queued_generation <<- current
+    }
+    current
+  }
   resume_launch <- function(id) {
+    login_generation()
     verified <- guard(touch = TRUE)
     if (!is_valid_string(id) || !grepl("^[A-Za-z0-9_-]{32}$", id)) {
       err_input("Invalid SMART continuation")
@@ -624,25 +659,35 @@ connection_manager_controller <- function(
     authorization_context_json(context)
     context
   }
-  prepare <- function(client_name) {
+  prepare <- function(client_name, replacement_context = NULL) {
+    login_generation()
     verified <- guard(touch = TRUE)
     client <- client_for(client_name, check = FALSE)
     fingerprint <- check_client_fingerprint(client_name, client)
     prune_pending()
+    queued <- reauthorization_queue[[client_name]]
+    if (!is.null(queued)) {
+      if (!is.null(replacement_context) && validate(queued)) {
+        err_token("A replacement for this client is already pending")
+      }
+      rm(list = client_name, envir = reauthorization_queue)
+      if (is.null(replacement_context)) {
+        if (!validate(queued)) {
+          err_token("Pending replacement is unavailable")
+        }
+        return(queued)
+      }
+    }
     if (length(state[["pending"]]) >= 1000L) {
       err_token("Pending connection capacity reached")
     }
-    replacement <- reauthorization_queue[[client_name]]
-    context <- make_context(
-      client_name,
-      verified,
-      replacement,
-      client = client,
-      fingerprint = fingerprint
-    )
-    if (!is.null(replacement)) {
-      rm(list = client_name, envir = reauthorization_queue)
-    }
+    context <- replacement_context %||%
+      make_context(
+        client_name,
+        verified,
+        client = client,
+        fingerprint = fingerprint
+      )
     launch_entry <- NULL
     if (identical(client@smart[["launch"]], "ehr")) {
       launch_entry <- launch_queue[[client_name]]
@@ -941,6 +986,29 @@ connection_manager_controller <- function(
       clients
     )
   }
+  #' Apply current shared refresh deadlines to a cached lifecycle summary
+  #'
+  #' Cooldowns can change without changes to the record itself.
+  #' @param entry Cached record with credential digests.
+  #' @return Lifecycle summary with the earliest permitted automatic refresh.
+  #' @keywords internal
+  #' @noRd
+  paced_summary <- function(entry) {
+    summary <- entry[["summary"]]
+    credential <- entry[["keys"]][["refresh"]]
+    if (is_valid_string(credential)) {
+      target <- token_target_name(client_for(
+        summary[["stored"]][["client"]],
+        check = FALSE
+      ))
+      key <- paste0(credential, if (!is.null(target)) paste0(":", target))
+      summary[["refresh_not_before"]] <- max(
+        next_refresh[[key]] %||% 0,
+        next_refresh[[paste0("retry-after:", credential)]] %||% 0
+      )
+    }
+    summary
+  }
   poll <- function() {
     guard()
     prune_records()
@@ -986,7 +1054,7 @@ connection_manager_controller <- function(
               logical(1)
             ))
         ) {
-          return(cached[["summary"]])
+          return(paced_summary(cached))
         }
         stored <- store[["read"]](owner[["id"]], id)
         if (is.null(stored)) {
@@ -1031,7 +1099,7 @@ connection_manager_controller <- function(
             tracked[["secondary_access"]]
           }
         )
-        summary
+        paced_summary(cache[[id]])
       })
     )
   }
@@ -1099,6 +1167,7 @@ connection_manager_controller <- function(
       }
     }
     record <- read(id, touch)
+    id <- record[["stored"]][["id"]]
     target <- token_target_name(record[["client"]], target)
     if (!is.null(target) && identical(record[["status"]], "refreshing")) {
       return(acquire(
@@ -1159,24 +1228,15 @@ connection_manager_controller <- function(
     # After explicit narrowing, automatic calls retain the accepted grant.
     explicit_scopes <- scopes
     accepted_extra_scopes <- NULL
-    if (
-      is.null(target) &&
-        is.null(scopes) &&
-        isTRUE(record[["refresh_scope_narrowed"]])
-    ) {
-      accepted_extra_scopes <- authorization_extra_scopes(
+    if (is.null(target) && is.null(scopes)) {
+      policy <- automatic_refresh_policy(
         record[["client"]],
-        record[["token"]]
+        record[["token"]],
+        isTRUE(record[["refresh_scope_narrowed"]]),
+        record[["authorization_scopes"]]
       )
-      scopes <- if (client_uses_smart_scopes(record[["client"]])) {
-        authorization_retained_scopes(
-          record[["client"]],
-          record[["token"]],
-          record[["authorization_scopes"]]
-        )
-      } else {
-        setdiff(record[["token"]]@granted_scopes, accepted_extra_scopes)
-      }
+      scopes <- policy[["scopes"]]
+      accepted_extra_scopes <- policy[["extra"]]
     }
     target_request <- if (!is.null(target)) {
       token_target_refresh_request(
@@ -1306,7 +1366,10 @@ connection_manager_controller <- function(
             err_token("Connection owner is unavailable")
           }
           client_name <- claim[["client"]]
-          fingerprint <- check_client_fingerprint(client_name, record[["client"]])
+          fingerprint <- check_client_fingerprint(
+            client_name,
+            record[["client"]]
+          )
           if (
             connection_credential_unusable(manager, list(refresh = credential))
           ) {
@@ -1473,6 +1536,7 @@ connection_manager_controller <- function(
     reuse_cached = NULL
   ) {
     record <- read(id)
+    id <- record[["stored"]][["id"]]
     target <- token_target_name(record[["client"]], target)
     if (identical(record[["status"]], "refreshing")) {
       for (key in ls(state[["credential_flights"]], all.names = TRUE)) {
@@ -1650,6 +1714,7 @@ connection_manager_controller <- function(
   disconnect <- function(id, revoke = TRUE) {
     connection_manager_flag(revoke, "revoke")
     record <- read(id, touch = TRUE)[["stored"]]
+    id <- record[["id"]]
     changed <- store[["disconnect"]](owner[["id"]], id, record[["revision"]])
     if (is.null(changed)) {
       err_token("Connection changed before disconnect")
@@ -1659,16 +1724,13 @@ connection_manager_controller <- function(
     cleanup_records(list(changed[["previous"]]), revoke)[[1L]]
   }
   cancel_owner_pending <- function() {
+    subscription[["cancel_logins"]]()
+    login_generation()
     for (id in ls(state[["launches"]], all.names = TRUE)) {
       if (identical(state[["launches"]][[id]][["owner"]], owner[["id"]])) {
         rm(list = id, envir = state[["launches"]])
       }
     }
-    rm(list = ls(launch_queue, all.names = TRUE), envir = launch_queue)
-    rm(
-      list = ls(reauthorization_queue, all.names = TRUE),
-      envir = reauthorization_queue
-    )
     for (id in ls(state[["pending"]], all.names = TRUE)) {
       pending <- state[["pending"]][[id]]
       if (identical(pending[["initiating_owner"]], owner[["id"]])) {
@@ -1677,7 +1739,9 @@ connection_manager_controller <- function(
     }
   }
   reauthorize <- function(id) {
+    login_generation()
     record <- read(id, touch = TRUE)
+    id <- record[["stored"]][["id"]]
     client_name <- record[["stored"]][["client"]]
     if (identical(record[["client"]]@smart[["launch"]], "ehr")) {
       err_config("Start a fresh EHR launch to reconnect this authorization")
@@ -1726,8 +1790,21 @@ connection_manager_controller <- function(
       extra_scopes = extra_scopes,
       context = context
     )
+    # Hold both slots while waiting for the browser. The process-local store
+    # releases its reservation on cancellation or immediately before create().
+    prepare(client_name, context)
+    committed <- FALSE
+    on.exit(if (!committed) cancel(context), add = TRUE)
+    if (is.function(store[["reserve"]])) {
+      transaction <- context[["transaction"]]
+      state[["pending"]][[transaction]][["release"]] <- store[["reserve"]](
+        transaction,
+        context[["expires_at"]]
+      )
+    }
     disconnect(id, revoke = FALSE)
-    reauthorization_queue[[client_name]] <- replacement
+    reauthorization_queue[[client_name]] <- context
+    committed <- TRUE
     client_name
   }
   disconnect_all <- function(revoke = TRUE) {
@@ -1759,6 +1836,9 @@ connection_manager_controller <- function(
     ended <<- TRUE
     active <<- FALSE
     on.exit(subscription[["release"]](), add = TRUE)
+    for (queued in as.list(reauthorization_queue)) {
+      cancel(queued)
+    }
     rm(list = ls(launch_queue, all.names = TRUE), envir = launch_queue)
     rm(
       list = ls(reauthorization_queue, all.names = TRUE),
@@ -1775,6 +1855,7 @@ connection_manager_controller <- function(
   hooks <- function(client_name) {
     client_for(client_name)
     list(
+      login_generation = login_generation,
       prepare = function() prepare(client_name),
       prepared = if (identical(manager[["callback_policy"]], "shared_routes")) {
         function(prepared, context) {

@@ -33,20 +33,7 @@ test_that("managed replacement supports complete scope budgets in external state
       ),
       token_target_default = "api1"
     )
-    memory <- cachem::cache_mem()
-    client@state_store <- custom_cache(
-      get = function(key, missing = NULL) {
-        memory[["get"]](key, missing = missing)
-      },
-      set = function(key, value) memory[["set"]](key, value),
-      remove = function(key) memory[["remove"]](key),
-      info = function() list(max_age = 300),
-      take = function(key, missing = NULL) {
-        value <- memory[["get"]](key, missing = missing)
-        memory[["remove"]](key)
-        value
-      }
-    )
+    client@state_store <- form_post_test_atomic_cache(cachem::cache_mem())
     calls <- 0L
     local_mocked_bindings(
       revoke_token = function(...) invisible(NULL),

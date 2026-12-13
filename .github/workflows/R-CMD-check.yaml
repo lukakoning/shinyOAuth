@@ -17,7 +17,7 @@ jobs:
   R-CMD-check:
     runs-on: ${{ matrix.config.os }}
 
-    name: ${{ matrix.config.os }} (${{ matrix.config.r }}, ${{ matrix.config.testthat || 'current testthat' }}, ${{ matrix.config.openssl || 'current openssl' }}, ${{ matrix.config.cran && 'CRAN tests' || 'full tests' }})
+    name: ${{ matrix.config.os }} (${{ matrix.config.r }}, ${{ matrix.config.testthat || 'current testthat' }}, ${{ matrix.config.openssl || 'current openssl' }}, ${{ matrix.config.cran && 'CRAN tests' || matrix.config.httr2 && 'httr2 secret headers' || 'full tests' }})
 
     strategy:
       fail-fast: false
@@ -27,6 +27,8 @@ jobs:
           - {os: windows-latest, r: 'release'}
           - {os: ubuntu-latest,   r: 'devel', http-user-agent: 'release'}
           - {os: ubuntu-latest,   r: 'release'}
+          # Pin the secret-header API until a released httr2 exports it.
+          - {os: ubuntu-latest, r: 'release', httr2: 'r-lib/httr2@ee2888c280f73a8c2f553ca99758db892e95c604'}
           # Also exercise the smaller test suite used by CRAN.
           - {os: ubuntu-latest,   r: 'release', cran: true}
           - {os: ubuntu-latest,   r: 'oldrel-1'}
@@ -71,7 +73,14 @@ jobs:
             ${{ matrix.config.testthat || 'any::testthat' }}
             ${{ matrix.config.shinytest2 || 'any::shinytest2' }}
             ${{ matrix.config.openssl || 'any::openssl' }}
+            ${{ matrix.config.httr2 }}
           needs: check
+
+      - name: Verify secret header support
+        if: matrix.config.httr2 != ''
+        shell: Rscript {0}
+        run: |
+          stopifnot("secret_value" %in% getNamespaceExports("httr2"))
 
       - name: Verify minimum testthat dependency versions
         if: matrix.config.testthat != ''

@@ -224,10 +224,11 @@ authorization, so work completing after logout or replacement cannot restore
 the old login.
 
 State-store access and hosted Request Object publication remain in the main
-process. Signed-request preparation, PAR and query-JARM verification can run in
-workers. Setup-time discovery and POST-wrapper JARM verification remain
-synchronous. This describes the module's work; API calls made by application
-code have their own execution context.
+process. Workers can prepare signed requests, perform PAR and verify JARM
+queries processed directly by the module. The default `oauth_ui()` GET bridge
+and the `oauth_form_post_ui()` POST bridge verify JARM before handing the
+result to the module. Both run synchronously, including any network request
+for missing signing keys. Setup-time discovery also runs synchronously.
 
 ## Refresh, reauthentication and logout
 

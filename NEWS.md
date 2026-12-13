@@ -1,51 +1,193 @@
 # shinyOAuth (development version)
 
-* API requests
+* SMART on FHIR
 
-  - shinyOAuth now requires httr2 1.2.0 or later and supports redacted
-    headers in httr2 1.4.0. If a header secret is no longer available,
-    the error tells you to re-create the request.
-  - Printed httr2 requests now hide access tokens and DPoP proofs.
-  - API requests now reject `httr2::obfuscated()` headers on older httr2
-    versions that would send the encoded text unchanged.
-  - Refreshing a token during a managed `$request(refresh = TRUE)` no
-    longer reruns the calling Shiny observer. Previously, the observer
-    could send the same write twice.
-  - An HTTP 400 response from an API no longer triggers a DPoP nonce
-    retry that could send the same POST request twice.
-  - shinyOAuth now recognizes a DPoP nonce challenge even if the API
-    sends a Bearer challenge first in a separate `WWW-Authenticate`
-    header. Duplicate `DPoP-Nonce` headers no longer trigger a retry
-    or replace the saved nonce.
+  - After narrowing permissions, automatic refresh now keeps negotiated
+    `offline_access` while a new EHR sign-in still requests `online_access`.
+  - Search values ending in `.read`, `.write` or `.*` no longer make
+    a SMART v2 scope require v1 permissions.
+  - `oauth_connection()` no longer accepts SMART clients. It could leave
+    cached data for the previous patient on screen after a new sign-in.
+    Use `auth$connection()` or the connection manager to distinguish logins.
+  - Fixed automatic refresh after signing in again when the server omitted
+    a patient or encounter launch scope. Saved connections now reopen even
+    if the same permissions appear in a different order.
+  - Signing in again preserves search filters on wildcard permissions.
+    Printed output and OpenTelemetry traces now hide these filters because
+    they can contain patient identifiers.
+  - When requesting `offline_access` with OpenID Connect, `smart_client()`
+    now asks users to approve access while they're away. If your provider
+    permits this without a prompt, set
+    `offline_access_consent = "preauthorized"`.
 
 * Sign-in and connections
 
+  - Completed callbacks now free duplicate slots for GET and POST. Shared
+    stores can implement `custom_cache(take_if_equal = ...)` to keep an
+    older callback from consuming a newer response.
+  - Failed token exchanges now clear the completed browser transaction.
+    Repeated sign-in attempts no longer accumulate its cookies.
+  - Shared callback routes now honor the provider's opt-in setting for
+    identical duplicate issuer fields in signed JARM responses.
+  - `get_userinfo()` now applies the same `claims_validation` policy as
+    sign-in. With `"strict"`, a changed profile can stop a manual reload.
+  - The GitHub, Spotify, SMART and multiple-account examples now work
+    as `app.R` files without starting a second Shiny server.
+  - The token examples now use the connection's `$refresh()` method so the
+    module keeps the latest refresh token when the provider rotates it.
+  - The sign-in expiry grace period now also applies when a synchronous
+    refresh blocks Shiny past the deadline.
+  - If a provider returns a malformed replacement refresh token, shinyOAuth
+    now requires a new sign-in before trying to refresh again.
   - With `reauth_after_seconds`, OpenID Connect still requires a fresh
     login after a denied sign-in or a refresh failure at the deadline.
-  - Managed connections now require a new sign-in if a provider returns
-    a malformed replacement refresh token. If the provider omits the
-    replacement, the existing token stays in use.
-  - Checking saved connections is faster in apps with many users.
-    Managed sign-ins and token refreshes also do less repeated work.
-    shinyOAuth still checks the redirect host policy and configured
-    TLS files when reading a connection.
-  - Form-encoded token responses now preserve literal quotes in parameter
-    values across supported httr2 versions.
+  - `oauth_client()` now rejects malformed query values in `redirect_uri`
+    before starting a sign-in that could never match the callback.
+  - With `use_nonce = FALSE`, sign-in now rejects a validated ID token
+    that includes a nonce the app never sent.
+  - Passing a named character value for the default API now reuses
+    its token. An unnecessary second token request could make a saved
+    connection unavailable.
+  - Named connection IDs now work during token rotation. Disconnecting
+    with `revoke = FALSE` also leaves tokens from a pending refresh alone.
+  - When an ID token claim requests specific `acr` values, shinyOAuth
+    now omits the redundant `acr_values` hint. `required_acr_values`
+    still checks the returned login context.
+  - Opening a link with an expired browser session now keeps the app's
+    query parameters when the connection manager clears the old cookie.
+  - Sign-in now stops if a signed Request Object or its login state
+    expires while the app publishes the request.
+  - The connection manager now rejects oversized scope lists before
+    saving credentials it could not reopen. Ordinary grants allow up to
+    128 scopes totaling 8,192 bytes.
+  - Reauthorization now reserves space before disconnecting the current
+    account. A full memory store or pending sign-in queue leaves the
+    existing connection usable.
+  - `disconnect_all()` now cancels sign-ins and reauthorizations still
+    waiting for a browser cookie, including those started in another tab.
+  - Fixed missing Shiny scripts when opening or reloading a nested callback
+    such as `/auth/callback`.
+    For apps hosted under `/portal/`, set the new `app_base_path = "/portal/"`
+    argument in `oauth_ui()` or `oauth_form_post_ui()`.
+  - To catch configuration errors before sign-in, the UI now checks custom
+    state stores for the atomic `take` and `set_if_absent` methods that both
+    GET and POST callbacks need.
+  - Checking saved connections is faster in apps with many users. Fixed
+    occasional delays when revoking tokens at logout.
+  - Shiny now updates connection status when the primary token or an
+    individual API token expires. Previously, an expired token could
+    still appear active while the user was signed in.
+  - The connection manager and single-client module now schedule proactive
+    refresh before expiry even when the next poll would be too late.
+    The manager also wakes as soon as it can renew a short-lived replacement.
+    With proactive refresh enabled, `refresh_lead_seconds` must be positive.
+    The default remains 60 seconds.
+  - Providers can grant more permissions than your app asks for. The first
+    automatic refresh no longer requests those extra permissions.
+  - Some OpenID Connect providers issue a refresh token without repeating
+    `offline_access` in the returned scopes. Strict scope checks now accept
+    these sign-ins and subsequent refreshes while still rejecting missing
+    API permissions. The token targets guide now explains when to request
+    an explicit consent prompt.
 
-* Provider settings
+* API requests and provider settings
 
-  - `oauth_provider_oidc()` now joins the base URL and endpoint paths
-    with one slash. A missing slash could send a request to the wrong
-    host or tenant. `base_url` can no longer include a query or fragment.
-  - `check_oauth21()` and the advanced security guide now point to
-    RFC 10070 for JWT client authentication.
-
-* SMART on FHIR
-
-  - Printed clients, tokens and detailed OpenTelemetry traces now hide
-    SMART scope filters because they can contain patient identifiers.
-  - SMART launch queries now preserve literal quotes in the `launch`
-    parameter.
+  - Signing key sets now reject JSON `null` for `kid`, `alg` or `use`.
+    Providers may still omit these optional fields.
+  - The API examples now read JSON as literal response text. Older examples
+    could interpret a malformed response as a file name or URL.
+  - API requests now reject `httr2::obfuscated()` headers on httr2 versions
+    that would send the encoded text unchanged.
+  - Invalid types for requested ID token claims such as `sub`, `nonce`
+    and `auth_time` now fail during setup.
+  - OpenID Connect now sends large `max_age` values in decimal form.
+    OAuth-only providers reject this setting before sign-in.
+  - If your app requires signed UserInfo, setup now stops when the app
+    and provider have no signing algorithm in common. `oauth_client()`
+    also warns if the provider explicitly lacks support for `claims`.
+  - `perform_resource_req()` now removes the old DPoP proof when you
+    reuse a prepared request with a Bearer token.
+  - Strict DPoP confirmation now also applies when you supply `token_type`
+    for an `OAuthToken` with no stored type.
+  - DPoP token nonces now survive long gaps between refreshes and heavy
+    API use. A second valid nonce challenge leaves the refresh token usable.
+  - `jwks_host_allow_only` now accepts IPv6 URLs such as
+    `https://[::1]:8443` when pinning the host for verification keys.
+  - `check_oauth21()` now flags published request URIs with required PAR,
+    conflicting `acr_values` hints and token authentication methods that
+    disagree with provider metadata.
+  - With PKCE and no client secret, `token_auth_style = "body"` now
+    requires discovery to advertise public clients (`none`). A secret
+    configured only for pushed requests cannot authenticate token requests.
+  - Signed authorization responses (JARM) now follow the same RSA key
+    rules when the provider sets the response mode. Use a separate RSA
+    key to decrypt responses if your app also signs requests.
+  - Background token refreshes now use the latest DPoP nonce, including
+    when an app switches between workers and the main R process.
+  - `perform_resource_req()` now signs one DPoP proof per HTTP attempt,
+    avoiding extra signing work on each API call.
+  - Verification keys now require HTTPS even when fetched during sign-in
+    or read from a cache. For local HTTP testing, set
+    `options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)`.
+  - The Microsoft example now reports a missing refresh token correctly
+    when its value is `NA`.
+  - Corrected the RFC 10070 example to keep the issuer as the audience
+    when using a separate revocation key.
+  - OpenID Connect `request_uri` publishers can now include a SHA-256
+    fragment. shinyOAuth checks it against the published Request Object.
+  - Authorization URLs ending in a path `&` or a query value containing
+    `?` now keep the first sign-in parameter separate.
+  - Discovery now accepts metadata only with HTTP 200 and rejects
+    grant lists that exclude `authorization_code`.
+    OAuth discovery also warns when the server omits its PKCE methods.
+    PKCE stays enabled. Set `pkce_method = "S256"` if you have confirmed
+    support separately.
+  - Signing an authorization request now preserves extension names such
+    as `su` and `au`. Asymmetric signatures could rename or drop them.
+  - `oauth_provider_apple()` now sends client credentials in the revocation
+    form when Apple omits the authentication method from discovery.
+  - With Microsoft ID token validation off, all tenant formats now request
+    `openid` for automatic Graph profile retrieval. Disabling profile
+    retrieval too leaves the requested API scopes unchanged.
+  - When using pushed authorization requests (PAR), `oauth_client()` now
+    rejects authentication overrides that conflict with provider discovery.
+  - Fixed missed DPoP nonce retries when an API sent a Bearer challenge
+    on a separate header line before the DPoP challenge. Duplicate
+    `DPoP-Nonce` headers no longer trigger a retry or change the saved nonce.
+  - Request Object encryption now respects a signing algorithm declared
+    under another key ID for the same RSA key. Providers that share a key
+    set should identify separate encryption keys with `use = "enc"`.
+  - When a provider sends several `Cache-Control` headers, shinyOAuth
+    now honors `no-store` and `no-cache` on any line when fetching keys.
+  - A managed `$request(refresh = TRUE)` no longer reruns its reactive
+    caller just because the request refreshed a token. This could send
+    the same write twice.
+  - `oauth_provider_oidc()` now joins endpoint paths with one slash.
+    A missing slash could send a request to the wrong host or tenant.
+    `base_url` can no longer include a query or fragment.
+  - When a client requires tokens tied to a key (DPoP) or certificate (mTLS),
+    `$access_token()` now fails before fetching a token it cannot export.
+    Previously, a failed call could replace the refresh token shared by
+    several APIs. You can still call these APIs with `$request()`.
+  - shinyOAuth used to read confirmation data (`cnf`) from JWT access tokens
+    without verifying their signatures. If your app checks that a token
+    matches your key or certificate, shinyOAuth now relies by default on
+    `cnf` from the provider's token response or introspection.
+  - Fixed a case where an HTTP 400 error from an API could cause shinyOAuth
+    to send the same DPoP POST request twice.
+  - Setting `resource` in both `oauth_client()` and the provider's extra
+    parameters now raises an error. Previously, the provider settings could
+    override your choice and request a token for the wrong API.
+  - `oauth_client()` now supports `client_assertion_profile = "rfc10070"`
+    for providers that require the issuer as the audience for JWT client
+    authentication. Existing defaults are unchanged. `check_oauth21()` and
+    the advanced security guide now point to RFC 10070 for this use.
+  - shinyOAuth now requires httr2 1.2.0 or later and supports redacted headers
+    in httr2 1.4.0. Printed requests hide tokens and DPoP proofs to keep
+    credentials out of logs. If a header secret is no longer available,
+    the error tells you to re-create the request.
+  - Form-encoded token responses and SMART launch queries now preserve
+    literal quotes across supported httr2 versions.
 
 # shinyOAuth 0.9.0
 

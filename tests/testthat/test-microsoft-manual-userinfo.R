@@ -41,3 +41,33 @@ test_that("manual Microsoft UserInfo rejects a raw token without its validated i
     class = "shinyOAuth_userinfo_error", regexp = "Cannot verify UserInfo subject"
   )
 })
+
+test_that("Microsoft OAuth scope requests depend on Graph profile use across tenants", {
+  for (tenant in c(
+    "common",
+    "organizations",
+    "consumers",
+    "contoso.onmicrosoft.com",
+    "12345678-1234-1234-1234-123456789abc"
+  )) {
+    for (profile in c(TRUE, FALSE)) {
+      provider <- oauth_provider_microsoft(
+        tenant = tenant,
+        id_token_validation = FALSE,
+        userinfo_required = profile
+      )
+      client <- oauth_client(
+        provider,
+        "app",
+        "secret",
+        "https://app.example/callback",
+        scopes = "User.Read"
+      )
+      url <- prepare_call(client, valid_browser_token())
+      expect_identical(
+        parse_query_param(url, "scope", decode = TRUE),
+        if (profile) "openid User.Read" else "User.Read"
+      )
+    }
+  }
+})

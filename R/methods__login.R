@@ -30,7 +30,8 @@
 #'   `request_object_mode = "request_uri"`. It must accept
 #'   `request_object`, `request_handle_id`, `expires_at`, and `oauth_client`
 #'   arguments and return an absolute HTTPS request-object URL that the
-#'   provider can fetch.
+#'   provider can fetch. For OpenID Connect, an optional fragment must be the
+#'   unpadded base64url SHA-256 digest of the published Request Object.
 #' @return A length-1 string containing the authorization URL to send the user
 #'   to. When PAR is used, the returned string also carries
 #'   `shinyOAuth.par_request_uri`, `shinyOAuth.par_expires_in`, and
@@ -404,6 +405,30 @@ prepare_call_internal <- function(
 
 ## 1.2 Request construction helpers --------------------------------------------
 
+#' Check whether a client requests specific ID token authentication contexts
+#'
+#' A specific claim reserves the acr_values hint even without an allowlist.
+#' @param client OAuth client.
+#' @return Whether the claim requests one or more values.
+#' @keywords internal
+#' @noRd
+client_requests_specific_acr <- function(client) {
+  acr <- extract_target_claims(client@claims, "id_token")[["acr"]]
+  length(extract_requested_claim_values(acr)) > 0L
+}
+
+#' Check for a published Request Object that conflicts with required PAR
+#'
+#' A client-published request URI cannot be pushed to a PAR endpoint.
+#' @param client OAuth client.
+#' @return Whether the authorization request cannot be sent.
+#' @keywords internal
+#' @noRd
+request_uri_par_conflict <- function(client) {
+  identical(client@request_object_mode, "request_uri") &&
+    isTRUE(client@provider@par_required)
+}
+
 #' Build authorization request parameters
 #'
 #' Creates the parameter set sent to the provider's authorization endpoint for
@@ -521,6 +546,14 @@ build_authorization_params <- function(
     params[["resource"]] <- oauth_client@resource
   }
 
+  if (
+    client_uses_smart(oauth_client) && provider_uses_oidc(oauth_client@provider) &&
+      "offline_access" %in% scopes &&
+      !identical(oauth_client@smart[["offline_access_consent"]], "preauthorized")
+  ) {
+    params[["prompt"]] <- "consent"
+  }
+
   # OIDC claims parameter (OIDC Core Section 5.5): JSON-encode claim lists while
   # preserving explicit null values used to request claims without parameters.
   if (!is.null(oauth_client@claims)) {
@@ -529,7 +562,8 @@ build_authorization_params <- function(
 
   # OIDC Core allows acr_values as a voluntary hint to the provider.
   racr <- oauth_client@required_acr_values %||% character(0)
-  if (length(racr) > 0) {
+  specific_acr <- client_requests_specific_acr(oauth_client)
+  if (length(racr) > 0 && !specific_acr) {
     params[["acr_values"]] <- paste(racr, collapse = " ")
   }
 
@@ -586,7 +620,7 @@ build_authorization_params <- function(
     if (client_has_dpop(oauth_client)) {
       default_blocked_params <- c(default_blocked_params, "dpop_jkt")
     }
-    if (length(racr) > 0) {
+    if (length(racr) > 0 || specific_acr) {
       default_blocked_params <- c(default_blocked_params, "acr_values")
     }
     unblocked <- tolower(trimws(getOption(
@@ -940,7 +974,11 @@ build_auth_url <- function(
   # Keep request composition (PAR/JAR included) identical for both browser
   # methods. Only the final serialization changes.
   authorization_url_append <- function(url, params) {
-    authorization_front_channel(oauth_client, url, params)
+    result <- authorization_front_channel(oauth_client, url, params)
+    if (request_object_used) {
+      attr(result, "shinyOAuth.request_expires_at") <- request_expires_at
+    }
+    result
   }
   warn_if_request_uri_is_long <- function(request_uri) {
     request_uri_len <- nchar(enc2utf8(request_uri), type = "bytes")
@@ -980,10 +1018,7 @@ build_auth_url <- function(
     length(request_mode) == 1L &&
     !is.na(request_mode) &&
     identical(request_mode, "request_uri")
-  if (
-    isTRUE(request_uri_used) &&
-      isTRUE(oauth_client@provider@par_required)
-  ) {
+  if (request_uri_par_conflict(oauth_client)) {
     err_config(
       paste(
         "build_auth_url: request_object_mode = 'request_uri' cannot",
@@ -1047,13 +1082,17 @@ build_auth_url <- function(
   }
 
   if (isTRUE(request_object_used)) {
+    issued_at <- floor(as.numeric(Sys.time()))
     request_expires_at <- .request_object_expires_at %||%
-      (Sys.time() + (oauth_client@request_object_ttl %||% 45))
-    request_object <- .request_object %||%
-      build_authorization_request_object(
-        oauth_client,
-        params
+      as.POSIXct(
+        issued_at + oauth_client@request_object_ttl,
+        origin = "1970-01-01"
       )
+    request_object <- .request_object %||%
+      build_authorization_request_object(oauth_client, params, issued_at)
+    if (Sys.time() >= request_expires_at) {
+      err_invalid_state("Prepared Request Object expired")
+    }
 
     if (isTRUE(request_uri_used)) {
       if (isTRUE(.defer_publication)) {
@@ -1105,12 +1144,25 @@ build_auth_url <- function(
         )
       }
 
+      endpoint <- request_uri
+      if (
+        provider_uses_oidc(oauth_client@provider) &&
+          has_uri_fragment(request_uri)
+      ) {
+        endpoint <- sub("#.*$", "", request_uri)
+        digest <- base64url_encode(openssl::sha256(charToRaw(request_object)))
+        if (!identical(request_uri, paste0(endpoint, "#", digest))) {
+          err_config(
+            "Published request_uri fragment does not match the Request Object digest"
+          )
+        }
+      }
       validate_endpoint(
-        request_uri,
+        endpoint,
         getOption("shinyOAuth.allowed_hosts", default = NULL)
       )
       require_https_request_uri(
-        request_uri,
+        endpoint,
         subject = "request_uri_publisher() result"
       )
       warn_if_request_uri_is_long(request_uri)
@@ -1168,6 +1220,17 @@ build_auth_url <- function(
     ))
   }
 
+  # Request Objects above carry a JSON number. Plain OAuth fields need
+  # decimal seconds, independent of R's scipen and OutDec settings.
+  if (!is.null(params[["max_age"]])) {
+    params[["max_age"]] <- format(
+      params[["max_age"]],
+      scientific = FALSE,
+      trim = TRUE,
+      decimal.mark = ".",
+      digits = 15
+    )
+  }
   if (isTRUE(par_used)) {
     par_started_at <- as.numeric(Sys.time())
     par_resp <- push_authorization_request(
@@ -1354,6 +1417,36 @@ handle_callback <- function(
     "client",
     "oauth_client"
   )
+  handle_direct_callback(
+    oauth_client,
+    code,
+    payload,
+    browser_token,
+    shiny_session,
+    iss
+  )
+}
+
+#' Validate a direct callback and notify its owner after state consumption
+#' @param oauth_client Client handling the callback.
+#' @param code Authorization code.
+#' @param payload Encrypted state.
+#' @param browser_token Secret identifying the initiating browser.
+#' @param shiny_session Optional audit context.
+#' @param iss Authorization server issuer, if supplied.
+#' @param on_state_validated Optional function called with the verified payload.
+#' @return An OAuthToken for the completed login.
+#' @keywords internal
+#' @noRd
+handle_direct_callback <- function(
+  oauth_client,
+  code,
+  payload,
+  browser_token,
+  shiny_session = NULL,
+  iss = NULL,
+  on_state_validated = NULL
+) {
   jarm_transport <- resolve_jarm_callback_transport(oauth_client)
   if (!is.null(jarm_transport)) {
     err_config(c(
@@ -1446,7 +1539,8 @@ handle_callback <- function(
           trace_id_seeded = is_valid_string(
             callback_hint[["trace_id"]] %||% NA_character_
           ),
-          shiny_session = shiny_session
+          shiny_session = shiny_session,
+          .on_state_validated = on_state_validated
         )
       },
       attributes = otel_client_attributes(
@@ -2407,6 +2501,12 @@ enforce_token_introspection_policy <- function(
       requested_scopes %||% effective_client_scopes(oauth_client)
     )
     intro_scope_raw <- raw[["scope"]] %||% NULL
+    if (!is.null(intro_scope_raw) && is_valid_string(token@refresh_token)) {
+      requested_scopes <- setdiff(
+        requested_scopes,
+        authorization_refresh_consent(oauth_client, requested_scopes)
+      )
+    }
     if (token_targets_configured(oauth_client) && !is.null(intro_scope_raw)) {
       # Introspection describes the access token, including when the token
       # endpoint omitted scope. Refresh consent is retained separately.
@@ -3054,6 +3154,14 @@ verify_token_set <- function(
           length(requested_scopes) > 0 &&
           !scope_is_omitted
       ) {
+        # A refresh token can be issued without repeating OIDC consent in
+        # the access token scope. Never add consent to the actual API grant.
+        if (is_refresh || is_valid_string(token_set[["refresh_token"]])) {
+          requested_scopes <- setdiff(
+            requested_scopes,
+            authorization_refresh_consent(client, requested_scopes)
+          )
+        }
         missing <- client_scope_coverage(
           client,
           requested_scopes,
@@ -3255,6 +3363,16 @@ verify_token_set <- function(
           id_token_validation_result
         } else {
           parse_jwt_payload(token_set[["id_token"]])
+        }
+        if (
+          !isTRUE(is_refresh) &&
+            !is_valid_string(nonce) &&
+            "nonce" %in% names(id_payload)
+        ) {
+          err_id_token(
+            "ID token includes a nonce that was not sent at sign-in",
+            context = list(claim = "nonce")
+          )
         }
         if (!is.null(id_payload)) {
           validate_essential_claims(client, id_payload, "id_token")
@@ -3620,6 +3738,17 @@ compare_refresh_id_token_continuity <- function(
     )
   }
   # OIDC Core 12.2 does not require a refreshed ID token to repeat auth_time.
+  # If the original omitted it, the login still cannot postdate issuance of
+  # the original ID token. That token is retained across successive refreshes.
+  if (is.null(original_auth_time) && !is.null(new_payload[["auth_time"]])) {
+    if (
+      !jwt_is_single_finite_number(new_payload[["auth_time"]]) ||
+        !jwt_is_single_finite_number(original_payload[["iat"]]) ||
+        new_payload[["auth_time"]] > original_payload[["iat"]] + leeway
+    ) {
+      err_id_token("Refresh auth_time must not postdate original ID token issuance (OIDC 12.2)")
+    }
+  }
   # When it does repeat the claim, it must identify the original login time.
   if (
     !is.null(new_payload[["auth_time"]]) &&
@@ -3713,6 +3842,17 @@ finish_prepared_authorization <- function(
           prepared[["build_args"]]
         )
       )
+      # Publication runs application code and can outlive the transaction.
+      payload_verify_issued_at(oauth_client, payload)
+      record <- state_store_get(oauth_client, payload[["state"]])
+      state_reference_verify_record(oauth_client, payload, record)
+    }
+    deadline <- attr(result, "shinyOAuth.request_expires_at", exact = TRUE)
+    if (!is.null(deadline)) {
+      if (Sys.time() >= deadline) {
+        err_invalid_state("Prepared Request Object expired")
+      }
+      attr(result, "shinyOAuth.request_expires_at") <- NULL
     }
     expiry <- attr(result, "shinyOAuth.par_expires_at", exact = TRUE)
     if (!is.null(expiry) && Sys.time() >= expiry) {

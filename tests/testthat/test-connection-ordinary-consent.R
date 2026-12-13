@@ -110,6 +110,15 @@ test_that("retained refresh consent does not fail strict API scope reconciliatio
     revoke_token = function(...) invisible(NULL)
   )
   browser <- valid_browser_token()
+  client@scope_validation <- "strict"
+  client@provider@extra_auth_params <- list(prompt = "consent")
+  url <- f[["authorize"]](prepare_call(client, browser))
+  expect_identical(parse_query_param(url, "prompt"), "consent")
+  expect_error(
+    handle_callback(client, "code", parse_query_param(url, "state"), browser),
+    "missing requested entries: write"
+  )
+  client@scopes <- c("openid", "read", "offline_access")
   url <- f[["authorize"]](prepare_call(client, browser))
   token <- handle_callback(
     client,
@@ -117,7 +126,7 @@ test_that("retained refresh consent does not fail strict API scope reconciliatio
     parse_query_param(url, "state"),
     browser
   )
-  client@scope_validation <- "strict"
+  expect_setequal(token@granted_scopes, c("openid", "read"))
   client@provider@introspection_url <- "https://issuer.example/introspect"
   for (introspect in c(FALSE, TRUE)) {
     S7::props(client) <- list(
@@ -214,7 +223,7 @@ test_that("stored consent policy is authenticated and legacy grants stay bounded
     list("openid", "read"),
     c("openid", "read", "read")
   )) {
-    sealed <- connection_credentials_seal(
+    expect_error(connection_credentials_seal(
       token,
       owner,
       id,
@@ -222,9 +231,13 @@ test_that("stored consent policy is authenticated and legacy grants stay bounded
       key,
       1000,
       authorization_scopes = invalid
-    )
+    ))
+    derived <- connection_credential_key(key)
+    payload <- state_decrypt_gcm(sealed, derived)
+    payload[["authorization_scopes"]] <- connection_data_encode(invalid)
+    malformed <- state_encrypt_gcm(payload, derived)
     expect_error(
-      connection_credentials_open(sealed, owner, id, client, key),
+      connection_credentials_open(malformed, owner, id, client, key),
       "unavailable or incompatible"
     )
   }
@@ -324,6 +337,136 @@ test_that("managed consent survives storage, refresh, and uncertain credentials"
             hooks[["prepare"]]()[["requested_scopes"]],
             c("openid", "read", if (!narrow) "offline_access")
           )
+        }
+      )
+    }
+  }
+})
+
+test_that("strict ordinary OIDC refresh accepts consent omission but checks API permissions", {
+  f <- ordinary_oidc_fixture()
+  client <- f[["client"]]
+  client@scope_validation <- "strict"
+  client@scopes <- c("openid", "read", "offline_access")
+  client@provider@introspection_url <- "https://issuer.example/introspect"
+  client@provider@extra_auth_params <- list(prompt = "consent")
+  browser <- valid_browser_token()
+  local_mocked_bindings(
+    fetch_jwks = function(...) list(keys = list(f[["jwk"]])),
+    req_with_retry = function(req, ...) {
+      response <- f[["request"]](req)
+      data <- jsonlite::parse_json(
+        rawToChar(response[["body"]]),
+        simplifyVector = FALSE
+      )
+      if (!is.null(data[["id_token"]])) {
+        data[["scope"]] <- initial
+      } else {
+        data[["scope"]] <- granted
+        if (!rotate) data[["refresh_token"]] <- NULL
+      }
+      response[["body"]] <- charToRaw(jsonlite::toJSON(data, auto_unbox = TRUE))
+      response
+    },
+    introspect_token = function(...) {
+      list(supported = TRUE, active = TRUE, raw = list(scope = "openid read"))
+    }
+  )
+  for (initial in list(NULL, "openid read offline_access", "openid read")) {
+    S7::props(client) <- list(
+      introspect = FALSE,
+      introspection_checks = character()
+    )
+    url <- f[["authorize"]](prepare_call(client, browser))
+    token <- handle_callback(
+      client,
+      "code",
+      parse_query_param(url, "state"),
+      browser
+    )
+    for (rotate in c(TRUE, FALSE)) {
+      for (introspect in c(FALSE, TRUE)) {
+        S7::props(client) <- list(
+          introspect = introspect,
+          introspection_checks = if (introspect) "scope" else character()
+        )
+        granted <- "openid read"
+        refreshed <- refresh_token(client, token)
+        expect_setequal(refreshed@granted_scopes, c("openid", "read"))
+        expect_identical(
+          identical(token@refresh_token, refreshed@refresh_token),
+          !rotate
+        )
+        shiny::testServer(
+          oauth_module_server,
+          args = list(id = "auth", client = client, auto_redirect = FALSE),
+          {
+            .accept_login_token(token, NULL)
+            expect_true(values[["connection"]]()[["refresh"]]())
+            expect_setequal(
+              values[["token"]]@granted_scopes,
+              c("openid", "read")
+            )
+          }
+        )
+        granted <- "openid"
+        expect_error(
+          refresh_token(client, token),
+          "missing requested entries: read"
+        )
+      }
+    }
+  }
+})
+
+test_that("managed policy limits agree at configuration, sealing and recovery", {
+  key <- openssl::rand_bytes(32L)
+  owner <- strrep("a", 32L)
+  id <- strrep("b", 32L)
+  for (size in c(128L, 129L, 8192L, 8193L)) {
+    scopes <- if (size < 1000L) {
+      sprintf("s%03d", seq_len(size))
+    } else {
+      strrep("x", size)
+    }
+    client <- oauth_client(
+      make_test_provider(),
+      "app",
+      "",
+      "https://app.example/callback",
+      scopes = scopes
+    )
+    token <- manager_test_token()
+    token@granted_scopes <- scopes
+    seal <- function() {
+      connection_credentials_seal(
+        token,
+        owner,
+        id,
+        client,
+        key,
+        1000,
+        authorization_scopes = scopes
+      )
+    }
+    if (size %in% c(129L, 8193L)) {
+      expect_error(seal(), "scope policy")
+      expect_error(ordinary_manager_fixture(client), "scope limit")
+    } else {
+      expect_identical(
+        connection_credentials_open(seal(), owner, id, client, key)[[
+          "authorization_scopes"
+        ]],
+        scopes
+      )
+      f <- ordinary_manager_fixture(client)
+      shiny::testServer(
+        oauth_connections_server,
+        args = list(id = "health", manager = f[["manager"]]),
+        session = manager_test_session(manager_test_cookie(f)),
+        {
+          saved <- manager_test_accept(controller, token = token)
+          expect_true(connection(saved)[["is_usable"]]())
         }
       )
     }

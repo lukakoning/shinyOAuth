@@ -127,3 +127,31 @@ test_that("manual OIDC UserInfo requires and matches a cryptographically validat
   expect_identical(get_userinfo(client, token@access_token)[["sub"]], "bob")
   expect_error(get_userinfo(client, token), class = "shinyOAuth_userinfo_mismatch")
 })
+
+test_that("manual UserInfo applies the configured claim requirements", {
+  client <- make_test_client(
+    use_nonce = TRUE,
+    claims = list(userinfo = list(email_verified = list(value = TRUE))),
+    claims_validation = "strict"
+  )
+  local_mocked_bindings(
+    req_with_retry = function(req, ...) {
+      httr2::response(
+        url = req[["url"]],
+        status = 200L,
+        headers = list("content-type" = "application/json"),
+        body = charToRaw('{"sub":"user","email_verified":false}')
+      )
+    }
+  )
+  expect_error(
+    get_userinfo(client, "token"),
+    class = "shinyOAuth_userinfo_error"
+  )
+  client@claims_validation <- "warn"
+  # Other claim tests can already have emitted this once-per-session warning.
+  rlang::reset_warning_verbosity("claims-validation-missing-userinfo")
+  expect_warning(get_userinfo(client, "token"), "email_verified")
+  client@claims_validation <- "none"
+  expect_false(get_userinfo(client, "token")[["email_verified"]])
+})

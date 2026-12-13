@@ -376,6 +376,73 @@ test_that("abandoned shared refreshes invalidate aliases before another dispatch
   )
 })
 
+test_that("named selection and disconnect preserve rotation and revocation intent", {
+  f <- manager_test_fixture()
+  finish <- NULL
+  revocations <- 0L
+  local_mocked_bindings(
+    refresh_token_dispatch = function(...) {
+      promises::promise(function(resolve, reject) {
+        finish <<- resolve
+      })
+    },
+    revoke_token = function(...) {
+      revocations <<- revocations + 1L
+      list(supported = TRUE, revoked = TRUE)
+    }
+  )
+  shiny::testServer(
+    oauth_connections_server,
+    args = list(id = "health", manager = f[["manager"]], async = TRUE),
+    session = manager_test_session(manager_test_cookie(f)),
+    {
+      for (named in c(TRUE, FALSE)) {
+        id <- manager_test_accept(
+          controller,
+          token = manager_test_token(
+            paste0("access-", named),
+            paste0("refresh-", named)
+          )
+        )
+        selected <- connection(if (named) c(label = id) else id)
+        completed <- NULL
+        promises::then(
+          selected[["refresh"]](),
+          function(value) {
+            completed <<- value
+          },
+          function(error) {
+            completed <<- error
+          }
+        )
+        if (!named) {
+          removed <- controller[["disconnect"]](c(label = id), revoke = FALSE)
+          expect_identical(removed[["remote"]], "not_requested")
+        }
+        finish(manager_test_token(
+          paste0("rotated-access-", named),
+          paste0("rotated-refresh-", named)
+        ))
+        poll_for_async(function() !is.null(completed), session)
+        if (named) {
+          expect_true(completed)
+          expect_identical(selected[["summary"]]()[["status"]], "active")
+          completed <- NULL
+          promises::then(selected[["refresh"]](), function(value) {
+            completed <<- value
+          })
+          finish(manager_test_token("next-access", "next-refresh"))
+          poll_for_async(function() !is.null(completed), session)
+          expect_true(completed)
+        } else {
+          expect_identical(controller[["read"]](id)[["status"]], "disconnected")
+        }
+        expect_identical(revocations, 0L)
+      }
+    }
+  )
+})
+
 for (revoke in c(FALSE, TRUE)) {
   test_that(
     paste("alias removal and pending refresh preserve removal intent", revoke),

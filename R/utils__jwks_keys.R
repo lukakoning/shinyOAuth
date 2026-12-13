@@ -232,6 +232,32 @@ select_candidate_jwks <- function(
   keys
 }
 
+#' Collect the RSA signature policies sharing a provider key set
+#'
+#' A key without an algorithm must have the same default across operations.
+#' Each verifier still enforces its own allowed algorithms.
+#' @param client OAuth client using the key set.
+#' @param current Algorithms for the current verification operation.
+#' @return RSA signature algorithms enabled by the client.
+#' @keywords internal
+#' @noRd
+client_rsa_signature_algorithms <- function(client, current = character()) {
+  provider <- client@provider
+  algorithms <- c(
+    current,
+    if (provider@id_token_validation || provider@use_nonce) {
+      provider@allowed_algs
+    },
+    if (is_valid_string(provider@userinfo_url)) {
+      provider@userinfo_allowed_algs %||% provider@allowed_algs
+    },
+    if (!is.null(resolve_jarm_callback_transport(client))) {
+      resolve_authorization_response_signing_alg(client)
+    }
+  )
+  intersect(toupper(algorithms), c("RS256", "RS384", "RS512"))
+}
+
 # Resolve explicit RSA algorithm declarations across aliases of public material.
 bind_jwks_rsa_algorithms <- function(keys) {
   identities <- rep(NA_character_, length(keys))
@@ -701,8 +727,8 @@ validate_jwks <- function(
     if (!is_valid_string(kty)) {
       err_parse("JWK kty must be a non-empty character scalar")
     }
-    kid <- k[["kid"]] %||% NULL
-    if (!is.null(kid)) {
+    kid <- k[["kid"]]
+    if ("kid" %in% names(k)) {
       if (
         !is.character(kid) ||
           length(kid) != 1L ||
@@ -713,8 +739,8 @@ validate_jwks <- function(
       }
     }
     for (field in c("use", "alg")) {
-      value <- k[[field]] %||% NULL
-      if (!is.null(value) && !is_valid_string(value)) {
+      value <- k[[field]]
+      if (field %in% names(k) && !is_valid_string(value)) {
         err_parse(paste0(
           "JWK ",
           field,

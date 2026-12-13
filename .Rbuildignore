@@ -4,6 +4,12 @@
 ^\.Rproj\.user$
 ^\.venv$
 ^\.codex-review$
+^\.r-audit$
+^\.r-audit\.json$
+^\.codex$
+^\.mcp\.json$
+^CLAUDE\.md$
+^tools/r-audit($|/)
 ^LICENSE\.md$
 ^README\.Rmd$
 ^_pkgdown\.yml$

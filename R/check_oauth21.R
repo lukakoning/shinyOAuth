@@ -488,13 +488,18 @@ check_oauth21 <- function(
       if (!isTRUE(provider@userinfo_signed_jwt_required)) {
         "not_applicable"
       } else {
+        algorithms <- provider@userinfo_allowed_algs %||% provider@allowed_algs
         status(
-          !(dev &&
-            isTRUE(getOption("shinyOAuth.allow_unsigned_userinfo_jwt", FALSE)))
+          !all(startsWith(toupper(algorithms), "HS")) &&
+            !(dev &&
+              isTRUE(getOption(
+                "shinyOAuth.allow_unsigned_userinfo_jwt",
+                FALSE
+              )))
         )
       },
-      "Required signed UserInfo must not accept an active unsigned-JWT relaxation.",
-      "Disable shinyOAuth.allow_unsigned_userinfo_jwt.",
+      "Signed UserInfo needs an allowed asymmetric algorithm and signature verification.",
+      "Check the UserInfo signing algorithms and disable shinyOAuth.allow_unsigned_userinfo_jwt.",
       reference = "https://openid.net/specs/openid-connect-core-1_0.html#UserInfoResponse"
     )
   }

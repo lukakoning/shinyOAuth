@@ -71,6 +71,7 @@ test_that("custom callback stores require atomic insertion before writing candid
     ),
     class = "shinyOAuth_config_error", regexp = "requires atomic.*set_if_absent"
   )
+  expect_error(oauth_ui(shiny::fluidPage(), "auth", client), "set_if_absent")
   expect_length(backing[["keys"]](), 0L)
 })
 
@@ -171,10 +172,14 @@ test_that("a slot replacement racing atomic take never supplies another response
     get = backing[["get"]],
     set = backing[["set"]],
     remove = backing[["remove"]],
+    info = backing[["info"]],
+    set_if_absent = form_post_test_atomic_cache(backing)[["set_if_absent"]],
     take = function(key, missing = NULL) {
       takes <<- takes + 1L
       # Interleave another writer after the preliminary authenticated read.
-      backing[["set"]](key, replacement)
+      if (takes == 1L) {
+        backing[["set"]](key, replacement)
+      }
       value <- backing[["get"]](key, missing = missing)
       backing[["remove"]](key)
       value
@@ -185,6 +190,11 @@ test_that("a slot replacement racing atomic take never supplies another response
     "handle mismatch"
   )
   expect_identical(takes, 1L)
+  expect_identical(backing[["get"]](key, missing = NULL), replacement)
+  expect_identical(
+    oauth_form_post_store_take(client, "auth", replacement_handle)[["code"]],
+    "replacement"
+  )
   expect_null(backing[["get"]](key, missing = NULL))
 })
 
@@ -301,4 +311,76 @@ test_that("shared sibling cleanup cannot delete a racing replacement", {
     client, "fixture-state", "auth"
   ))
   expect_identical(backing[["get"]](key), original)
+})
+
+test_that("conditional callback take never deletes a replacement", {
+  client <- make_test_client(response_mode = "query")
+  backing <- client@state_store
+  handle <- oauth_form_post_store_set(
+    client,
+    "auth",
+    list(code = "original", state = "fixture-state")
+  )
+  key <- oauth_form_post_cache_key("auth", handle, client)
+  replacement_handle <- paste0(substr(handle, 1L, 9L), random_urlsafe(43))
+  replacement <- oauth_form_post_seal_payload(
+    client,
+    "auth",
+    replacement_handle,
+    list(code = "new", state = "fixture-state")
+  )
+  client@state_store <- custom_cache(
+    get = backing[["get"]],
+    set = backing[["set"]],
+    remove = backing[["remove"]],
+    info = backing[["info"]],
+    take = function(...) fail("Unconditional take"),
+    take_if_equal = function(key, expected, missing = NULL) {
+      backing[["set"]](key, replacement)
+      if (!identical(expected, backing[["get"]](key))) {
+        return(missing)
+      }
+      backing[["remove"]](key)
+      expected
+    }
+  )
+  expect_error(
+    oauth_form_post_store_take(client, "auth", handle),
+    "already consumed"
+  )
+  expect_identical(backing[["get"]](key), replacement)
+  expect_identical(
+    oauth_form_post_store_take(client, "auth", replacement_handle)[["code"]],
+    "new"
+  )
+})
+
+test_that("state consumption cleans all local callback transports", {
+  for (mode in c("query", "form_post", "provider")) {
+    client <- make_test_client(response_mode = if (mode != "provider") mode)
+    if (mode == "provider") {
+      client@provider@extra_auth_params <- list(response_mode = "form_post")
+    }
+    state <- parse_query_param(
+      prepare_call(client, valid_browser_token()),
+      "state"
+    )
+    payload <- state_payload_decrypt_validate(client, state)
+    handles <- replicate(
+      2L,
+      oauth_form_post_store_set(
+        client,
+        "auth",
+        list(
+          code = "fixture",
+          state = state,
+          state_payload = payload,
+          transport = resolve_oauth_client_response_mode(client)[["mode"]]
+        )
+      )
+    )
+    oauth_form_post_store_take(client, "auth", handles[[1L]])
+    state_store_get_remove(client, payload[["state"]])
+    expect_length(client@state_store[["keys"]](), 0L)
+  }
 })

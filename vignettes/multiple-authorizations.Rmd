@@ -214,8 +214,10 @@ server <- function(input, output, session) {
   })
 }
 
-runApp(shinyApp(ui, server, uiPattern = ".*"),
-  host = "127.0.0.1", port = 8100, launch.browser = FALSE)
+shinyApp(
+  ui, server, uiPattern = ".*",
+  options = list(host = "127.0.0.1", port = 8100, launch.browser = FALSE)
+)
 ```
 
 Open `http://127.0.0.1:8100` in a regular browser. Connect A, then B. Select

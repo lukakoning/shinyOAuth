@@ -116,7 +116,7 @@ oauth21_endpoint_settings <- function(client, provider, endpoint) {
     override[[name]] %||%
       if (!is.null(client)) S7::prop(client, name) else NULL
   }
-  method <- resolve_endpoint_auth_method(provider, endpoint, override)
+  method <- resolve_endpoint_auth_method(provider, endpoint, override, client)
   style <- method[["style"]]
   cert <- is_valid_string(effective("mtls_client_cert_file")) &&
     is_valid_string(effective("mtls_client_key_file"))
@@ -157,7 +157,7 @@ oauth21_endpoint_settings <- function(client, provider, endpoint) {
   credentials <- switch(
     style,
     header = has_secret,
-    body = has_secret || isTRUE(provider@use_pkce),
+    body = has_secret,
     public = TRUE,
     client_secret_jwt = has_secret && length(hmac_secret_bytes(secret)) >= 32,
     private_key_jwt = !is.null(effective("client_assertion_private_key")),
@@ -263,7 +263,6 @@ oauth21_endpoint_settings <- function(client, provider, endpoint) {
     mtls_credentials = mtls_credentials,
     problem = resolution[["problem"]] %||% method[["problem"]],
     confidential = !style %in% c("public") &&
-      !(style == "body" && !has_secret) &&
       !identical(credentials, FALSE),
     audience = effective("client_assertion_audience"),
     typ = effective("client_assertion_typ")
@@ -276,6 +275,7 @@ oauth21_authorization_settings <- function(client) {
   provider <- client@provider
   mode <- resolve_oauth_client_response_mode(client)
   extra <- mode[["extra_auth_params"]]
+  specific_acr <- client_requests_specific_acr(client)
   scopes <- as_scope_tokens(client@scopes)
   if (provider_uses_oidc(provider) && !"openid" %in% scopes) {
     scopes <- c("openid", scopes)
@@ -295,7 +295,7 @@ oauth21_authorization_settings <- function(client) {
     } else {
       client@claims
     },
-    acr_values = if (length(client@required_acr_values)) {
+    acr_values = if (length(client@required_acr_values) && !specific_acr) {
       paste(client@required_acr_values, collapse = " ")
     }
   ))
@@ -308,7 +308,7 @@ oauth21_authorization_settings <- function(client) {
   if (client_has_dpop(client)) {
     blocked <- c(blocked, "dpop_jkt")
   }
-  if (length(client@required_acr_values)) {
+  if (length(client@required_acr_values) || specific_acr) {
     blocked <- c(blocked, "acr_values")
   }
   unblocked <- tolower(trimws(getOption(
@@ -320,7 +320,8 @@ oauth21_authorization_settings <- function(client) {
     setdiff(blocked, unblocked)
   )
   if (
-    !is.null(mode[["error"]]) ||
+    request_uri_par_conflict(client) ||
+      !is.null(mode[["error"]]) ||
       !is.null(max_age[["error"]]) ||
       !is.null(merged[["problem"]]) ||
       length(conflicts)

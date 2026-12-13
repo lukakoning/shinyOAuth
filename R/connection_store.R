@@ -78,6 +78,7 @@ connection_store_memory_impl <- function(
   }
   records <- new.env(parent = emptyenv())
   transactions <- new.env(parent = emptyenv())
+  reservations <- new.env(parent = emptyenv())
   process <- Sys.getpid()
   sequence <- 0
   next_revision <- function() {
@@ -131,6 +132,11 @@ connection_store_memory_impl <- function(
         rm(list = id, envir = records)
       }
     }
+    for (id in ls(reservations, all.names = TRUE)) {
+      if (reservations[[id]] <= now) {
+        rm(list = id, envir = reservations)
+      }
+    }
     for (id in ls(transactions, all.names = TRUE)) {
       if (transactions[[id]] <= now) {
         rm(list = id, envir = transactions)
@@ -176,6 +182,33 @@ connection_store_memory_impl <- function(
     record[["revision"]] <- next_revision()
     save(record)
   }
+  check_capacity <- function() {
+    used <- max(length(records), length(transactions)) + length(reservations)
+    if (used >= max_entries) {
+      err_token("Connection store capacity reached")
+    }
+  }
+  reserve <- function(transaction, expires_at) {
+    now <- guard()
+    id_check(transaction)
+    remove_expired(now)
+    check_capacity()
+    if (
+      !is.finite(expires_at) ||
+        expires_at <= now ||
+        !is.null(reservations[[transaction]])
+    ) {
+      err_token("Invalid replacement reservation")
+    }
+    reservations[[transaction]] <- expires_at
+    function() {
+      guard()
+      if (!is.null(reservations[[transaction]])) {
+        rm(list = transaction, envir = reservations)
+      }
+      invisible(NULL)
+    }
+  }
   create <- function(
     owner,
     id,
@@ -210,9 +243,7 @@ connection_store_memory_impl <- function(
     if (!is.null(records[[id]]) || !is.null(transactions[[transaction_key]])) {
       return(NULL)
     }
-    if (length(records) >= max_entries || length(transactions) >= max_entries) {
-      err_token("Connection store capacity reached")
-    }
+    check_capacity()
     record <- list(
       version = 1L,
       owner = owner,
@@ -320,6 +351,7 @@ connection_store_memory_impl <- function(
       version = 1L,
       max_age = max_age,
       create = create,
+      reserve = reserve,
       read = read,
       list = list_records,
       begin_refresh = begin_refresh,

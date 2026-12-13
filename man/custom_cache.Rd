@@ -11,7 +11,8 @@ custom_cache(
   take = NULL,
   info = NULL,
   set_if_absent = NULL,
-  worker_safe = FALSE
+  worker_safe = FALSE,
+  take_if_equal = NULL
 )
 }
 \arguments{
@@ -65,10 +66,16 @@ writers replacing a candidate. Other state-store writes still use \code{set}.}
 \item{worker_safe}{Logical, default \code{FALSE}. Explicitly declares that this
 backend can be serialized and used in another R process. Applies when the
 cache is used as \code{jwks_cache}; see the worker-safety requirements above.}
+
+\item{take_if_equal}{Optional function(key, expected, missing = NULL).
+Atomically compare the stored value with \code{expected} and remove and
+return it only on an exact match. If absent or different, leave the
+slot unchanged and return \code{missing}. For example, use a conditional SQL
+delete with a returning clause. This complements \code{take} for callbacks.}
 }
 \value{
 An R6 object exposing cachem-like \verb{[["get"]]/[["set"]]/[["remove"]]/[["info"]]} methods
-and the optional \verb{[["take"]]} and \verb{[["set_if_absent"]]} atomic methods.
+and optional atomic methods \code{take}, \code{set_if_absent} and \code{take_if_equal}.
 }
 \description{
 Connect shinyOAuth to a shared storage backend, such as Redis or a database,
@@ -99,8 +106,12 @@ login in one operation so two requests cannot use it. Redis \code{GETDEL} and SQ
 including those in
 \code{\link[cachem:cache_disk]{cachem::cache_disk()}}, can let two workers consume the same state.
 See the \href{https://lukakoning.github.io/shinyOAuth/articles/usage.html#multiple-r-processes}{deployment guidance}.
-For the \code{form_post} and \code{form_post.jwt} callback bridges, also implement
+For GET and POST callback bridges, including \code{\link[=oauth_ui]{oauth_ui()}}, also implement
 \code{set_if_absent} to reserve callback slots without replacing pending responses.
+For shared deployments, also supply \code{take_if_equal} to prevent an old
+callback from removing a newer response that reused its slot. Without it,
+the bridge can only try to restore a concurrent replacement if the slot
+is still empty.
 
 The backend preserves stored R values and enforces access controls, expiry
 and atomic consumption. Pending login records are encrypted. An upgrade can
@@ -138,38 +149,49 @@ with the same contract. State stores are not used in callback workers.
 }
 
 \examples{
-# This in-memory example illustrates the cache interface in one R process.
-# It does not share entries across workers or implement timed expiry.
-# A production shared store must implement both itself.
-mem <- new.env(parent = emptyenv())
+# One R process only. For multiple workers use shared storage with native
+# atomic insert-with-expiry and get-and-delete operations.
+backing <- cachem::cache_mem(max_age = 600)
+read_entry <- function(key) {
+  entry <- backing[["get"]](key, missing = NULL)
+  if (!is.null(entry) && as.numeric(Sys.time()) >= entry[["expires"]]) {
+    backing[["remove"]](key)
+    return(NULL)
+  }
+  entry
+}
+write_entry <- function(key, value, ttl = NULL) {
+  if (is.null(ttl)) ttl <- 600
+  backing[["set"]](key, list(value = value, expires = as.numeric(Sys.time()) + ttl))
+}
 
 my_cache <- custom_cache(
   get = function(key, missing = NULL) {
-    base::get0(key, envir = mem, ifnotfound = missing, inherits = FALSE)
+    entry <- read_entry(key)
+    if (is.null(entry)) missing else entry[["value"]]
   },
-
-  set = function(key, value) {
-    assign(key, value, envir = mem)
-    invisible(NULL)
-  },
-
-  remove = function(key) {
-    if (exists(key, envir = mem, inherits = FALSE)) {
-      rm(list = key, envir = mem)
-    }
-    invisible(NULL)
-  },
-
-  # In a shared store, replace this with the backend's atomic get-and-delete
-  # operation, such as Redis GETDEL. This R environment is process-local.
+  set = write_entry,
+  remove = backing[["remove"]],
   take = function(key, missing = NULL) {
-    val <- base::get0(key, envir = mem, ifnotfound = missing, inherits = FALSE)
-    if (exists(key, envir = mem, inherits = FALSE)) {
-      rm(list = key, envir = mem)
-    }
-    val
+    entry <- read_entry(key)
+    if (is.null(entry)) return(missing)
+    backing[["remove"]](key)
+    entry[["value"]]
   },
-
-  info = function() list(max_age = Inf)
+  # For multiple workers, use one conditional delete in the shared backend.
+  take_if_equal = function(key, expected, missing = NULL) {
+    entry <- read_entry(key)
+    if (is.null(entry) || !identical(entry[["value"]], expected)) {
+      return(missing)
+    }
+    backing[["remove"]](key)
+    entry[["value"]]
+  },
+  set_if_absent = function(key, value, ttl = NULL) {
+    if (!is.null(read_entry(key))) return(FALSE)
+    write_entry(key, value, ttl)
+    TRUE
+  },
+  info = function() list(max_age = 600)
 )
 }

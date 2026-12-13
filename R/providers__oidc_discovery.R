@@ -54,8 +54,10 @@
 #' `id_token_profile = "fapi2"` instead requires a FAPI signing capability and
 #' restricts negotiation to implemented FAPI algorithms. The permitted algorithms
 #' are the intersection of the profile, `id_token_allowed_algs` and the
-#' advertised algorithms; an empty
-#' intersection is an error. Discovery keeps PKCE `S256` and errors when the
+#' advertised algorithms. With no overlap, the FAPI policy fails at discovery.
+#' Standard OIDC records the problem and [oauth_client()] raises it when
+#' ID token validation or nonce checking is enabled.
+#' Discovery keeps PKCE `S256` and errors when the
 #' provider explicitly excludes it, unless you select `pkce_method = "plain"`.
 #'
 #' @section Advanced metadata:
@@ -101,7 +103,8 @@
 #'  (ES*), Ed25519, and legacy EdDSA. If the discovery document advertises
 #'  supported algorithms, the intersection of advertised and caller-provided
 #'  algorithms is used to avoid runtime mismatches. If there's no overlap,
-#'  discovery fails with a configuration error (no fallback).
+#'  the error occurs at discovery for `"fapi2"` or at client configuration
+#'  for standard OIDC validation or nonce checks. Neither policy falls back.
 #' @param id_token_profile ID-token algorithm policy: `"oidc"` (default)
 #'  requires the standard RS256 discovery capability. `"fapi2"` accepts FAPI 2.0
 #'  signing metadata without RS256 and restricts the negotiated algorithms to
@@ -187,7 +190,8 @@ oauth_provider_oidc_discover <- function(
   ...,
   allowed_algs = NULL,
   id_token_profile = c("oidc", "fapi2"),
-  .oauth_only = FALSE
+  .oauth_only = FALSE,
+  .revocation_default = "client_secret_basic"
 ) {
   id_token_profile <- match.arg(id_token_profile)
   default_id_token_algs <- missing(id_token_allowed_algs) &&
@@ -320,6 +324,20 @@ oauth_provider_oidc_discover <- function(
   )
 
   # 10) Resolve PKCE method against discovery metadata
+  if (
+    .oauth_only &&
+      isTRUE(use_pkce) &&
+      is.null(disc[["code_challenge_methods_supported"]]) &&
+      is.null(dots[["pkce_method"]])
+  ) {
+    warn_pkg(
+      "OAuth discovery omits code_challenge_methods_supported",
+      c(
+        "i" = "PKCE remains enabled. Confirm server support before setting pkce_method = 'S256'."
+      ),
+      class = "shinyOAuth_pkce_not_advertised"
+    )
+  }
   pkce_method <- .discover_resolve_pkce_method(
     disc = disc,
     use_pkce = use_pkce,
@@ -350,6 +368,10 @@ oauth_provider_oidc_discover <- function(
 
   discovery_problems <- character()
   if (!.oauth_only) {
+    if (isFALSE(disc[["claims_parameter_supported"]])) {
+      discovery_problems[["claims_parameter_supported"]] <-
+        "The provider advertises no support for the OIDC claims parameter"
+    }
     allowed_algs <- .discover_negotiate_algs(allowed_algs, disc)
     if (!length(allowed_algs)) {
       problem <- "No supported ID token signing algorithms found via OIDC discovery"
@@ -477,7 +499,11 @@ oauth_provider_oidc_discover <- function(
     request_uri_registration_required = request_uri_registration_required,
     response_modes_supported = response_modes_supported,
     token_endpoint_auth_signing_alg_values_supported = token_endpoint_auth_signing_alg_values_supported,
-    endpoint_auth_metadata = discover_endpoint_auth_metadata(disc, .oauth_only),
+    endpoint_auth_metadata = discover_endpoint_auth_metadata(
+      disc,
+      .oauth_only,
+      .revocation_default
+    ),
     dpop_signing_alg_values_supported = dpop_signing_alg_values_supported,
     authorization_response_iss_parameter_supported = authorization_response_iss_parameter_supported,
     mtls_endpoint_aliases = mtls_endpoint_aliases,
@@ -676,7 +702,7 @@ oauth_provider_oidc_discover <- function(
   # Security: reject redirect responses to prevent bypassing host validation
   reject_redirect_response(resp, context = "oidc_discovery")
 
-  if (httr2::resp_is_error(resp)) {
+  if (httr2::resp_status(resp) != 200L) {
     err_http(
       c("x" = "Failed to fetch OIDC discovery document"),
       resp,
@@ -832,6 +858,13 @@ oauth_provider_oidc_discover <- function(
   )
   for (field in optional_string_arrays) {
     .discover_validate_optional_string_array(disc, field)
+  }
+  if (
+    "grant_types_supported" %in%
+      names(disc) &&
+      !"authorization_code" %in% disc[["grant_types_supported"]]
+  ) {
+    err_parse("Discovery grant_types_supported must include authorization_code")
   }
 
   invisible(TRUE)

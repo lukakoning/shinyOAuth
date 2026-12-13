@@ -60,7 +60,11 @@
 #'     response <- httr2::request("https://api.example/v1/records") |>
 #'       httr2::req_auth_bearer_token(connection[["access_token"]]("read")) |>
 #'       httr2::req_perform()
-#'     httr2::resp_body_json(response)
+#'     httr2::resp_check_content_type(response, "application/json", valid_suffix = "json")
+#'     jsonlite::parse_json(
+#'       httr2::resp_body_string(response, "UTF-8"),
+#'       simplifyVector = FALSE
+#'     )
 #'   })
 #' }
 #' }
@@ -266,7 +270,10 @@ OAuthConnection <- R6::R6Class(
     is_usable = function(target = NULL) {
       target <- token_target_name(private[[".client"]], target)
       tryCatch(
-        connection_record_status(token_target_select(private[["record"]](), target)) %in%
+        connection_record_status(
+          token_target_select(private[["record"]](), target),
+          observe_expiry = TRUE
+        ) %in%
           c("active", "limited"),
         error = function(...) FALSE
       )
@@ -572,7 +579,7 @@ OAuthConnection <- R6::R6Class(
             ) {
               "not_acquired"
             } else {
-              connection_record_status(selected)
+              connection_record_status(selected, observe_expiry = TRUE)
             },
             granted_scopes = if (is.null(token)) {
               character()

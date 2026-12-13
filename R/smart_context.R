@@ -42,12 +42,18 @@
 #' read_current_patient <- function(connection) {
 #'   context <- smart_context(connection)
 #'   if (is.null(context[["patient"]])) return(NULL)
-#'   httr2::resp_body_json(smart_patient(connection))
+#'   response <- smart_patient(connection)
+#'   httr2::resp_check_status(response)
+#'   httr2::resp_check_content_type(response, "application/json", valid_suffix = "json")
+#'   jsonlite::parse_json(httr2::resp_body_string(response), simplifyVector = FALSE)
 #' }
 #'
 #' # The signed-in user can be different from the patient whose chart is open.
 #' read_signed_in_user <- function(connection) {
-#'   httr2::resp_body_json(smart_fhir_user(connection))
+#'   response <- smart_fhir_user(connection)
+#'   httr2::resp_check_status(response)
+#'   httr2::resp_check_content_type(response, "application/json", valid_suffix = "json")
+#'   jsonlite::parse_json(httr2::resp_body_string(response), simplifyVector = FALSE)
 #' }
 #' @export
 smart_context <- function(connection) {

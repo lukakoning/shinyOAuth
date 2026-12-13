@@ -416,3 +416,77 @@ test_that("registry validates configuration and does not render unrecognized GET
   )
   expect_identical(response[["status"]], 400L)
 })
+
+test_that("shared JARM routing respects each issuer's duplicate-iss policy", {
+  for (post in c(FALSE, TRUE)) {
+    clients <- registry_test_clients(shared = TRUE, jarm = TRUE, post = post)
+    clients[[1]]@provider@jarm_tolerate_duplicate_top_level_iss <- TRUE
+    ui <- oauth_ui(shiny::fluidPage("App"), clients = clients)
+    for (scenario in c(
+      "strict",
+      "conflict",
+      "other",
+      "bad_signature",
+      "match"
+    )) {
+      client <- clients[[if (scenario == "strict") 2L else 1L]]
+      state <- parse_query_param(
+        prepare_call(client, valid_browser_token()),
+        "state"
+      )
+      issuer <- client@provider@issuer
+      extra <- if (scenario == "other") '"code":"ok",' else ""
+      duplicate <- if (scenario == "conflict") {
+        "https://other.example"
+      } else {
+        issuer
+      }
+      payload <- paste0(
+        '{"iss":"',
+        issuer,
+        '","aud":"',
+        client@client_id,
+        '","exp":',
+        floor(as.numeric(Sys.time())) + 60,
+        ',"code":"ok",',
+        extra,
+        '"iss":"',
+        duplicate,
+        '","state":"',
+        state,
+        '"}'
+      )
+      signed <- paste(
+        base64url_encode(charToRaw('{"alg":"HS256","typ":"JWT"}')),
+        base64url_encode(charToRaw(payload)),
+        sep = "."
+      )
+      key <- if (scenario == "bad_signature") {
+        strrep("z", 64)
+      } else {
+        client@client_secret
+      }
+      signature <- openssl::sha256(charToRaw(signed), key = charToRaw(key))
+      encoded <- httr2::url_query_build(list(
+        response = paste(signed, base64url_encode(signature), sep = ".")
+      ))
+      req <- list(
+        REQUEST_METHOD = if (post) "POST" else "GET",
+        PATH_INFO = "/callback",
+        QUERY_STRING = if (post) "" else encoded,
+        rook.url_scheme = "https",
+        HTTP_HOST = "app.example"
+      )
+      if (post) {
+        req[["CONTENT_TYPE"]] <- "application/x-www-form-urlencoded"
+        req[["rook.input"]] <- list(read = function(n) charToRaw(encoded))
+      }
+      result <- callback_rejection_terminal(ui, req)
+      expect_identical(
+        result[["status"]],
+        if (scenario == "match") 303L else 400L,
+        info = scenario
+      )
+    }
+  }
+})

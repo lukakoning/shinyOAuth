@@ -81,8 +81,9 @@
 #'   It sends a `code_challenge` with the login
 #'   request and a matching secret `code_verifier` during token exchange.
 #'
-#' @param pkce_method PKCE code challenge method: `"S256"` (default), or
-#' `"plain"` for compatibility with providers that require it.
+#' @param pkce_method Keep the default `"S256"` to send a hash of the PKCE
+#'   verifier. The legacy `"plain"` method exposes the verifier in the login
+#'   request. Discovery never switches to `"plain"` automatically.
 #'
 #' @param use_nonce Whether to tie the ID token to this login using a random nonce.
 #'   The package sends it in the request and checks it in the returned ID token.
@@ -1429,6 +1430,9 @@ oauth_provider_validate <- function(self) {
   if (!is.null(max_age_info[["error"]])) {
     return(max_age_info[["error"]])
   }
+  if (!is.null(max_age_info[["value"]]) && !provider_uses_oidc(self)) {
+    return("OAuthProvider: max_age requires an OpenID Connect provider")
+  }
 
   default_reserved_auth_keys <- c(
     "response_type",
@@ -2064,6 +2068,17 @@ oauth_provider_validate <- function(self) {
   }
 
   if (isTRUE(self@userinfo_signed_jwt_required)) {
+    if (
+      isTRUE(self@userinfo_required) &&
+        !length(setdiff(
+          toupper(self@userinfo_allowed_algs %||% self@allowed_algs),
+          c("HS256", "HS384", "HS512")
+        ))
+    ) {
+      return(
+        "OAuthProvider: required signed UserInfo needs a shared asymmetric signing algorithm"
+      )
+    }
     if (!is_valid_string(self@userinfo_url) || !is_ok_host(self@userinfo_url)) {
       return(
         "OAuthProvider: userinfo_signed_jwt_required = TRUE requires a valid userinfo_url"

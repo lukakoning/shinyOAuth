@@ -170,7 +170,7 @@ module_refresh_controller <- function(
     }
     # The proactive observer renews the primary token. A sibling acquisition
     # must neither postpone that renewal nor erase the primary's backoff.
-    if (is.null(target) || identical(target, client@token_target_default)) {
+    if (is.null(target) || identical(target, token_target_name(client))) {
       values[["refresh_next_attempt_at"]] <- next_attempt
       values[["refresh_failure_count"]] <- failure_count
     }
@@ -266,17 +266,15 @@ module_refresh_controller <- function(
     }
     explicit_scopes <- scopes
     accepted_extra_scopes <- NULL
-    if (is.null(target) && is.null(scopes) && narrowed) {
-      accepted_extra_scopes <- authorization_extra_scopes(client, token)
-      scopes <- if (client_uses_smart_scopes(client)) {
-        authorization_retained_scopes(
-          client,
-          token,
-          operations[["last_authorized_scopes"]]
-        )
-      } else {
-        setdiff(token@granted_scopes, accepted_extra_scopes)
-      }
+    if (is.null(target) && is.null(scopes)) {
+      policy <- automatic_refresh_policy(
+        client,
+        token,
+        narrowed,
+        operations[["last_authorized_scopes"]]
+      )
+      scopes <- policy[["scopes"]]
+      accepted_extra_scopes <- policy[["extra"]]
     }
     target_request <- if (!is.null(target)) {
       token_target_refresh_request(client, target, bundle[["limits"]], scopes)
@@ -306,6 +304,13 @@ module_refresh_controller <- function(
     pending <<- NULL
     pending_target <<- target
     pending_scopes <<- scopes
+    deadline <- if (
+      !indefinite_session && is.null(target) && is.finite(primary@expires_at)
+    ) {
+      primary@expires_at + refresh_lead_seconds + 5
+    } else {
+      Inf
+    }
     operation <- hooks[["begin"]]("refresh", source_token = primary)
     if (is.null(target)) {
       operations[["last_authorized_scope_narrowed"]] <- narrowed
@@ -438,8 +443,13 @@ module_refresh_controller <- function(
         indefinite_session,
         reauth_after_seconds
       )
-      if (!isTRUE(hooks[["can_apply"]](operation, "refresh")) || expired) {
+      current <- isTRUE(hooks[["can_apply"]](operation, "refresh"))
+      late <- as.numeric(Sys.time()) >= deadline
+      if (!current || expired || late) {
         hooks[["finish"]](operation, "refresh")
+        if (current && !expired && late) {
+          hooks[["expire"]](primary)
+        }
         hooks[["discard"]](
           fresh,
           shiny_session = captured,
@@ -610,7 +620,8 @@ module_proactive_refresh <- function(
       if (remaining > 0) {
         wake <- shiny_timer_delay_ms(
           remaining,
-          buffer_seconds = stats::runif(1, 0, 1)
+          buffer_seconds = stats::runif(1, 0, min(1, lead / 2)),
+          minimum_ms = 1
         )
       } else {
         next_attempt <- max(

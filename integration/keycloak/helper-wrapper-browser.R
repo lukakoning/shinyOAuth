@@ -98,11 +98,7 @@ keycloak_wrapper_attack_setup <- function(retained, .env = parent.frame()) {
   if (keycloak_browser_port_in_use(8100L)) {
     stop("Wrapper attack fixture port 8100 is occupied")
   }
-  provider <- shinyOAuth::oauth_provider_keycloak(
-    "http://localhost:8080",
-    "shinyoauth"
-  )
-  provider@par_url <- NA_character_
+  provider <- make_provider_for_issuer(name = "keycloak-shinyoauth")
   client <- make_public_client(
     provider,
     redirect_uri = paste0(origin, "/callback"),

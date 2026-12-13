@@ -133,6 +133,14 @@ test_that("target acquisition and resource HTTP carry verifiable DPoP proofs", {
       .accept_login_token(token, NULL)
       .finish_auth_operation(operation, "login")
       current <- values[["connection"]]()
+      before <- values[["targets"]]
+      error <- tryCatch(
+        current[["access_token"]](target = "secondary"),
+        error = identity
+      )
+      expect_identical(error[["context"]][["reason"]], "unsupported_token_binding")
+      expect_identical(values[["targets"]], before)
+      expect_identical(current[["summary"]]("secondary")[["status"]], "not_acquired")
       response <- current[["request"]](
         "secondary",
         "records",
@@ -221,6 +229,14 @@ test_that("target acquisition and resource TLS require the bound client certific
       .accept_login_token(token, NULL)
       .finish_auth_operation(operation, "login")
       current <- values[["connection"]]()
+      before <- values[["targets"]]
+      error <- tryCatch(
+        current[["access_token"]](target = "secondary"),
+        error = identity
+      )
+      expect_identical(error[["context"]][["reason"]], "unsupported_token_binding")
+      expect_identical(values[["targets"]], before)
+      expect_identical(current[["summary"]]("secondary")[["status"]], "not_acquired")
       response <- current[["request"]](
         "secondary",
         "records",

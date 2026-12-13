@@ -114,3 +114,49 @@ test_that("successful preflight does not persist a login or contact the provider
   expect_null(preflight_reauthorization(client, scopes = client@scopes))
   expect_setequal(client@state_store[["keys"]](), keys)
 })
+
+test_that("replacement reserves pending and store capacity before disconnect", {
+  for (scenario in c("full", "pending", "competing")) {
+    f <- manager_test_fixture(
+      store = oauth_connection_store_memory(
+        max_entries = if (scenario == "full") 1L else 3L
+      )
+    )
+    manager <- f[["manager"]]
+    shiny::testServer(
+      oauth_connections_server,
+      args = list(id = "health", manager = manager),
+      session = manager_test_session(manager_test_cookie(f)),
+      {
+        id <- manager_test_accept(controller)
+        current <- connection(id)
+        pending <- manager[["state"]][["pending"]]
+        if (scenario == "pending") {
+          for (i in seq_len(1000L)) {
+            pending[[as.character(i)]] <- list(context = list(expires_at = Inf))
+          }
+        }
+        if (scenario == "competing") {
+          other <- manager_test_accept(
+            controller,
+            "b",
+            manager_test_token("other", "other-refresh")
+          )
+          controller[["reauthorize"]](other)
+        }
+        expect_error(controller[["reauthorize"]](id), "capacity")
+        expect_true(current[["is_usable"]]())
+        if (scenario == "competing") {
+          hooks <- controller[["hooks"]]("b")
+          context <- hooks[["prepare"]]()
+          hooks[["accept"]](
+            manager_test_token("next", "next-refresh"),
+            context,
+            as.numeric(Sys.time())
+          )
+          expect_length(pending, 0L)
+        }
+      }
+    )
+  }
+})

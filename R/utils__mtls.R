@@ -455,9 +455,9 @@ normalize_token_cnf <- function(cnf) {
 #' @keywords internal
 #' @noRd
 token_cnf_from_access_token <- function(access_token) {
-  # Keep legacy JWT inspection available; opt into opacity for providers whose
-  # access-token representation is not part of the client agreement.
-  format <- getOption("shinyOAuth.access_token_cnf", "jwt")
+  # RFC 9068 section 6 requires clients to treat access tokens as opaque.
+  # Decoding is an explicit compatibility choice for other provider contracts.
+  format <- getOption("shinyOAuth.access_token_cnf", "opaque")
   if (
     !is.character(format) ||
       length(format) != 1L ||

@@ -53,6 +53,9 @@ test_that("ordinary replacement retains prior scope evidence without requesting 
         {
           session[["flushReact"]]()
           .accept_login_token(initial, NULL)
+          expect_true(values[["connection"]]()[["refresh"]]())
+          request <- tail(f[["state"]][["requests"]], 1L)[[1L]]
+          expect_setequal(normalize_scope_tokens(request[["scope"]]), c("openid", "read"))
           values[["reauthorize"]]()
           values[["browser_token"]] <- browser
           url <<- .build_auth_url()
@@ -202,6 +205,9 @@ test_that("managed replacement keeps extra evidence after restoration and uncert
       session = manager_test_session(cookie),
       {
         connection_id <<- manager_test_accept(controller, token = token)
+        expect_true(connection(connection_id)[["refresh"]]())
+        request <- tail(f[["state"]][["requests"]], 1L)[[1L]]
+        expect_setequal(normalize_scope_tokens(request[["scope"]]), c("openid", "read"))
       }
     )
     # Force reconstruction from the encrypted record in the next session.

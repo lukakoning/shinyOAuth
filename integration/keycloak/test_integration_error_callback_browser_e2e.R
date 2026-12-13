@@ -34,6 +34,7 @@ make_error_callback_browser_app <- function(
   )
 
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     auth <- shinyOAuth::oauth_module_server(
       module_id,
       client,
@@ -268,11 +269,7 @@ build_error_callback_url <- function(
 }
 
 make_browser_error_provider <- function() {
-  provider <- shinyOAuth::oauth_provider_keycloak(
-    base_url = "http://localhost:8080",
-    realm = "shinyoauth"
-  )
-  provider@par_url <- NA_character_
+  provider <- make_provider_for_issuer(name = "keycloak-shinyoauth")
   provider
 }
 

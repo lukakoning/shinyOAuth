@@ -72,7 +72,8 @@ oauth_client(
     else {
      character()
  },
-  state_transport = c("encrypted", "reference")
+  state_transport = c("encrypted", "reference"),
+  client_assertion_profile = c("provider", "rfc10070")
 )
 }
 \arguments{
@@ -85,7 +86,8 @@ oauth_client(
 \code{Sys.getenv()}. Omit it for registrations that do not use a secret.
 
 It is required for \code{token_auth_style = "header"}. With \code{"body"} and PKCE,
-an empty secret is omitted. With \code{"public"} (alias \code{"none"}), it is never
+an empty secret sends only the client ID. Discovery must then advertise
+\code{"none"}. With \code{"public"} (alias \code{"none"}), the secret is never
 sent for client authentication. HMAC-signed ID token validation still
 requires a non-empty secret, regardless of the client authentication method.}
 
@@ -114,13 +116,18 @@ When omitted with \code{token_targets}, API scopes are inferred from those
 declarations. Explicit \code{scopes} must include every target's API scopes;
 they are never expanded from declarations. With no targets, the default
 requests no API scopes. OIDC adds \code{"openid"}; request further identity and
-refresh-consent scopes explicitly.}
+refresh-consent scopes explicitly. When requesting \code{"offline_access"}
+with OIDC, set \code{extra_auth_params = list(prompt = "consent")} on the
+provider unless it allows offline access under other conditions. SMART
+OIDC adds the prompt automatically unless configured as preauthorized.}
 
 \item{resource}{Optional RFC 8707 resource indicator(s). Supply a character
 vector of absolute URIs to request audience-restricted tokens for one or
 more protected resources. Each value is sent as a repeated \code{resource}
 parameter on the authorization request, initial token exchange, and token
-refresh requests. Default is \code{character(0)}.}
+refresh requests. Default is \code{character(0)}. When configured, remove
+\code{resource} from provider \code{extra_auth_params} and \code{extra_token_params}.
+Defining it in both places raises a configuration error.}
 
 \item{claims}{Optional request for specific OIDC user information, beyond scopes.
 Default \code{NULL} sends no request. Supply a list with \code{userinfo} and/or
@@ -372,8 +379,9 @@ error.
 }}
 
 \item{claims_validation}{What to do if requested claims are missing or have
-unexpected values: \code{"warn"} continues with a warning, \code{"strict"} stops
-login, and \code{"none"} skips the check. When omitted, \code{\link[=oauth_client]{oauth_client()}} uses
+unexpected values. \code{"warn"} continues with a warning, \code{"strict"} stops
+login, refresh or \code{\link[=get_userinfo]{get_userinfo()}}, and \code{"none"} skips the check.
+When omitted, \code{\link[=oauth_client]{oauth_client()}} uses
 \code{"warn"} if \code{claims} includes \code{essential = TRUE}, \code{value}, or \code{values}
 requirements, and \code{"none"} otherwise. Checks on \code{claims[["id_token"]]} require
 ID token validation (\code{id_token_validation = TRUE} or \code{use_nonce = TRUE}).
@@ -394,7 +402,8 @@ the corresponding time claims.}
 requirements, such as a provider's multi-factor authentication (MFA) policy.
 Use the provider's Authentication Context Class Reference (ACR) identifiers.
 The validated ID token must contain a matching \code{acr} or login fails.
-The request also sends \code{acr_values} as a hint to the provider.
+The request also sends \code{acr_values} as a hint unless the ID token
+claims request already specifies one or more \code{acr} values.
 Requires \code{id_token_validation = TRUE} and an \code{issuer}.
 Default \code{character(0)} imposes no requirement.}
 
@@ -449,12 +458,11 @@ routes distinct.}
 
 \item{dpop_require_observed_cnf}{Logical. When \code{TRUE}, shinyOAuth rejects
 \code{token_type = "DPoP"} access tokens unless it can observe \code{cnf[["jkt"]]}
-locally, from the token response, introspection, or optional JWT access-token
-inspection. Set \code{options(shinyOAuth.access_token_cnf = "opaque")} to disable
-access-token decoding for both DPoP and mTLS; the compatibility default
-\code{"jwt"} inspects JWT \code{cnf} without treating it as signature validation.
-Opaque tokens then need binding metadata in the token response or
-introspection result.
+in the token response or introspection by default. Access tokens stay
+opaque for both DPoP and mTLS (RFC 9068 section 6). For other provider
+contracts, \code{options(shinyOAuth.access_token_cnf = "jwt")} also counts
+locally decoded \code{cnf} as observed. This does not verify the signature.
+Keep the default when you need independent confirmation from the provider.
 Default is \code{FALSE}.}
 
 \item{jarm_signed_response_alg}{Optional expected JWS algorithm for
@@ -514,7 +522,7 @@ Extra token headers apply only to token exchange and refresh; set
 
 \item{mtls_require_observed_cnf}{Logical, default \code{TRUE}. When
 \code{mtls_certificate_bound_access_tokens = TRUE}, require \code{cnf[["x5t#S256"]]}
-in the token response, JWT access token, or introspection and verify that
+in the token response or introspection by default and verify that
 it matches the configured certificate. \code{FALSE} allows missing confirmation
 for server-enforced opaque bindings. Observed confirmation is validated;
 mismatches and conflicting claims are rejected.}
@@ -598,6 +606,14 @@ automatically.}
 the opaque identifier (22-128 characters) and retains the encrypted payload
 in \code{state_store}. Both modes enforce the same bindings and single-use
 consumption. Reference mode requires atomic \code{take()} for shared stores.}
+
+\item{client_assertion_profile}{Constructor preset for JWT client authentication.
+For new registrations that support RFC 10070, use \code{"rfc10070"}. It sets
+the sole audience to the trusted, concrete HTTPS issuer and the type
+to \code{"client-authentication+jwt"} across all endpoints. Conflicting explicit
+settings are rejected. The default \code{"provider"} preserves endpoint-specific
+defaults and overrides. Neither preset selects an authentication method
+or applies to JWT authorization grants.}
 }
 \value{
 \link{OAuthClient} object

@@ -1052,13 +1052,16 @@ testthat::test_that("Shiny module E2E request_uri expiry is rejected before call
   )
   app_url <- sprintf("http://127.0.0.1:%d", app_port)
 
+  # Issuance rounds down to whole seconds. A one-second lifetime can end
+  # during signing, before the app can publish the URL under test.
+  request_object_ttl <- 5
   app_process <- .start_request_uri_app(
     repo_root = .repo_root(),
     app_port = app_port,
     public_base_url = public_base_url,
     app_url = app_url,
     prepare_only = TRUE,
-    request_object_ttl = 1
+    request_object_ttl = request_object_ttl
   )
   on.exit(.stop_request_uri_app(app_process), add = TRUE)
   .wait_for_request_uri_app(app_process, app_port)
@@ -1086,7 +1089,8 @@ testthat::test_that("Shiny module E2E request_uri expiry is rejected before call
   prepared <- .wait_for_request_uri_auth_url(drv)
   .wait_for_request_uri_capture(drv)
 
-  Sys.sleep(2)
+  # Start the expiry wait only after the browser has seen the published URL.
+  Sys.sleep(request_object_ttl + 1)
 
   .navigate_browser_to_url(drv, prepared[["auth_url"]])
   drv[["wait_for_js"]](
