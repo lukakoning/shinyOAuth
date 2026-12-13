@@ -46,8 +46,13 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="shinyoauth-development-version">shinyOAuth (development version)<a class="anchor" aria-label="anchor" href="#shinyoauth-development-version"></a></h2>
-<ul><li><p>Managed sign-ins, connection checks, and token refreshes do less repeated work. In apps where many users have saved connections, checking one user’s connections is also faster. Connections still check the current redirect host policy and configured TLS files when read.</p></li>
+<ul><li><p>A managed <code>$request(refresh = TRUE)</code> no longer reruns its Shiny observer when it refreshes a token. This could send the same write twice.</p></li>
+<li><p>With <code>reauth_after_seconds</code>, OpenID Connect still requires a fresh login after a denied sign-in or a refresh failure at the login deadline.</p></li>
+<li><p>Managed connections now require a new sign-in if a provider returns a malformed replacement refresh token. If the provider omits the replacement, the existing token stays in use.</p></li>
+<li><p>Printed clients and tokens now hide SMART scope filters that can contain patient identifiers. Detailed OpenTelemetry traces hide them too.</p></li>
+<li><p>Managed sign-ins, connection checks, and token refreshes do less repeated work. In apps where many users have saved connections, checking one user’s connections is also faster. Connections still check the current redirect host policy and configured TLS files when read.</p></li>
 <li><p>Authenticated API requests now support redacted header values set when building a request with httr2 1.4.0. If a header secret is no longer available, the error tells you to re-create the request. Printing an httr2 request now hides DPoP proofs and access tokens. shinyOAuth requires httr2 1.2.0 or later.</p></li>
+<li><p>shinyOAuth now rejects <code><a href="https://httr2.r-lib.org/reference/obfuscate.html" class="external-link">httr2::obfuscated()</a></code> headers on older httr2 versions that would send the encoded text unchanged.</p></li>
 <li><p>Form-encoded token responses and SMART launch queries preserve literal quotes in parameter values across supported httr2 versions.</p></li>
 <li><p><code><a href="../reference/check_oauth21.html">check_oauth21()</a></code> and the advanced security guide now point to the published standard for JWT client authentication (RFC 10070).</p></li>
 </ul></div>

@@ -83,7 +83,9 @@ options(shinyOAuth.otel_include_authorization_details = TRUE)
 ```
 
 The added names can identify privileges, tenants or data categories.
-This option is independent of detailed error-message exposure.
+This option is independent of detailed error-message exposure. Console
+output and scope attributes replace SMART query constraints with
+`?[redacted]`, even when authorization details are enabled.
 
 ## Asynchronous workers
 

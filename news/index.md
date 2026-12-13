@@ -2,6 +2,22 @@
 
 ## shinyOAuth (development version)
 
+- A managed `$request(refresh = TRUE)` no longer reruns its Shiny
+  observer when it refreshes a token. This could send the same write
+  twice.
+
+- With `reauth_after_seconds`, OpenID Connect still requires a fresh
+  login after a denied sign-in or a refresh failure at the login
+  deadline.
+
+- Managed connections now require a new sign-in if a provider returns a
+  malformed replacement refresh token. If the provider omits the
+  replacement, the existing token stays in use.
+
+- Printed clients and tokens now hide SMART scope filters that can
+  contain patient identifiers. Detailed OpenTelemetry traces hide them
+  too.
+
 - Managed sign-ins, connection checks, and token refreshes do less
   repeated work. In apps where many users have saved connections,
   checking one user’s connections is also faster. Connections still
@@ -13,6 +29,11 @@
   available, the error tells you to re-create the request. Printing an
   httr2 request now hides DPoP proofs and access tokens. shinyOAuth
   requires httr2 1.2.0 or later.
+
+- shinyOAuth now rejects
+  [`httr2::obfuscated()`](https://httr2.r-lib.org/reference/obfuscate.html)
+  headers on older httr2 versions that would send the encoded text
+  unchanged.
 
 - Form-encoded token responses and SMART launch queries preserve literal
   quotes in parameter values across supported httr2 versions.

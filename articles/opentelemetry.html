@@ -146,7 +146,10 @@ adds those names to the exported records:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>shinyOAuth.otel_include_authorization_details <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p>The added names can identify privileges, tenants or data categories.
-This option is independent of detailed error-message exposure.</p>
+This option is independent of detailed error-message exposure. Console
+output and scope attributes replace SMART query constraints with
+<code>?[redacted]</code>, even when authorization details are
+enabled.</p>
 </div>
 </div>
 <div class="section level2">
