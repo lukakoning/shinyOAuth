@@ -460,7 +460,7 @@ test_that("aggregate scope limits agree at configuration and reauthorization bou
     )
     expect_setequal(authorization_scope_limit(client, scopes), client@scopes)
     browser <- valid_browser_token()
-    prepared <- prepare_call_internal(
+    prepared <- start_authorization(
       client,
       browser,
       .requested_scopes = scopes,
@@ -1608,7 +1608,7 @@ test_that("sealed replacement limits select the primary independently of overlap
     )
   })
   browser <- valid_browser_token()
-  url <- prepare_call_internal(
+  url <- start_authorization(
     client,
     browser,
     .requested_scopes = token_target_authorization_scopes(client, limits),
@@ -2085,7 +2085,7 @@ test_that("managed target replacement survives the callback JSON round trip", {
       hooks <- controller[["hooks"]]("a")
       context <- hooks[["prepare"]]()
       browser <- valid_browser_token()
-      prepared <- prepare_call_internal(
+      prepared <- start_authorization(
         client,
         browser,
         .defer_build = TRUE,

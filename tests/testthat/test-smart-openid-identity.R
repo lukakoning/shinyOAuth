@@ -189,7 +189,7 @@ test_that("SMART offline consent prompting is limited to OIDC and the current re
     required_scopes = "user/Patient.r", ...
   )
   query <- function(client, scopes = NULL) {
-    httr2::url_parse(prepare_call_internal(
+    httr2::url_parse(start_authorization(
       client, valid_browser_token(), .requested_scopes = scopes
     ))[["query"]]
   }

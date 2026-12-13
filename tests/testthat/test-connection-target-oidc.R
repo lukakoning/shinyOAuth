@@ -89,7 +89,7 @@ test_that("optional OIDC permissions remain narrowed on the wire and in stored p
     )
   }
   browser <- valid_browser_token()
-  url <- prepare_call_internal(
+  url <- start_authorization(
     client,
     browser,
     .requested_scopes = token_target_authorization_scopes(

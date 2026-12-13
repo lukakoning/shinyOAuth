@@ -111,7 +111,7 @@ test_that("non-OIDC and SMART replacement retain only granted offline access", {
             hooks <- controller[["hooks"]]("a")
             context <- hooks[["prepare"]]()
             expect_setequal(context[["requested_scopes"]], expected)
-            replacement <- exchange(prepare_call_internal(
+            replacement <- exchange(start_authorization(
               client,
               browser,
               .requested_scopes = context[["requested_scopes"]]

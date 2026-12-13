@@ -331,7 +331,7 @@ test_that("managed OIDC replacement seals matching login and target scope limits
           context[["target_limits"]][["secondary"]],
           c(f[["scope"]]("secondary", "read"), "offline_access")
         )
-        url <- prepare_call_internal(
+        url <- start_authorization(
           client,
           browser,
           .transaction_context = context,

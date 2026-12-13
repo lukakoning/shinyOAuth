@@ -45,7 +45,7 @@ test_that("replacement state limits are checked before ending either authorizati
       )
       # Initial login fits these same limits; only replacement carries the
       # configured scopes and per-target limits that exceed the selected cap.
-      prepared <- prepare_call_internal(
+      prepared <- start_authorization(
         client,
         valid_browser_token(),
         .defer_build = TRUE

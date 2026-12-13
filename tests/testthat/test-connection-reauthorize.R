@@ -112,7 +112,7 @@ test_that("single-module reauthorization preserves its accepted scope limit", {
         httr2::url_parse(redirects[[1L]])[["query"]][["scope"]],
         "read"
       )
-      prepared <- prepare_call_internal(
+      prepared <- start_authorization(
         client,
         valid_browser_token(),
         .defer_build = TRUE,
@@ -198,7 +198,7 @@ test_that("reauthorization scope overrides are authenticated and bounded", {
   local_options(shinyOAuth.skip_browser_token = TRUE)
   client <- make_test_client(use_nonce = FALSE)
   client@scopes <- c("read", "write")
-  prepared <- prepare_call_internal(
+  prepared <- start_authorization(
     client,
     "__SKIPPED__",
     .defer_build = TRUE,
@@ -216,7 +216,7 @@ test_that("reauthorization scope overrides are authenticated and bounded", {
   )
   expect_s3_class(error, "shinyOAuth_state_error")
   error <- tryCatch(
-    prepare_call_internal(client, "__SKIPPED__", .requested_scopes = "admin"),
+    start_authorization(client, "__SKIPPED__", .requested_scopes = "admin"),
     error = identity
   )
   expect_s3_class(error, "shinyOAuth_input_error")
@@ -249,7 +249,7 @@ test_that("replacement code exchange enforces the sealed scope limit", {
   })
   exchange <- function() {
     browser <- valid_browser_token()
-    url <- prepare_call_internal(client, browser, .requested_scopes = "read")
+    url <- start_authorization(client, browser, .requested_scopes = "read")
     handle_callback(
       client,
       code = "synthetic-code",

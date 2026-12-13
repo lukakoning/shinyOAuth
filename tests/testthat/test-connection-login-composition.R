@@ -63,7 +63,7 @@ for (base in c("/", "/app/")) {
       additional_clients = list(login = login),
       launch_routes = list(smart_launch_route(paste0(base, "launch"), "fhir"))
     )
-    prepared <- prepare_call_internal(
+    prepared <- start_authorization(
       login,
       valid_browser_token(),
       .defer_build = TRUE
@@ -144,7 +144,7 @@ for (post in c(FALSE, TRUE)) {
         browser <- valid_browser_token()
         for (id in c("login", "health-fhir")) {
           client <- if (id == "login") login else fhir
-          prepared <- prepare_call_internal(
+          prepared <- start_authorization(
             client,
             browser,
             .defer_build = TRUE,
@@ -267,7 +267,7 @@ for (post in c(FALSE, TRUE)) {
           controller <- connection_manager_controller(manager, session)
           for (id in c("login", "health-fhir")) {
             client <- if (id == "login") login else fhir
-            prepared <- prepare_call_internal(
+            prepared <- start_authorization(
               client,
               browser,
               .defer_build = TRUE,

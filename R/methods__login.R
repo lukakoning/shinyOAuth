@@ -50,10 +50,34 @@ prepare_call <- function(
     "client",
     "oauth_client"
   )
-  prepare_call_internal(oauth_client, browser_token, request_uri_publisher)
+  start_authorization(oauth_client, browser_token, request_uri_publisher)
 }
 
-prepare_call_internal <- function(
+#' Start an authorization transaction
+#'
+#' Bind the login to its browser and generate one-time state. A Shiny session
+#' can defer building the request to register state or hand work to a worker.
+#'
+#' @param oauth_client Client starting the login.
+#' @param browser_token Browser binding for this transaction.
+#' @param request_uri_publisher Optional publisher for a signed request.
+#' @param .requested_max_age Optional override for the maximum age of the login.
+#' @param .defer_build Return prepared state for registration or worker
+#'   dispatch.
+#' @param .transaction_context Optional owner and session information.
+#' @param .smart_launch Optional SMART launch parameters.
+#' @param .authorization_request Whether the caller can send a POST request.
+#' @param .requested_scopes Optional scope limit for a replacement login.
+#' @param .target_limits Optional per-resource limits.
+#' @param .accepted_extra_scopes Extra permissions accepted during
+#'   reauthorization.
+#' @param .preflight Check the encoded state without saving it or contacting the
+#'   provider.
+#' @return A URL or POST request, prepared state for a deferred build, or
+#'   invisible NULL for a preflight check.
+#' @keywords internal
+#' @noRd
+start_authorization <- function(
   oauth_client,
   browser_token,
   request_uri_publisher = NULL,

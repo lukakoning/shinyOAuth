@@ -193,7 +193,7 @@ test_that("code redemption rejects a restored Microsoft OIDC-only target limit",
     stop("Token endpoint must not be called")
   })
   browser <- valid_browser_token()
-  prepared <- prepare_call_internal(
+  prepared <- start_authorization(
     client,
     browser,
     .requested_scopes = "openid",

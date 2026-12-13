@@ -316,7 +316,7 @@ test_that("managed consent survives storage, refresh, and uncertain credentials"
             context[["requested_scopes"]],
             c("openid", "read", if (!narrow) "offline_access")
           )
-          replacement <- exchange(prepare_call_internal(
+          replacement <- exchange(start_authorization(
             client,
             browser,
             .requested_scopes = context[["requested_scopes"]]

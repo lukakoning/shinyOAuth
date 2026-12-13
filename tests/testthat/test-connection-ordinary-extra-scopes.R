@@ -152,7 +152,7 @@ test_that("replacement callbacks reject new extras and restored configured right
     req_with_retry = f[["request"]]
   )
   for (extra in c("prior.write", "new.admin", "write")) {
-    url <- prepare_call_internal(
+    url <- start_authorization(
       client,
       browser,
       .requested_scopes = c("openid", "read", "offline_access"),
@@ -238,7 +238,7 @@ test_that("managed replacement keeps extra evidence after restoration and uncert
         forged <- context
         forged[["accepted_extra_scopes"]] <- "write"
         expect_false(hooks[["validate"]](forged))
-        replacement <- exchange(prepare_call_internal(
+        replacement <- exchange(start_authorization(
           client,
           browser,
           .requested_scopes = context[["requested_scopes"]],
@@ -274,7 +274,7 @@ test_that("extra scope evidence is bounded and cannot bypass scope restrictions"
     if (length(extra) == 129L) {
       extra <- paste0(extra, seq_along(extra))
     }
-    expect_error(prepare_call_internal(
+    expect_error(start_authorization(
       client,
       "__SKIPPED__",
       .requested_scopes = "read",
@@ -282,14 +282,14 @@ test_that("extra scope evidence is bounded and cannot bypass scope restrictions"
     ))
   }
   expect_error(
-    prepare_call_internal(
+    start_authorization(
       client,
       "__SKIPPED__",
       .accepted_extra_scopes = "prior.write"
     ),
     "requires a reauthorization"
   )
-  prepared <- prepare_call_internal(
+  prepared <- start_authorization(
     client,
     "__SKIPPED__",
     .defer_build = TRUE,
@@ -382,7 +382,7 @@ test_that("ordinary extra scope policy crosses real callback and refresh workers
     scopes = c("read", "write")
   )
   for (code in c("good", "bad")) {
-    url <- prepare_call_internal(
+    url <- start_authorization(
       client,
       "__SKIPPED__",
       .requested_scopes = "read",

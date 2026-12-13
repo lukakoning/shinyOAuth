@@ -166,7 +166,7 @@ test_that("SMART replacements retain context policy and acquire a new encounter"
             controller[["reauthorize"]](stored_id)
             hooks <- controller[["hooks"]]("a")
             context <- hooks[["prepare"]]()
-            replacement <- check_replacement(exchange(prepare_call_internal(
+            replacement <- check_replacement(exchange(start_authorization(
               client,
               browser,
               .requested_scopes = context[["requested_scopes"]]

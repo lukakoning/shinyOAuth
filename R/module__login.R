@@ -151,12 +151,9 @@ module_login_controller <- function(
       "accepted_extra_scopes"
     ]] %||%
       auth_operations[["reauth_extra_scopes"]]
-    register_prepared <- function(prepared) {
-      if (!is.null(.managed) && is.function(.managed[["prepared"]])) {
-        .managed[["prepared"]](prepared, managed_context)
-      }
-      invisible(NULL)
-    }
+    use_worker <- isTRUE(async) && provider_work
+    register <- .managed[["prepared"]]
+    defer_build <- use_worker || is.function(register)
     prepared <- NULL
     cleanup <- function() {
       if (!is.null(prepared)) {
@@ -167,83 +164,55 @@ module_login_controller <- function(
       }
       if (!is.null(.managed)) .managed[["cancel"]](managed_context)
     }
-    if (!isTRUE(async) || !provider_work) {
-      return(tryCatch(
-        {
-          if (!is.null(.managed) && is.function(.managed[["prepared"]])) {
-            prepared <- prepare_call_internal(
-              client,
-              values[["browser_token"]],
-              .requested_max_age = requested_max_age,
-              .defer_build = TRUE,
-              .transaction_context = managed_context,
-              .smart_launch = managed_launch,
-              .requested_scopes = requested_scopes,
-              .target_limits = target_limits,
-              .accepted_extra_scopes = accepted_extra_scopes
-            )
-            register_prepared(prepared)
-            finish_prepared_authorization(
-              build_prepared_authorization(client, prepared),
-              client,
-              prepared,
-              publisher
-            )
-          } else {
-            prepare_call_internal(
-              client,
-              values[["browser_token"]],
-              publisher,
-              requested_max_age,
-              .transaction_context = managed_context,
-              .smart_launch = managed_launch,
-              .authorization_request = .authorization_request,
-              .requested_scopes = requested_scopes,
-              .target_limits = target_limits,
-              .accepted_extra_scopes = accepted_extra_scopes
-            )
-          }
-        },
-        error = function(e) {
-          cleanup()
-          lifecycle[["set_error"]](
-            "auth_url_error",
-            e,
-            phase = "build_auth_url"
-          )
-          NA_character_
-        }
-      ))
+    operation <- if (use_worker) {
+      lifecycle[["begin"]](
+        "authorization",
+        source_token = values[["token"]],
+        new_epoch = TRUE
+      )
     }
-
-    operation <- lifecycle[["begin"]](
-      "authorization",
-      source_token = values[["token"]],
-      new_epoch = TRUE
-    )
     browser <- values[["browser_token"]]
     fail <- function(e) {
       cleanup()
-      if (lifecycle[["can_apply"]](operation, "authorization")) {
+      if (!use_worker || lifecycle[["can_apply"]](operation, "authorization")) {
         lifecycle[["set_error"]]("auth_url_error", e, phase = "build_auth_url")
-        lifecycle[["finish"]](operation, "authorization")
+        if (use_worker) lifecycle[["finish"]](operation, "authorization")
       }
       NA_character_
     }
+
+    # A manager must register the transaction before provider work starts.
+    # A worker likewise needs prepared state from the main process.
     tryCatch(
       {
-        prepared <- prepare_call_internal(
+        result <- start_authorization(
           client,
           browser,
+          request_uri_publisher = publisher,
           .requested_max_age = requested_max_age,
-          .defer_build = TRUE,
+          .defer_build = defer_build,
           .transaction_context = managed_context,
           .smart_launch = managed_launch,
+          .authorization_request = .authorization_request,
           .requested_scopes = requested_scopes,
           .target_limits = target_limits,
           .accepted_extra_scopes = accepted_extra_scopes
         )
-        register_prepared(prepared)
+        if (!defer_build) {
+          return(result)
+        }
+        prepared <- result
+        if (is.function(register)) {
+          register(prepared, managed_context)
+        }
+        if (!use_worker) {
+          return(finish_prepared_authorization(
+            build_prepared_authorization(client, prepared),
+            client,
+            prepared,
+            publisher
+          ))
+        }
         worker <- prepare_client_for_worker(client)
         dispatch <- async_dispatch
         if (is.null(worker)) {

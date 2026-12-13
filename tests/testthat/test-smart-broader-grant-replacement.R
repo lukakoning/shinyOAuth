@@ -81,7 +81,7 @@ test_that("broader SMART grants survive complete replacement authorization", {
       hooks <- controller[["hooks"]]("a")
       context <- hooks[["prepare"]]()
       expect_identical(context[["requested_scopes"]], "user/Patient.r")
-      url <- prepare_call_internal(
+      url <- start_authorization(
         client,
         "__SKIPPED__",
         .requested_scopes = context[["requested_scopes"]],
@@ -150,7 +150,7 @@ test_that("SMART replacement combines filters and resources in the advertised sy
   check <- function(client, granted, expected) {
     retained <- smart_authorization_retained_scopes(client, granted, client@scopes)
     expect_identical(retained, expected)
-    url <- prepare_call_internal(client, valid_browser_token(), .requested_scopes = retained)
+    url <- start_authorization(client, valid_browser_token(), .requested_scopes = retained)
     expect_identical(parse_query_param(url, "scope", decode = TRUE), expected)
   }
   client <- smart_client(

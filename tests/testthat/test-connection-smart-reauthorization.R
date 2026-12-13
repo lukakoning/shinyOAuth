@@ -89,7 +89,7 @@ test_that("standalone replacement obtains patient context with narrowed permissi
       hooks <- controller[["hooks"]]("a")
       context <- hooks[["prepare"]]()
       expect_setequal(context[["requested_scopes"]], expected)
-      url <- prepare_call_internal(
+      url <- start_authorization(
         client,
         browser,
         .requested_scopes = context[["requested_scopes"]]

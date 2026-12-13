@@ -234,7 +234,7 @@ test_that("managed provider-default replacement retains evidence after restorati
             hooks[["accept"]](forged_token, context, as.numeric(Sys.time())),
             "exceeds"
           )
-          url <- f[["authorize"]](prepare_call_internal(
+          url <- f[["authorize"]](start_authorization(
             client,
             browser,
             .transaction_context = context,
@@ -421,7 +421,7 @@ test_that("managed empty evidence limits survive restoration and uncertain refre
         context <- hooks[["prepare"]]()
         expect_identical(context[["accepted_extra_scopes"]], character())
         browser <- valid_browser_token()
-        url <- prepare_call_internal(
+        url <- start_authorization(
           client,
           browser,
           .transaction_context = context,
