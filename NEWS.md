@@ -6,6 +6,9 @@
 * With `reauth_after_seconds`, OpenID Connect still requires a fresh login
   after a denied sign-in or a refresh failure at the login deadline.
 
+* Printed clients and tokens now hide SMART scope filters that can contain
+  patient identifiers. Detailed OpenTelemetry traces hide them too.
+
 * Managed sign-ins, connection checks, and token refreshes do less repeated
   work. In apps where many users have saved connections, checking one user's
   connections is also faster. Connections still check the current redirect

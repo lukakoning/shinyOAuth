@@ -455,3 +455,28 @@ test_that("signed refresh identity continuity compares resolved FHIR references"
     )
   }
 })
+
+test_that("console and telemetry omit granular scope query values", {
+  scope <- "user/Patient.r?_id=synthetic-id"
+  client <- smart_client(
+    smart_client_fixture(),
+    "example",
+    "https://app.example/callback",
+    scopes = scope,
+    required_scopes = scope
+  )
+  token <- OAuthToken(access_token = "example", granted_scopes = scope)
+  local_options(shinyOAuth.otel_include_authorization_details = TRUE)
+  for (obj in list(client, token)) {
+    lines <- c(format(obj), capture.output(print(obj)))
+    expect_false(any(grepl("synthetic-id", lines, fixed = TRUE)))
+    expect_true(any(grepl("user/Patient.r?[redacted]", lines, fixed = TRUE)))
+  }
+  expect_identical(otel_scope_string(scope), "user/Patient.r?[redacted]")
+  expect_identical(
+    otel_scope_string(paste0(scope, ",another-id"), allow_commas = TRUE),
+    "user/Patient.r?[redacted]"
+  )
+  expect_identical(client@scopes, scope)
+  expect_identical(token@granted_scopes, scope)
+})
