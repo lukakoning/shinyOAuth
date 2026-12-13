@@ -34,7 +34,7 @@ module_callback_router <- function(
   tab_title_replacement <- config[["tab_title_replacement"]]
   tab_title_cleaning <- config[["tab_title_cleaning"]]
 
-  .form_post_module_registered <- function(module_id) {
+  form_post_module_registered <- function(module_id) {
     if (!is_valid_string(module_id)) {
       return(FALSE)
     }
@@ -47,7 +47,7 @@ module_callback_router <- function(
     ))
   }
 
-  .mark_unclaimed_form_post_query <- function(query_string) {
+  mark_unclaimed_form_post_query <- function(query_string) {
     raw_query <- query_string %||% ""
     last_query <- tryCatch(
       session[["userData"]][["shinyOAuth_last_unclaimed_form_post_query"]],
@@ -65,7 +65,7 @@ module_callback_router <- function(
 
   # Internal helper: query-based JARM reserves `response` on the configured
   # callback path, even when the value is not a compact JWT.
-  .query_response_is_reserved_callback <- function(
+  query_response_is_reserved_callback <- function(
     query_string,
     query_jarm_client = FALSE,
     current_path = NULL,
@@ -79,7 +79,7 @@ module_callback_router <- function(
       return(FALSE)
     }
 
-    .callback_route_matches(
+    callback_route_matches(
       current_uri = current_uri,
       current_path = current_path
     )
@@ -89,7 +89,7 @@ module_callback_router <- function(
   # to this client's configured redirect URI. The current path-only argument
   # remains available for internal tests; live observers always pass the
   # complete browser URI.
-  .callback_route_matches <- function(
+  callback_route_matches <- function(
     current_uri = NULL,
     current_path = NULL
   ) {
@@ -129,7 +129,7 @@ module_callback_router <- function(
   # or reject them.
   # @param query_string Current browser query string.
   # @return `TRUE` when this module should clear the callback query now.
-  .should_clear_authenticated_callback_query <- function(
+  should_clear_authenticated_callback_query <- function(
     query_string,
     current_path = NULL,
     current_uri = NULL
@@ -139,7 +139,7 @@ module_callback_router <- function(
       configured_jarm_transport[["transport"]] %||% NULL,
       "query"
     )
-    response_is_callback <- .query_response_is_reserved_callback(
+    response_is_callback <- query_response_is_reserved_callback(
       query_string,
       query_jarm_client = query_jarm_client,
       current_path = current_path,
@@ -173,12 +173,12 @@ module_callback_router <- function(
       return(TRUE)
     }
 
-    !isTRUE(.form_post_module_registered(form_post_id))
+    !isTRUE(form_post_module_registered(form_post_id))
   }
 
   # Internal helper: surface callback-query validation failures before any
   # state or token handling runs.
-  .reject_callback_query <- function(
+  reject_callback_query <- function(
     description,
     reason = NULL,
     drop_response = FALSE,
@@ -278,8 +278,8 @@ module_callback_router <- function(
     }
     if (!identical(form_post_id, callback_module_id)) {
       if (
-        !isTRUE(.form_post_module_registered(form_post_id)) &&
-          isTRUE(.mark_unclaimed_form_post_query(query_string))
+        !isTRUE(form_post_module_registered(form_post_id)) &&
+          isTRUE(mark_unclaimed_form_post_query(query_string))
       ) {
         clear_oauth_module_callback_query(
           session,
@@ -420,7 +420,7 @@ module_callback_router <- function(
         form_post_payload[["transport"]] %||% "form_post"
       )
     ) {
-      .reject_callback_query(
+      reject_callback_query(
         "OAuth callback used an unexpected response transport.",
         reason = "wrong_callback_transport"
       )
@@ -481,13 +481,8 @@ module_callback_router <- function(
     invisible(NULL)
   }
 
-  # Internal helper: process the current URL query string. Decides whether
-  # to log in, handle a callback, or surface an error. Used by the
-  # `url_search` observer and test hooks.
-  # @param query_string Current browser query string.
-  # @return No return value; updates module state, clears query params, or
-  #   triggers login or callback handling.
-  .process_query <- function(
+  # The URL observer and test hook use the same session router.
+  function(
     query_string,
     current_path = NULL,
     current_uri = NULL
@@ -534,7 +529,7 @@ module_callback_router <- function(
     )
     if (
       isTRUE(callback_keys_present) &&
-        !isTRUE(.callback_route_matches(
+        !isTRUE(callback_route_matches(
           current_uri = current_uri,
           current_path = current_path
         ))
@@ -543,7 +538,7 @@ module_callback_router <- function(
     }
 
     response_is_reserved_for_query_jarm <-
-      .query_response_is_reserved_callback(
+      query_response_is_reserved_callback(
         query_string,
         query_jarm_client = query_jarm_client,
         current_path = current_path,
@@ -552,7 +547,7 @@ module_callback_router <- function(
 
     if (!is.null(values[["token"]])) {
       if (
-        isTRUE(.should_clear_authenticated_callback_query(
+        isTRUE(should_clear_authenticated_callback_query(
           query_string,
           current_path = current_path,
           current_uri = current_uri
@@ -617,7 +612,7 @@ module_callback_router <- function(
         isTRUE(jarm_client) &&
         !isTRUE(query_jarm_client)
     ) {
-      .reject_callback_query(
+      reject_callback_query(
         description = paste(
           "JARM clients configured for",
           configured_jarm_transport[["mode"]],
@@ -632,7 +627,7 @@ module_callback_router <- function(
 
     if (isTRUE(response_is_jarm)) {
       if (isTRUE(direct_callback_params_present)) {
-        .reject_callback_query(
+        reject_callback_query(
           description = paste(
             "JARM response must not be combined with direct OAuth callback",
             "parameters"
@@ -652,7 +647,7 @@ module_callback_router <- function(
     }
 
     if (isTRUE(response_is_invalid_query_jarm)) {
-      .reject_callback_query(
+      reject_callback_query(
         description = paste(
           "Query-based JARM callbacks must carry a compact JWT in the",
           "response parameter."
@@ -664,7 +659,7 @@ module_callback_router <- function(
     }
 
     if (isTRUE(jarm_client) && isTRUE(direct_callback_params_present)) {
-      .reject_callback_query(
+      reject_callback_query(
         description = if (isTRUE(query_jarm_client)) {
           paste(
             "JARM clients must receive the callback in the response",
@@ -689,7 +684,7 @@ module_callback_router <- function(
           "form_post"
         )
     ) {
-      .reject_callback_query(
+      reject_callback_query(
         description = paste(
           "form_post clients must resume from the validated callback handle;",
           "direct OAuth query parameters are not accepted."
@@ -722,7 +717,7 @@ module_callback_router <- function(
         missing_state <- !is_valid_string(query[["state"]])
         missing_response_state <- isTRUE(has_exactly_one_response) &&
           isTRUE(missing_state)
-        .reject_callback_query(
+        reject_callback_query(
           description = conditionMessage(shape_error),
           reason = if (missing_response_state) {
             "missing_direct_callback_state"
@@ -784,6 +779,4 @@ module_callback_router <- function(
 
     return(invisible(NULL))
   }
-
-  .process_query
 }

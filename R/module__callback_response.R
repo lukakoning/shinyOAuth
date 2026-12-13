@@ -34,11 +34,11 @@ module_callback_handlers <- function(
 
   # Internal helper: run callback issuer enforcement and convert failures
   # into module error state. Used by `handle_code()` and
-  # `.handle_error_response()`.
+  # `handle_error_response()`.
   # @param iss Optional issuer returned on the callback.
   # @return `TRUE` when issuer validation succeeds, otherwise `FALSE` after
   #   recording module error state.
-  .enforce_callback_issuer_or_set_error <- function(iss = NULL) {
+  check_callback_issuer <- function(iss = NULL) {
     tryCatch(
       {
         enforce_callback_issuer(
@@ -95,12 +95,12 @@ module_callback_handlers <- function(
     browser,
     operations,
     hooks,
-    enforce_issuer = .enforce_callback_issuer_or_set_error
+    enforce_issuer = check_callback_issuer
   )
 
   # Internal helper: recheck a cached normalized JARM response before it is
   # resumed from the POST bridge or a pending callback wait.
-  .resume_cached_jarm_response <- function(
+  resume_cached_jarm_response <- function(
     normalized_response,
     decrypted_payload = NULL,
     phase = "callback_response_validation",
@@ -164,7 +164,7 @@ module_callback_handlers <- function(
         tab_title_cleaning,
         drop_response = drop_response
       )
-      .handle_error_response(
+      handle_error_response(
         error = normalized[["error"]],
         error_description = normalized[["error_description"]],
         error_uri = normalized[["error_uri"]],
@@ -192,7 +192,7 @@ module_callback_handlers <- function(
   # @param phase Phase label used for module error reporting and auditing.
   # @return No return value; updates module state or delegates to existing
   #   callback handlers.
-  .handle_jarm_response <- function(
+  handle_jarm_response <- function(
     response,
     transport = c("query", "form_post"),
     outer_iss = NULL,
@@ -334,7 +334,7 @@ module_callback_handlers <- function(
               }
               result <- replay_async_conditions(raw)
               hooks[["finish"]](operation, "jarm")
-              .resume_cached_jarm_response(
+              resume_cached_jarm_response(
                 result,
                 authenticated_state_payload,
                 phase = phase,
@@ -346,7 +346,7 @@ module_callback_handlers <- function(
         error = report_failure
       ))
     }
-    .resume_cached_jarm_response(
+    resume_cached_jarm_response(
       normalized,
       authenticated_state_payload,
       phase = phase,
@@ -356,7 +356,7 @@ module_callback_handlers <- function(
   }
 
   # Internal helper: handle a provider-supplied error callback after state
-  # validation. Used by `.process_query()` for `?error=...` callback URLs.
+  # validation. The router passes `?error=...` callbacks here.
   # @param error Provider-supplied OAuth error code.
   # @param error_description Optional provider-supplied description.
   # @param error_uri Optional provider-supplied documentation URL.
@@ -364,7 +364,7 @@ module_callback_handlers <- function(
   # @param iss Optional callback issuer.
   # @return No return value; either records module error state or stages
   #   pending callback work.
-  .handle_error_response <- function(
+  handle_error_response <- function(
     error,
     error_description,
     error_uri,
@@ -373,7 +373,7 @@ module_callback_handlers <- function(
     decrypted_payload = NULL,
     state_store_values = NULL
   ) {
-    if (!isTRUE(.enforce_callback_issuer_or_set_error(iss))) {
+    if (!isTRUE(check_callback_issuer(iss))) {
       return(invisible(NULL))
     }
 
@@ -432,14 +432,14 @@ module_callback_handlers <- function(
             state_store_values = state_store_values
           )
         } else {
-          .consume_error_state(
+          consume_error_state(
             state,
             strict = TRUE,
             decrypted_payload = decrypted_payload,
             consume = FALSE
           )
         }
-        .validate_error_response_browser_token(consumed_state)
+        validate_error_response_browser_token(consumed_state)
         managed_context <- oauth_module_managed_context(
           .managed,
           client,
@@ -449,7 +449,7 @@ module_callback_handlers <- function(
           consumed_state[["state_store_values"]]
         )
         if (!isTRUE(state_was_preconsumed)) {
-          consumed_state <- .consume_error_state(
+          consumed_state <- consume_error_state(
             state,
             strict = TRUE,
             decrypted_payload = consumed_state[["payload"]],
@@ -497,7 +497,7 @@ module_callback_handlers <- function(
   }
 
   # Internal helper: decrypt, validate, and consume state for an error
-  # callback. Used by `.handle_error_response()` so provider error text is
+  # callback. Used by `handle_error_response()` so provider error text is
   # only trusted after state binding succeeds.
   # @param state Encrypted callback state payload.
   # @param strict Whether failures should be rethrown instead of converted to
@@ -507,7 +507,7 @@ module_callback_handlers <- function(
   #   the pre-browser-token lookup and `TRUE` after browser binding succeeds.
   # @return Consumed state bundle on success, otherwise `FALSE` when
   #   `strict` is `FALSE`.
-  .consume_error_state <- function(
+  consume_error_state <- function(
     state,
     strict = FALSE,
     decrypted_payload = NULL,
@@ -641,13 +641,13 @@ module_callback_handlers <- function(
   }
 
   # Internal helper: validate that the browser token for an error callback
-  # matches stored state. Used by `.handle_error_response()` after state has
+  # matches stored state. Used by `handle_error_response()` after state has
   # been consumed.
   # @param consumed_state State payload or store bundle returned by
-  #   `.consume_error_state()`.
+  #   `consume_error_state()`.
   # @return `TRUE` when browser-token validation succeeds; otherwise this
   #   helper signals invalid state.
-  .validate_error_response_browser_token <- function(consumed_state) {
+  validate_error_response_browser_token <- function(consumed_state) {
     payload <- consumed_state[["payload"]]
     state_store_values <- consumed_state[["state_store_values"]]
     state_reference_verify_record(client, payload, state_store_values)
@@ -714,8 +714,8 @@ module_callback_handlers <- function(
 
   list(
     code = handle_code,
-    error = .handle_error_response,
-    jarm = .handle_jarm_response,
-    resume_jarm = .resume_cached_jarm_response
+    error = handle_error_response,
+    jarm = handle_jarm_response,
+    resume_jarm = resume_cached_jarm_response
   )
 }

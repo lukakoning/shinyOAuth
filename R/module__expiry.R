@@ -186,7 +186,7 @@ observe_module_authentication <- function(
   reauth_after_seconds
 ) {
   # Redirect decisions must see a refresh failure before the observer flushes.
-  .authenticated_until <- function() {
+  authenticated_until <- function() {
     tok <- values[["token"]]
     if (
       is.null(tok) ||
@@ -206,14 +206,14 @@ observe_module_authentication <- function(
   }
 
   # Publish a plain logical and report changes only.
-  .previous_authenticated <- FALSE
+  previous_authenticated <- FALSE
   shiny::observe({
     # Retain dependencies even when a missing token short-circuits the check.
     values[["token"]]
     values[["error"]]
     values[["error_description"]]
     values[["browser_token"]]
-    deadline <- .authenticated_until()
+    deadline <- authenticated_until()
     now <- as.numeric(Sys.time())
     new_authenticated <- now < deadline
     if (new_authenticated && is.finite(deadline)) {
@@ -224,7 +224,7 @@ observe_module_authentication <- function(
     }
 
     # Emit audit event if authenticated state changed
-    if (!identical(new_authenticated, .previous_authenticated)) {
+    if (!identical(new_authenticated, previous_authenticated)) {
       # Derive reason from current state
       reason <- if (isTRUE(new_authenticated)) {
         "login"
@@ -244,13 +244,13 @@ observe_module_authentication <- function(
             issuer = client@provider@issuer %||% NA_character_,
             client_id_digest = string_digest(client@client_id),
             authenticated = new_authenticated,
-            previous_authenticated = .previous_authenticated,
+            previous_authenticated = previous_authenticated,
             reason = reason
           )
         ),
         silent = TRUE
       )
-      .previous_authenticated <<- new_authenticated
+      previous_authenticated <<- new_authenticated
     }
 
     values[["authenticated"]] <- new_authenticated
@@ -288,5 +288,5 @@ observe_module_authentication <- function(
     ignoreInit = FALSE
   )
 
-  function() as.numeric(Sys.time()) < .authenticated_until()
+  function() as.numeric(Sys.time()) < authenticated_until()
 }

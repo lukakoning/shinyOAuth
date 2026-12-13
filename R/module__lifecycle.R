@@ -37,7 +37,7 @@ module_authorization_lifecycle <- function(
   auth_operations[["force_oidc_reauth"]] <- FALSE
   authorization_epoch <- shiny::reactiveVal(0)
 
-  .advance_auth_epoch <- function() {
+  advance_auth_epoch <- function() {
     values[["pending_callback"]] <- NULL
     values[["targets"]] <- NULL
     auth_operations[["refresh_scope_narrowed"]] <- FALSE
@@ -54,9 +54,9 @@ module_authorization_lifecycle <- function(
     invisible(auth_operations[["epoch"]])
   }
 
-  .begin_auth_operation <- function(kind, source_token, new_epoch = FALSE) {
+  begin_auth_operation <- function(kind, source_token, new_epoch = FALSE) {
     if (isTRUE(new_epoch)) {
-      .advance_auth_epoch()
+      advance_auth_epoch()
     }
 
     auth_operations[["next_id"]] <- auth_operations[["next_id"]] + 1
@@ -72,7 +72,7 @@ module_authorization_lifecycle <- function(
     operation
   }
 
-  .auth_operation_is_owner <- function(operation, kind) {
+  auth_operation_is_owner <- function(operation, kind) {
     isTRUE(auth_operations[["session_active"]]) &&
       identical(auth_operations[["epoch"]], operation[["epoch"]]) &&
       identical(
@@ -81,13 +81,13 @@ module_authorization_lifecycle <- function(
       )
   }
 
-  .auth_operation_can_apply <- function(operation, kind) {
-    .auth_operation_is_owner(operation, kind) &&
+  auth_operation_can_apply <- function(operation, kind) {
+    auth_operation_is_owner(operation, kind) &&
       identical(values[["token"]], operation[["source_token"]])
   }
 
-  .finish_auth_operation <- function(operation, kind) {
-    if (!isTRUE(.auth_operation_is_owner(operation, kind))) {
+  finish_auth_operation <- function(operation, kind) {
+    if (!isTRUE(auth_operation_is_owner(operation, kind))) {
       return(invisible(FALSE))
     }
 
@@ -107,7 +107,7 @@ module_authorization_lifecycle <- function(
   # @param description Optional explicit user-facing description.
   # @return No return value; mutates `values[["error"]]`,
   #   `values[["error_description"]]`, and `values[["error_uri"]]`.
-  .set_error <- function(code, e = NULL, phase = NULL, description = NULL) {
+  set_error <- function(code, e = NULL, phase = NULL, description = NULL) {
     values[["error"]] <- code
     values[["error_description"]] <- description %||%
       if (!is.null(e)) oauth_module_compose_error(e, phase) else NULL
@@ -115,7 +115,7 @@ module_authorization_lifecycle <- function(
     values[["error_uri"]] <- NULL
   }
 
-  .revoke_stale_credentials <- function(
+  revoke_stale_credentials <- function(
     tok,
     shiny_session = NULL,
     cleanup = NULL,
@@ -182,7 +182,7 @@ module_authorization_lifecycle <- function(
     invisible(NULL)
   }
 
-  .revoke_automatically_retired_credentials <- function(tok, secondary) {
+  revoke_automatically_retired_credentials <- function(tok, secondary) {
     if (!isTRUE(revoke_on_session_end)) {
       return(invisible(NULL))
     }
@@ -203,7 +203,7 @@ module_authorization_lifecycle <- function(
     invisible(NULL)
   }
 
-  .interactive_auth_started_at <- function(tok) {
+  interactive_auth_started_at <- function(tok) {
     now <- as.numeric(Sys.time())
     if (
       !S7::S7_inherits(tok, OAuthToken) ||
@@ -224,7 +224,7 @@ module_authorization_lifecycle <- function(
   # A verified replacement remains restricted even if code exchange fails or
   # consent is denied in a new callback session. Call only after browser binding
   # and single-use state validation, never merely after decrypting state.
-  .retain_reauthorization_policy <- function(payload) {
+  retain_reauthorization_policy <- function(payload) {
     if (!is.null(.managed) || !is.null(values[["token"]])) {
       return(invisible(NULL))
     }
@@ -257,7 +257,7 @@ module_authorization_lifecycle <- function(
     invisible(NULL)
   }
 
-  .accept_login_token <- function(
+  accept_login_token <- function(
     tok,
     context,
     target_limits = NULL,
@@ -281,7 +281,7 @@ module_authorization_lifecycle <- function(
           } else {
             authorization_retained_scopes(client, tok, requested_scopes)
           }
-          auth_started_at <- .interactive_auth_started_at(tok)
+          auth_started_at <- interactive_auth_started_at(tok)
           validate_token_acceptance_deadline(tok)
           list(
             targets = targets,
@@ -291,7 +291,7 @@ module_authorization_lifecycle <- function(
           )
         },
         error = function(e) {
-          .revoke_stale_credentials(
+          revoke_stale_credentials(
             tok,
             shiny_session = shiny_session,
             operation_epoch = operation_epoch
@@ -320,11 +320,11 @@ module_authorization_lifecycle <- function(
           .managed[["accept"]](
             tok,
             context[["data"]],
-            .interactive_auth_started_at(tok)
+            interactive_auth_started_at(tok)
           )
         },
         error = function(e) {
-          .revoke_stale_credentials(
+          revoke_stale_credentials(
             tok,
             cleanup = context[["cleanup"]],
             operation_epoch = operation_epoch
@@ -341,7 +341,7 @@ module_authorization_lifecycle <- function(
     # after a later authentication-age or access-token expiry.
     auth_operations[["reauth_scopes"]] <- NULL
     auth_operations[["reauth_extra_scopes"]] <- NULL
-    .set_error(NULL)
+    set_error(NULL)
     values[["token_stale"]] <- FALSE
     invisible(NULL)
   }
@@ -389,12 +389,12 @@ module_authorization_lifecycle <- function(
     if (!indefinite_session && !keep_targets) {
       values[["token"]] <- NULL
       values[["targets"]] <- NULL
-      .revoke_automatically_retired_credentials(retired_token, retired_targets)
+      revoke_automatically_retired_credentials(retired_token, retired_targets)
     }
     if (!keep_targets) {
       values[["token_stale"]] <- indefinite_session
       phase <- if (async) "async_token_refresh" else "sync_token_refresh"
-      .set_error("token_refresh_error", error, phase = phase)
+      set_error("token_refresh_error", error, phase = phase)
     }
     keep_targets
   }
@@ -444,7 +444,7 @@ module_authorization_lifecycle <- function(
         fresh
       )
     }
-    .set_error(NULL)
+    set_error(NULL)
     # A successful secondary acquisition does not renew the primary token
     # exposed through the module's compatibility interface.
     primary_expiry <- values[["token"]]@expires_at
@@ -467,10 +467,10 @@ module_authorization_lifecycle <- function(
     auth_operations[["last_authorized_extra_scopes"]] <- NULL
     auth_operations[["last_authorized_scope_narrowed"]] <- NULL
     auth_operations[["target_limits"]] <- NULL
-    .advance_auth_epoch()
+    advance_auth_epoch()
     auth_operations[["force_oidc_reauth"]] <- FALSE
     values[["token"]] <- NULL
-    .set_error("logged_out")
+    set_error("logged_out")
     values[["token_stale"]] <- FALSE
   }
 
@@ -493,11 +493,11 @@ module_authorization_lifecycle <- function(
     auth_operations[["reauth_scopes"]] <- requested_scopes
     auth_operations[["reauth_extra_scopes"]] <- extra_scopes
     auth_operations[["no_revoke_before_epoch"]] <- auth_operations[["epoch"]]
-    .advance_auth_epoch()
+    advance_auth_epoch()
     values[["token"]] <- NULL
     values[["token_stale"]] <- FALSE
     values[["auth_started_at"]] <- NA_real_
-    .set_error(NULL)
+    set_error(NULL)
     auth_operations[["force_oidc_reauth"]] <- force_oidc_reauth
   }
 
@@ -505,12 +505,12 @@ module_authorization_lifecycle <- function(
   expire <- function(tok, reauth_after_seconds = NULL) {
     reauth <- !is.null(reauth_after_seconds)
     secondary <- values[["targets"]][["tokens"]]
-    .advance_auth_epoch()
+    advance_auth_epoch()
     auth_operations[["force_oidc_reauth"]] <- reauth &&
       provider_uses_oidc(client@provider)
     values[["token"]] <- NULL
     values[["error"]] <- if (reauth) "reauth_required" else "token_expired"
-    .revoke_automatically_retired_credentials(tok, secondary)
+    revoke_automatically_retired_credentials(tok, secondary)
     values[["error_description"]] <- if (reauth) {
       paste0(
         "Reauthentication required after ",
@@ -544,18 +544,18 @@ module_authorization_lifecycle <- function(
   list(
     operations = auth_operations,
     epoch = authorization_epoch,
-    advance = .advance_auth_epoch,
-    begin = .begin_auth_operation,
-    can_apply = .auth_operation_can_apply,
-    finish = .finish_auth_operation,
-    discard = .revoke_stale_credentials,
-    accept = .accept_login_token,
-    retain_policy = .retain_reauthorization_policy,
+    advance = advance_auth_epoch,
+    begin = begin_auth_operation,
+    can_apply = auth_operation_can_apply,
+    finish = finish_auth_operation,
+    discard = revoke_stale_credentials,
+    accept = accept_login_token,
+    retain_policy = retain_reauthorization_policy,
     logout = logout,
     reauthorize = reauthorize,
     expire = expire,
     accept_refresh = accept_refresh,
     fail_refresh = fail_refresh,
-    set_error = .set_error
+    set_error = set_error
   )
 }

@@ -37,7 +37,7 @@ module_login_controller <- function(
   # authenticated.
   # @param action Helper name that attempted to start login.
   # @return Invisibly returns `FALSE` after emitting a warning.
-  .warn_about_authenticated_login_request <- function(action) {
+  warn_already_signed_in <- function(action) {
     warn_pkg(
       "Ignoring OAuth login request while already authenticated",
       c(
@@ -59,14 +59,11 @@ module_login_controller <- function(
     invisible(FALSE)
   }
 
-  # Internal helper: build the next login URL and convert failures into
-  # module error state. Used by `.initiate_login()` and the public
-  # `values[["build_auth_url"]]()` helper.
-  # @return Authorization URL string, or `NA_character_` after recording a
-  #   module error.
-  .build_auth_url <- function(.authorization_request = FALSE) {
+  # Prepare a redirect URL or POST request. A failed build records the
+  # module error and returns NA so the redirect can be skipped.
+  build_login_request <- function(.authorization_request = FALSE) {
     if (is_authenticated()) {
-      .warn_about_authenticated_login_request("build_auth_url")
+      warn_already_signed_in("build_auth_url")
       return(NA_character_)
     }
 
@@ -274,24 +271,11 @@ module_login_controller <- function(
     )
   }
 
-  # Internal helper: redirect the browser if there is a usable URL. Used by
-  # `.initiate_login()` after `.build_auth_url()` succeeds.
-  # @param url Candidate authorization URL.
-  # @return Invisibly returns `TRUE` when a redirect was sent, otherwise
-  #   `FALSE`.
-  .redirect_to <- function(url) {
-    if (identical(url, NA_character_)) {
-      return(invisible(FALSE))
-    }
-    send_oauth_module_redirect(session, url)
-    invisible(TRUE)
-  }
-
   # Internal helper: start the browser redirect for a login request. Used by
-  # `.request_login()` and pending-login resume logic.
+  # `request_login()` and pending-login resume logic.
   # @return No return value; may redirect the browser and set
   #   `values[["auto_redirected"]]`.
-  .initiate_login <- function(cookie_acknowledged = FALSE) {
+  initiate_login <- function(cookie_acknowledged = FALSE) {
     generation <- auth_operations[["login_generation"]]
     if (
       !is.null(.managed) &&
@@ -302,11 +286,11 @@ module_login_controller <- function(
     }
     if (!cookie_acknowledged) {
       return(browser_controller[["with_fresh_token"]](function() {
-        .initiate_login(TRUE)
+        initiate_login(TRUE)
       }))
     }
     values[["pending_login"]] <- FALSE
-    url <- .build_auth_url(.authorization_request = TRUE)
+    url <- build_login_request(.authorization_request = TRUE)
     epoch <- auth_operations[["epoch"]]
     redirect <- function(url) {
       if (
@@ -318,7 +302,8 @@ module_login_controller <- function(
       ) {
         return(invisible(FALSE))
       }
-      if (isTRUE(.redirect_to(url))) {
+      if (!identical(url, NA_character_)) {
+        send_oauth_module_redirect(session, url)
         values[["auto_redirected"]] <- TRUE
       }
       invisible(NULL)
@@ -334,9 +319,9 @@ module_login_controller <- function(
   # first. Used by auto-redirect, manual login, and reauthentication.
   # @return Invisibly returns `FALSE` only when the request is rejected
   #   because the session is already authenticated.
-  .request_login <- function() {
+  request_login <- function() {
     if (is_authenticated()) {
-      .warn_about_authenticated_login_request("request_login")
+      warn_already_signed_in("request_login")
       return(invisible(FALSE))
     }
 
@@ -353,12 +338,12 @@ module_login_controller <- function(
     ) {
       browser_controller[["set"]]()
     } else {
-      .initiate_login()
+      initiate_login()
     }
     invisible(TRUE)
   }
 
-  .reauthorize <- function(scopes = NULL) {
+  reauthorize <- function(scopes = NULL) {
     if (
       !isTRUE(auth_operations[["session_active"]]) ||
         !identical(
@@ -445,13 +430,13 @@ module_login_controller <- function(
       force_oidc_reauth
     )
     browser_controller[["clear"]]()
-    .request_login()
+    request_login()
   }
 
   list(
-    build = .build_auth_url,
-    initiate = .initiate_login,
-    request = .request_login,
-    reauthorize = .reauthorize
+    build = build_login_request,
+    initiate = initiate_login,
+    request = request_login,
+    reauthorize = reauthorize
   )
 }

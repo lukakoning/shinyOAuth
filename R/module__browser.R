@@ -33,7 +33,7 @@ module_browser_controller <- function(
   shiny::observeEvent(
     TRUE,
     {
-      .set_browser_token()
+      set_browser_token()
     },
     once = TRUE
   )
@@ -90,7 +90,7 @@ module_browser_controller <- function(
           silent = TRUE
         )
         # Ask browser to (re)issue a proper cookie
-        .set_browser_token()
+        set_browser_token()
       }
     },
     ignoreInit = FALSE
@@ -162,7 +162,7 @@ module_browser_controller <- function(
   # logout.
   # @return No return value; computes cookie settings and asks the browser to
   #   set the token.
-  .set_browser_token <- function(request_id = NULL, token = NULL) {
+  set_browser_token <- function(request_id = NULL, token = NULL) {
     browser_ack[["accept_input"]] <- TRUE
     # Max age (sec); defaults to 300s (5 min) if state_store TTL is unavailable
     max_age_sec <- client_state_store_max_age(client)
@@ -192,14 +192,14 @@ module_browser_controller <- function(
 
   # Deferred responses belong to the authentication lifecycle and browser
   # binding that received them, including already-validated JARM responses.
-  .defer_callback <- function(callback) {
+  defer_callback <- function(callback) {
     callback[["auth_epoch"]] <- auth_operations[["epoch"]]
     callback[["browser_generation"]] <- browser_ack[["generation"]]
     values[["pending_callback"]] <- callback
     invisible(NULL)
   }
 
-  .with_fresh_browser_token <- function(body) {
+  with_fresh_browser_token <- function(body) {
     values[["pending_callback"]] <- NULL
     browser_ack[["generation"]] <- browser_ack[["generation"]] + 1L
     if (isTRUE(allow_skip_browser_token())) {
@@ -219,7 +219,7 @@ module_browser_controller <- function(
       browser_ack[["token"]] <- token
       browser_ack[["resolve"]] <- resolve
       browser_ack[["reject"]] <- reject
-      .set_browser_token(request_id, token)
+      set_browser_token(request_id, token)
       later::later(
         function() {
           if (
@@ -295,7 +295,7 @@ module_browser_controller <- function(
   # the session binding must be reset.
   # @return No return value; clears the browser cookie and resets related
   #   module state.
-  .clear_browser_token <- function() {
+  clear_browser_token <- function() {
     # Invalidate both pending acknowledgments and already-queued promise
     # continuations before clearing the browser or reactive state.
     values[["pending_callback"]] <- NULL
@@ -332,10 +332,10 @@ module_browser_controller <- function(
 
   list(
     ack = browser_ack,
-    set = .set_browser_token,
-    clear = .clear_browser_token,
-    defer = .defer_callback,
-    with_fresh_token = .with_fresh_browser_token,
+    set = set_browser_token,
+    clear = clear_browser_token,
+    defer = defer_callback,
+    with_fresh_token = with_fresh_browser_token,
     has_token = function() is_valid_string(values[["browser_token"]])
   )
 }
