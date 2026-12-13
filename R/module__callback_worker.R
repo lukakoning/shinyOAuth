@@ -51,16 +51,15 @@ dispatch_module_callback <- function(
     }
     # Read the live binding in the session, before any work leaves this process.
     force(browser_token)
-    record <- callback[["state_store_values"]] %||%
-      prepare_module_callback_record(
-        client,
-        payload,
-        shiny_session,
-        id,
-        browser_token,
-        transaction_context,
-        set_error
-      )
+    record <- prepare_module_callback_record(
+      client,
+      payload,
+      shiny_session,
+      id,
+      browser_token,
+      transaction_context,
+      set_error
+    )
     on_state_validated(payload)
 
     worker <- prepare_client_for_worker(client)

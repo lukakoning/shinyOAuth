@@ -195,6 +195,8 @@ for (action in c(
             session[["flushReact"]]()
             pending <- values[["pending_callback"]]
             expect_type(pending, "list")
+            expect_false("state_store_values" %in% names(pending))
+            expect_true(is.list(state_store_get(client, callback[["state"]])))
             expect_identical(
               pending[["auth_epoch"]],
               auth_operations[["epoch"]]

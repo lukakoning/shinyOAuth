@@ -121,8 +121,7 @@ module_callback_handlers <- function(
         error_uri = response[["error_uri"]],
         state = response[["state"]],
         iss = response[["iss"]],
-        decrypted_payload = decrypted_payload,
-        state_store_values = NULL
+        decrypted_payload = decrypted_payload
       ))
     } else {
       handle_code(list(
@@ -131,7 +130,6 @@ module_callback_handlers <- function(
         state = response[["state"]],
         iss = response[["iss"]],
         decrypted_payload = decrypted_payload,
-        state_store_values = NULL,
         drop_response = drop_response,
         callback_validated = callback_validated
       ))
@@ -386,43 +384,22 @@ module_callback_handlers <- function(
       return(invisible(NULL))
     }
     state <- callback[["state"]]
-    decrypted_payload <- callback[["decrypted_payload"]]
-    state_store_values <- callback[["state_store_values"]]
 
-    # Security: treat provider error callbacks as valid only when state is
-    # present and can be successfully validated/consumed.
+    # Inspect the login before consumption. Both browser binding and
+    # managed ownership must match before this error can end the login.
     state_ok <- tryCatch(
       {
         if (!is_valid_string(state)) {
           err_invalid_state("Callback missing state payload")
         }
-        state_was_preconsumed <- !is.null(decrypted_payload) &&
-          !is.null(state_store_values)
-        consumed_state <- if (state_was_preconsumed) {
-          cached_payload <- state_payload_revalidate(
-            client,
-            decrypted_payload,
-            audit_success = FALSE
-          )
-          with_trace_id(
-            cached_payload[["trace_id"]] %||% NULL,
-            audit_error_state_consumed(client, cached_payload)
-          )
-          list(
-            payload = cached_payload,
-            state_store_values = state_store_values
-          )
-        } else {
-          resolve_error_callback_state(
-            client,
-            state,
-            decrypted_payload = decrypted_payload,
-            consume = FALSE
-          )
-        }
-        payload <- consumed_state[["payload"]]
-        record <- consumed_state[["state_store_values"]]
-        state_reference_verify_record(client, payload, record)
+        pending <- resolve_error_callback_state(
+          client,
+          state,
+          decrypted_payload = callback[["decrypted_payload"]],
+          consume = FALSE
+        )
+        payload <- pending[["payload"]]
+        record <- pending[["state_store_values"]]
         tryCatch(
           with_trace_id(
             payload[["trace_id"]],
@@ -455,16 +432,14 @@ module_callback_handlers <- function(
           payload,
           record
         )
-        if (!isTRUE(state_was_preconsumed)) {
-          consumed_state <- resolve_error_callback_state(
-            client,
-            state,
-            decrypted_payload = payload,
-            consume = TRUE,
-            managed_context = managed_context,
-            expected_record = record
-          )
-        }
+        consumed_state <- resolve_error_callback_state(
+          client,
+          state,
+          decrypted_payload = payload,
+          consume = TRUE,
+          managed_context = managed_context,
+          expected_record = record
+        )
         if (!is.null(.managed)) {
           .managed[["cancel"]](managed_context[["data"]])
         }

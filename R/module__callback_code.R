@@ -43,7 +43,6 @@ create_code_handler <- function(
     state <- callback[["state"]]
     iss <- callback[["iss"]]
     decrypted_payload <- callback[["decrypted_payload"]]
-    state_store_values <- callback[["state_store_values"]]
     drop_response <- isTRUE(callback[["drop_response"]])
     callback_validated <- isTRUE(callback[["callback_validated"]])
     callback_parent <- NULL
@@ -192,8 +191,7 @@ create_code_handler <- function(
           client,
           state,
           values[["browser_token"]],
-          decrypted_payload,
-          state_store_values
+          decrypted_payload
         )
         if (!is.null(.managed[["begin_cleanup"]])) {
           managed_cleanup <- .managed[["begin_cleanup"]](managed_context[[
@@ -276,8 +274,7 @@ create_code_handler <- function(
                   client@authorization_server_mode,
                   "multi_redirect_uri"
                 ) &&
-                is.null(decrypted_payload) &&
-                is.null(state_store_values)
+                is.null(decrypted_payload)
               direct_hint <- if (direct) {
                 validate_direct_callback(client, code, state, binding, iss)
                 callback_hint
@@ -293,7 +290,6 @@ create_code_handler <- function(
                     values[["browser_token"]]
                   },
                   decrypted_payload = decrypted_payload,
-                  state_store_values = state_store_values,
                   trace_id_seeded = is_valid_string(
                     direct_hint[["trace_id"]] %||% NA_character_
                   ),
