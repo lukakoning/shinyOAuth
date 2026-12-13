@@ -74,15 +74,13 @@ verify_callback_browser <- function(
       )
     ),
     error = function(e) {
-      try(
-        audit_callback_browser_failure(
-          oauth_client,
-          payload,
-          browser_token,
-          e,
-          shiny_session
-        ),
-        silent = TRUE
+      audit_callback_validation_failure(
+        oauth_client,
+        e,
+        "browser_token_validation",
+        state = payload[["state"]],
+        shiny_session = shiny_session,
+        browser_token = browser_token
       )
       on_error(e)
     }
@@ -115,45 +113,6 @@ match_browser_token <- function(browser_token, expected) {
   if (!constant_time_compare(expected, browser_token)) {
     err_invalid_state("Browser token mismatch")
   }
-}
-
-#' Record a rejected callback binding
-#'
-#' Use the same event fields for code and error responses. Only digests of the
-#' state and browser token enter the event.
-#'
-#' @param oauth_client Client that initiated the login.
-#' @param payload Validated state payload.
-#' @param browser_token Binding presented by the browser.
-#' @param error Condition raised while checking the binding.
-#' @param shiny_session Captured worker session, if available.
-#' @return The result of recording the audit event.
-#' @keywords internal
-#' @noRd
-audit_callback_browser_failure <- function(
-  oauth_client,
-  payload,
-  browser_token,
-  error,
-  shiny_session = NULL
-) {
-  audit_event(
-    "callback_validation_failed",
-    context = list(
-      provider = oauth_client@provider@name %||% NA_character_,
-      issuer = oauth_client@provider@issuer %||% NA_character_,
-      client_id_digest = string_digest(oauth_client@client_id),
-      state_digest = string_digest(
-        payload[["state"]] %||% NA_character_
-      ),
-      browser_token_digest = string_digest(
-        browser_token %||% NA_character_
-      ),
-      error_class = paste(class(error), collapse = ", "),
-      phase = "browser_token_validation"
-    ),
-    shiny_session = shiny_session
-  )
 }
 
 #' Consume a verified callback record
@@ -310,22 +269,12 @@ with_callback_validation <- function(
       )
     ),
     error = function(e) {
-      try(
-        audit_event(
-          "callback_validation_failed",
-          context = list(
-            provider = oauth_client@provider@name %||% NA_character_,
-            issuer = oauth_client@provider@issuer %||% NA_character_,
-            client_id_digest = string_digest(oauth_client@client_id),
-            state_digest = string_digest(
-              payload[["state"]] %||% NA_character_
-            ),
-            error_class = paste(class(e), collapse = ", "),
-            phase = phase
-          ),
-          shiny_session = shiny_session
-        ),
-        silent = TRUE
+      audit_callback_validation_failure(
+        oauth_client,
+        e,
+        phase,
+        state = payload[["state"]],
+        shiny_session = shiny_session
       )
       rethrow_with_context(e)
     }

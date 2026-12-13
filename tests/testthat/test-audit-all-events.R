@@ -356,9 +356,13 @@ test_that("audit registry entries serialize and have documentation", {
     rmd <- try(readLines(p), silent = TRUE)
     if (!inherits(rmd, "try-error")) {
       # Collect every event name, including multiple names on the same line.
-      cur <- unique(unlist(regmatches(
-        rmd, gregexpr("\\baudit_[a-z0-9_]+\\b", rmd, perl = TRUE)
-      ), use.names = FALSE))
+      cur <- unique(unlist(
+        regmatches(
+          rmd,
+          gregexpr("\\baudit_[a-z0-9_]+\\b", rmd, perl = TRUE)
+        ),
+        use.names = FALSE
+      ))
       doc_types <- unique(c(doc_types, cur))
     }
   }
@@ -371,4 +375,46 @@ test_that("audit registry entries serialize and have documentation", {
       paste(missing_in_doc, collapse = ", ")
     )
   )
+})
+
+test_that("callback audit failures include only the digests available at each check", {
+  client <- make_test_client()
+  events <- list()
+  local_mocked_bindings(
+    audit_event = function(type, context, shiny_session) {
+      events[[length(events) + 1L]] <<- list(
+        type = type,
+        context = context,
+        session = shiny_session
+      )
+    }
+  )
+  error <- simpleError("private condition detail")
+  session <- list(is_async = TRUE)
+  audit_callback_validation_failure(
+    client,
+    error,
+    "browser_token_validation",
+    state = "private state",
+    shiny_session = session,
+    browser_token = NULL
+  )
+  audit_callback_validation_failure(
+    client,
+    error,
+    "form_post_callback_lookup",
+    handle = "private handle"
+  )
+  browser <- events[[1]][["context"]]
+  bridge <- events[[2]][["context"]]
+  expect_identical(events[[1]][["type"]], "callback_validation_failed")
+  expect_identical(events[[1]][["session"]], session)
+  expect_identical(browser[["state_digest"]], string_digest("private state"))
+  expect_identical(browser[["browser_token_digest"]], NA_character_)
+  expect_null(browser[["handle_digest"]])
+  expect_identical(bridge[["state_digest"]], NA_character_)
+  expect_null(bridge[["browser_token_digest"]])
+  expect_identical(bridge[["handle_digest"]], string_digest("private handle"))
+  expect_identical(bridge[["phase"]], "form_post_callback_lookup")
+  expect_false(any(grepl("private", unlist(events), fixed = TRUE)))
 })

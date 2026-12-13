@@ -509,19 +509,10 @@ oauth_form_post_handle_request <- function(
       parent = NA
     ),
     shinyOAuth_form_post_http_error = function(e) {
-      try(
-        audit_event(
-          "callback_validation_failed",
-          context = list(
-            provider = client@provider@name %||% NA_character_,
-            issuer = client@provider@issuer %||% NA_character_,
-            client_id_digest = string_digest(client@client_id),
-            state_digest = NA_character_,
-            error_class = paste(class(e), collapse = ", "),
-            phase = "form_post_request_validation"
-          )
-        ),
-        silent = TRUE
+      audit_callback_validation_failure(
+        client,
+        e,
+        "form_post_request_validation"
       )
       oauth_form_post_error_response(e)
     },
@@ -545,19 +536,10 @@ oauth_form_post_handle_request <- function(
         ) &&
           !isTRUE(already_audited_state_failure)
       ) {
-        try(
-          audit_event(
-            "callback_validation_failed",
-            context = list(
-              provider = client@provider@name %||% NA_character_,
-              issuer = client@provider@issuer %||% NA_character_,
-              client_id_digest = string_digest(client@client_id),
-              state_digest = NA_character_,
-              error_class = paste(class(e), collapse = ", "),
-              phase = "form_post_request_validation"
-            )
-          ),
-          silent = TRUE
+        audit_callback_validation_failure(
+          client,
+          e,
+          "form_post_request_validation"
         )
       }
       oauth_form_post_error_response(e, fallback_status = 400L)

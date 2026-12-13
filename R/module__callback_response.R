@@ -149,20 +149,7 @@ module_callback_handlers <- function(
       e,
       phase = phase
     )
-    try(
-      audit_event(
-        "callback_validation_failed",
-        context = list(
-          provider = client@provider@name %||% NA_character_,
-          issuer = client@provider@issuer %||% NA_character_,
-          client_id_digest = string_digest(client@client_id),
-          state_digest = NA_character_,
-          error_class = paste(class(e), collapse = ", "),
-          phase = phase
-        )
-      ),
-      silent = TRUE
-    )
+    audit_callback_validation_failure(client, e, phase)
     NULL
   }
 
@@ -385,11 +372,12 @@ module_callback_handlers <- function(
             try(
               with_trace_id(
                 payload[["trace_id"]],
-                audit_callback_browser_failure(
+                audit_callback_validation_failure(
                   client,
-                  payload,
-                  values[["browser_token"]],
-                  e
+                  e,
+                  "browser_token_validation",
+                  state = payload[["state"]],
+                  browser_token = values[["browser_token"]]
                 )
               ),
               silent = TRUE
