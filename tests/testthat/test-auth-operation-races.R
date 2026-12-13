@@ -368,7 +368,7 @@ test_that("a replacement login retains limits until logout invalidates that atte
       auto_redirect = FALSE
     )
     refresh <- owner[["begin"]]("refresh", token)
-    owner[["reauthorize"]](NULL, "read", NULL, TRUE)
+    owner[["reauthorize"]](list(scopes = "read"), TRUE)
     expect_false(owner[["can_apply"]](refresh, "refresh"))
     expect_false(values[["refresh_in_progress"]])
     expect_null(values[["token"]])
@@ -381,5 +381,33 @@ test_that("a replacement login retains limits until logout invalidates that atte
     expect_identical(values[["error"]], "logged_out")
     expect_null(owner[["operations"]][["reauth_scopes"]])
     expect_false(owner[["operations"]][["force_oidc_reauth"]])
+  })
+})
+
+test_that("a narrowed refresh remains binding across epoch changes until logout", {
+  shiny::isolate({
+    client <- make_test_client(use_nonce = FALSE, scopes = c("read", "write"))
+    token <- OAuthToken(access_token = "current", granted_scopes = "read")
+    values <- shiny::reactiveValues(token = token)
+    owner <- module_authorization_lifecycle(
+      client,
+      values,
+      NULL,
+      async = FALSE,
+      revoke_on_session_end = FALSE,
+      auto_redirect = FALSE
+    )
+    operations <- owner[["operations"]]
+    owner[["accept_refresh"]](token, NULL, NULL, TRUE, "read")
+    expect_true(operations[["refresh_scope_narrowed"]])
+    refresh <- owner[["begin_refresh"]](token, NULL)
+    owner[["advance"]]()
+    expect_false(owner[["can_apply"]](refresh, "refresh"))
+    expect_false(operations[["refresh_scope_narrowed"]])
+    expect_true(operations[["last_authorized_scope_narrowed"]])
+    expect_identical(operations[["last_authorized_scopes"]], "read")
+    owner[["logout"]]()
+    expect_null(operations[["last_authorized_scopes"]])
+    expect_null(operations[["last_authorized_scope_narrowed"]])
   })
 })

@@ -395,12 +395,7 @@ module_login_controller <- function(
         max_age = if (force_oidc_reauth) 0 else NULL
       )
     }
-    lifecycle[["reauthorize"]](
-      limits[["target_limits"]],
-      limits[["scopes"]],
-      limits[["extra_scopes"]],
-      force_oidc_reauth
-    )
+    lifecycle[["reauthorize"]](limits, force_oidc_reauth)
     browser_controller[["clear"]]()
     request_login()
   }

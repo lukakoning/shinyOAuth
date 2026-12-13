@@ -105,11 +105,20 @@ while the observer needs to schedule its next check. Both use the same
 deadlines. A target token can expire independently of the session. A pending
 refresh may delay cleanup without extending the interactive login.
 
-The lifecycle owns credential updates. Use its login, refresh, reauthorization,
-expiry and logout operations to change the current grant. A replacement login
-keeps the previous permission limits. Logout forgets those limits and cancels
-older work before revoking credentials. The [operation tests](tests/testthat/test-auth-operation-races.R)
-cover results that arrive after the owner has changed.
+The lifecycle in `module__lifecycle.R` owns the current grant. Advancing
+the authorization epoch invalidates pending work and resets retry timing.
+The [operation tests](tests/testthat/test-auth-operation-races.R) cover
+results that arrive after the owner has changed.
+
+| Event | Credentials and permission limits |
+| --- | --- |
+| Login succeeds | Install the validated grant and clear the pending login limits. |
+| Refresh starts | Remember the existing grant in case rotation fails. |
+| Refresh succeeds | Record the new grant. A target refresh updates its own limits. |
+| Refresh fails | Keep the prior limits even if the session loses its token. |
+| Login expires | Invalidate pending work and keep permission history. |
+| Reauthorization starts | Clear the live token and carry the replacement limits into login. |
+| Logout | Cancel pending work and forget the grant and replacement limits. |
 
 ## Following a refresh
 

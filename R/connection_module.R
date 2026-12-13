@@ -188,8 +188,6 @@ module_refresh_controller <- function(
   pending <- NULL
   pending_target <- NULL
   pending_scopes <- NULL
-  narrowed <- FALSE
-  narrowed_epoch <- NULL
   set_pacing <- function(target, next_attempt, failure_count) {
     if (!is.null(target)) {
       operations[["target_next_attempt"]][[target]] <- next_attempt
@@ -288,15 +286,12 @@ module_refresh_controller <- function(
     ) {
       return(invisible(FALSE))
     }
-    if (!identical(narrowed_epoch, operations[["epoch"]])) {
-      narrowed <<- isTRUE(operations[["refresh_scope_narrowed"]])
-    }
     request <- prepare_connection_refresh(
       list(
         client = client,
         token = primary,
         targets = bundle,
-        refresh_scope_narrowed = narrowed,
+        refresh_scope_narrowed = operations[["refresh_scope_narrowed"]],
         authorization_scopes = operations[["last_authorized_scopes"]]
       ),
       target,
@@ -315,24 +310,9 @@ module_refresh_controller <- function(
     } else {
       Inf
     }
-    operation <- lifecycle[["begin"]]("refresh", source_token = primary)
-    if (is.null(target)) {
-      operations[["last_authorized_scope_narrowed"]] <- narrowed
-      operations[["last_authorized_scopes"]] <- authorization_retained_scopes(
-        client,
-        token,
-        operations[["last_authorized_scopes"]] %||% token@granted_scopes
-      )
-      operations[[
-        "last_authorized_extra_scopes"
-      ]] <- authorization_extra_scopes(
-        client,
-        token
-      )
-    }
+    operation <- lifecycle[["begin_refresh"]](primary, target)
     retained_scopes <- scopes %||%
       operations[["last_authorized_scopes"]]
-    values[["refresh_last_attempt_at"]] <- as.numeric(Sys.time())
     captured <- if (async) {
       capture_shiny_session_context(is_async = TRUE)
     } else {
@@ -503,8 +483,6 @@ module_refresh_controller <- function(
         now + proactive_refresh_success_delay(fresh, now, refresh_lead_seconds),
         0L
       )
-      narrowed <<- !is.null(scope_request)
-      narrowed_epoch <<- operation[["epoch"]]
       lifecycle[["finish"]](operation, "refresh")
       TRUE
     }

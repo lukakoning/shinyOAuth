@@ -257,6 +257,13 @@ module_authorization_lifecycle <- function(
     invisible(NULL)
   }
 
+  # These limits survive an epoch change. Only logout forgets the grant.
+  remember_grant <- function(scopes, extra_scopes, narrowed) {
+    auth_operations[["last_authorized_scopes"]] <- scopes
+    auth_operations[["last_authorized_extra_scopes"]] <- extra_scopes
+    auth_operations[["last_authorized_scope_narrowed"]] <- narrowed
+  }
+
   accept_login_token <- function(
     tok,
     context,
@@ -302,12 +309,11 @@ module_authorization_lifecycle <- function(
       values[["targets"]] <- accepted[["targets"]]
       auth_operations[["target_limits"]] <- accepted[["targets"]][["limits"]]
       auth_operations[["refresh_scope_narrowed"]] <- refresh_scope_narrowed
-      auth_operations[["last_authorized_scope_narrowed"]] <-
+      remember_grant(
+        accepted[["scopes"]],
+        accepted[["extra_scopes"]],
         refresh_scope_narrowed
-      auth_operations[[
-        "last_authorized_extra_scopes"
-      ]] <- accepted[["extra_scopes"]]
-      auth_operations[["last_authorized_scopes"]] <- accepted[["scopes"]]
+      )
       values[["auth_started_at"]] <- accepted[["auth_started_at"]]
       values[["token"]] <- tok
     } else {
@@ -344,6 +350,27 @@ module_authorization_lifecycle <- function(
     set_error(NULL)
     values[["token_stale"]] <- FALSE
     invisible(NULL)
+  }
+
+  # Record the current grant before rotation can remove the live token.
+  # Target grants already have their own limits in the bundle.
+  begin_refresh <- function(primary, target) {
+    if (is.null(target)) {
+      scopes <- authorization_retained_scopes(
+        client,
+        primary,
+        auth_operations[["last_authorized_scopes"]] %||% primary@granted_scopes
+      )
+      extra <- authorization_extra_scopes(client, primary)
+      remember_grant(
+        scopes,
+        extra,
+        isTRUE(auth_operations[["refresh_scope_narrowed"]])
+      )
+    }
+    operation <- begin_auth_operation("refresh", primary)
+    values[["refresh_last_attempt_at"]] <- as.numeric(Sys.time())
+    operation
   }
 
   # Retire credentials after a failed refresh
@@ -429,21 +456,13 @@ module_authorization_lifecycle <- function(
       )
     } else {
       values[["token"]] <- fresh
-      auth_operations[["last_authorized_scope_narrowed"]] <- narrowed
-      auth_operations[[
-        "last_authorized_scopes"
-      ]] <- authorization_retained_scopes(
-        client,
-        fresh,
-        retained_scopes
-      )
-      auth_operations[[
-        "last_authorized_extra_scopes"
-      ]] <- authorization_extra_scopes(
-        client,
-        fresh
+      remember_grant(
+        authorization_retained_scopes(client, fresh, retained_scopes),
+        authorization_extra_scopes(client, fresh),
+        narrowed
       )
     }
+    auth_operations[["refresh_scope_narrowed"]] <- narrowed
     set_error(NULL)
     # A successful secondary acquisition does not renew the primary token
     # exposed through the module's compatibility interface.
@@ -463,9 +482,7 @@ module_authorization_lifecycle <- function(
   logout <- function() {
     auth_operations[["reauth_scopes"]] <- NULL
     auth_operations[["reauth_extra_scopes"]] <- NULL
-    auth_operations[["last_authorized_scopes"]] <- NULL
-    auth_operations[["last_authorized_extra_scopes"]] <- NULL
-    auth_operations[["last_authorized_scope_narrowed"]] <- NULL
+    remember_grant(NULL, NULL, NULL)
     auth_operations[["target_limits"]] <- NULL
     advance_auth_epoch()
     auth_operations[["force_oidc_reauth"]] <- FALSE
@@ -478,20 +495,13 @@ module_authorization_lifecycle <- function(
   #
   # Retain the requested permission limits while clearing the local credentials.
   #
-  # @param target_limits Limits for each resource.
-  # @param requested_scopes Requested replacement scopes.
-  # @param extra_scopes Additional accepted scopes.
+  # @param limits Permission limits from authorization_replacement_limits().
   # @param force_oidc_reauth Whether to require a fresh interactive login.
   # @return No return value.
-  reauthorize <- function(
-    target_limits,
-    requested_scopes,
-    extra_scopes,
-    force_oidc_reauth
-  ) {
-    auth_operations[["target_limits"]] <- target_limits
-    auth_operations[["reauth_scopes"]] <- requested_scopes
-    auth_operations[["reauth_extra_scopes"]] <- extra_scopes
+  reauthorize <- function(limits, force_oidc_reauth) {
+    auth_operations[["target_limits"]] <- limits[["target_limits"]]
+    auth_operations[["reauth_scopes"]] <- limits[["scopes"]]
+    auth_operations[["reauth_extra_scopes"]] <- limits[["extra_scopes"]]
     auth_operations[["no_revoke_before_epoch"]] <- auth_operations[["epoch"]]
     advance_auth_epoch()
     values[["token"]] <- NULL
@@ -554,6 +564,7 @@ module_authorization_lifecycle <- function(
     logout = logout,
     reauthorize = reauthorize,
     expire = expire,
+    begin_refresh = begin_refresh,
     accept_refresh = accept_refresh,
     fail_refresh = fail_refresh,
     set_error = set_error
