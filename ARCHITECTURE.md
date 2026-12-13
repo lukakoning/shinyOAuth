@@ -29,6 +29,7 @@ current authorization. Use `shiny::testServer()` for those decisions.
 | Authorization request | [Interactive login](R/module__login.R), [preparation](R/methods__login.R), [request parameters](R/authorization__request.R) and [pushed requests](R/authorization__par.R) |
 | Provider discovery | [Request capabilities and negotiated defaults](R/providers__oidc_discovery.R) |
 | Token protocol | [Public methods](R/methods__token.R), [exchange and token endpoint transport](R/token__exchange.R), [verification](R/token__verification.R), [introspection policy](R/token__introspection.R), [refresh](R/token__refresh.R) and [refresh response checks](R/token__refresh_response.R) |
+| UserInfo | [Requests](R/methods__userinfo.R), [response and claim types](R/userinfo__response.R), [signed profiles](R/userinfo__jwt.R) and [subject matching](R/userinfo__subject.R) |
 | Signing keys | [Selection and rotation](R/utils__jwks_keys.R) and [cache and retrieval](R/utils__jwks_fetch.R) |
 | Refresh permissions | [Shared request preparation](R/utils__refresh_scopes.R) and [target selection](R/connection_targets.R) |
 | Managed logins | [Session owner and client checks](R/connection_manager__session.R) and [pending logins and replacements](R/connection_manager__logins.R) |
@@ -63,9 +64,15 @@ refresh and expiry.
    of the owner and grant being replaced, then register the transaction
    before a worker builds the request.
 2. [`handle_callback()`](R/methods__login.R) checks direct inputs and the
-   issuer. Shiny routes callbacks through the HTTP bridge or module and
-   verifies signed responses before trusting the code or error.
-3. Both paths use [`complete_authorization()`](R/callback__validation.R).
+   issuer. In Shiny, the [router](R/module__callback_router.R) checks
+   the registered route before reading a POST handle or processing a query.
+   The [response handlers](R/module__callback_response.R) verify signed
+   responses and copy the code or error fields into a session record.
+   Only the session supplies validation flags and previously checked state.
+   If a browser binding is still pending, the session keeps this record for
+   resumption. Provider errors also require a valid binding and state.
+3. Direct and Shiny code exchanges use
+   [`complete_authorization()`](R/callback__validation.R).
    Before dispatching work, the main process checks the browser binding,
    validates managed ownership and consumes state.
    [`dispatch_module_callback()`](R/module__callback_worker.R) passes the
@@ -82,8 +89,10 @@ The [session owner check](R/connection_manager__session.R) verifies the owner
 and the registered client. In the [login queue](R/connection_manager__logins.R),
 `connection_replacement_limits()` uses the last known scope limits even if a
 refresh left no live token. The manager checks the replacement and reserves
-capacity before disconnecting the old grant. Closing one session releases
-its queued replacements. Disconnecting all connections cancels pending
+capacity before disconnecting the old grant. `prepare_connection_grant()`
+checks the returned permissions. The manager checks the owner again before
+committing the sealed credentials. Closing one session releases its queued
+replacements. Disconnecting all connections cancels pending
 logins for that owner across sessions.
 
 ## Deciding when authentication ends
@@ -128,6 +137,27 @@ outcome so the owner can clean up a rotated credential after a rejection.
 Each controller uses its own ownership and expiry checks for this decision.
 Test both standalone and managed refresh when changing permission or retry
 policy.
+
+## Following a UserInfo request
+
+Manual requests, login and refresh all call
+[`get_userinfo()`](R/methods__userinfo.R). The transport checks redirects
+and HTTP status. The [response parser](R/userinfo__response.R) applies the
+provider's media type policy and validates claim types before simplifying
+JSON. [Signed responses](R/userinfo__jwt.R) also require signature and claim
+verification.
+
+Use the [subject checks](R/userinfo__subject.R) to compare the actual
+`sub` claim with the validated ID token. A provider's custom ID selector
+serves audit and introspection. It cannot replace this comparison.
+
+## Testing login behavior
+
+For a fixed successful response, use
+[`mock_bearer_exchange()`](tests/testthat/helper-login.R) in the exchange
+binding. When the request itself matters, use a test double that names the
+arguments it checks and accepts the rest through `...`. Keep ordinary calls
+in package code so a misspelled argument fails at its call site.
 
 ## Choosing a configuration API
 
