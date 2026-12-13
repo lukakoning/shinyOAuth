@@ -4939,9 +4939,15 @@ test_that("the GET wrapper verifies JARM before handing off to the module", {
   ui <- oauth_ui(shiny::fluidPage(), "auth", client)
   url <- prepare_call(client, valid_browser_token())
   jwt <- make_signed_jarm(
-    list(iss = client@provider@issuer, aud = "abc", exp = as.numeric(Sys.time()) + 120,
-         state = parse_query_param(url, "state"), code = "ok"),
-    key, kid = "sig-1"
+    list(
+      iss = client@provider@issuer,
+      aud = "abc",
+      exp = as.numeric(Sys.time()) + 120,
+      state = parse_query_param(url, "state"),
+      code = "ok"
+    ),
+    key,
+    kid = "sig-1"
   )
   fetched <- NULL
   local_mocked_bindings(fetch_jwks = function(...) {
@@ -4962,7 +4968,10 @@ test_that("JARM bridges reserve generic response values only on the callback rou
     oauth_ui(shiny::fluidPage("app"), clients = list(auth = client))
   )) {
     get <- function(path, query) {
-      callback_rejection_terminal(ui, callback_rejection_request(query, path = path))
+      callback_rejection_terminal(
+        ui,
+        callback_rejection_request(query, path = path)
+      )
     }
     expect_equal(get("/app/", "response=ok")[["status"]], 200L)
     expect_equal(get("/app/callback", "response=ok")[["status"]], 400L)
