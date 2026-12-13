@@ -149,6 +149,8 @@ test_that("manual UserInfo applies the configured claim requirements", {
     class = "shinyOAuth_userinfo_error"
   )
   client@claims_validation <- "warn"
+  # Other claim tests can already have emitted this once-per-session warning.
+  rlang::reset_warning_verbosity("claims-validation-missing-userinfo")
   expect_warning(get_userinfo(client, "token"), "email_verified")
   client@claims_validation <- "none"
   expect_false(get_userinfo(client, "token")[["email_verified"]])
