@@ -290,13 +290,12 @@ for (post in c(FALSE, TRUE)) {
               response[["headers"]][["Location"]]
             ))
             shiny::testServer(
-              oauth_module_server_impl,
+              start_login_module,
               args = list(
                 id = paste0("health-", id),
                 client = client,
-                auto_redirect = FALSE,
                 async = FALSE,
-                .managed = f[["controller"]][["hooks"]](id)
+                managed = f[["controller"]][["hooks"]](id)
               ),
               {
                 values[["browser_token"]] <- auth[["browser"]]
@@ -557,13 +556,12 @@ for (post in c(FALSE, TRUE)) {
             info = response[["content"]]
           )
           shiny::testServer(
-            oauth_module_server_impl,
+            start_login_module,
             args = list(
               id = paste0("health-", id),
               client = client,
-              auto_redirect = FALSE,
               async = FALSE,
-              .managed = f[["controller"]][["hooks"]](id)
+              managed = f[["controller"]][["hooks"]](id)
             ),
             {
               values[["browser_token"]] <- auth[["browser"]]
@@ -607,13 +605,12 @@ test_that("module registers structured state before provider work and cancels fa
     stop("synthetic provider failure")
   })
   shiny::testServer(
-    oauth_module_server_impl,
+    start_login_module,
     args = list(
       id = "health-a",
       client = client,
-      auto_redirect = FALSE,
       async = FALSE,
-      .managed = f[["controller"]][["hooks"]]("a")
+      managed = f[["controller"]][["hooks"]]("a")
     ),
     {
       values[["browser_token"]] <- "__SKIPPED__"
@@ -645,13 +642,12 @@ test_that("async PAR registers state on the parent before dispatch and cleans up
     })
   })
   shiny::testServer(
-    oauth_module_server_impl,
+    start_login_module,
     args = list(
       id = "health-a",
       client = client,
-      auto_redirect = FALSE,
       async = TRUE,
-      .managed = f[["controller"]][["hooks"]]("a")
+      managed = f[["controller"]][["hooks"]]("a")
     ),
     {
       values[["browser_token"]] <- "__SKIPPED__"

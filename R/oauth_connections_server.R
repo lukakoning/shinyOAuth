@@ -138,13 +138,12 @@ oauth_connections_server <- function(
       refresh_lead_seconds
     )
     modules <- lapply(names(manager[["clients"]]), function(client_name) {
-      oauth_module_server_impl(
+      start_login_module(
         client_name,
         manager[["clients"]][[client_name]],
-        auto_redirect = FALSE,
         async = async,
         request_uri_base_url = manager[["state"]][["app_base"]],
-        .managed = controller[["hooks"]](client_name)
+        managed = controller[["hooks"]](client_name)
       )
     })
     names(modules) <- names(manager[["clients"]])

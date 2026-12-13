@@ -259,55 +259,80 @@ oauth_module_server <- function(
     "refresh_check_interval_ms",
     "refresh_check_interval"
   )
-  oauth_module_server_impl(
-    id = id,
-    client = client,
-    auto_redirect = auto_redirect,
+  start_login_module(
+    id,
+    client,
     async = async,
-    indefinite_session = indefinite_session,
-    reauth_after_seconds = reauth_after_seconds,
-    refresh_proactively = refresh_proactively,
-    refresh_lead_seconds = refresh_lead_seconds,
-    refresh_check_interval = refresh_check_interval,
-    revoke_on_session_end = revoke_on_session_end,
+    request_uri_base_url = request_uri_base_url,
+    policy = list(
+      auto_redirect = auto_redirect,
+      indefinite_session = indefinite_session,
+      reauth_after_seconds = reauth_after_seconds,
+      refresh_proactively = refresh_proactively,
+      refresh_lead_seconds = refresh_lead_seconds,
+      refresh_check_interval = refresh_check_interval,
+      revoke_on_session_end = revoke_on_session_end
+    ),
     tab_title_cleaning = tab_title_cleaning,
     tab_title_replacement = tab_title_replacement,
-    request_uri_base_url = request_uri_base_url,
-    browser_cookie_path = browser_cookie_path,
-    browser_cookie_samesite = browser_cookie_samesite
+    cookie = list(
+      path = browser_cookie_path,
+      same_site = browser_cookie_samesite
+    )
   )
 }
 
-# Internal manager integration; the exported module keeps its existing defaults.
-oauth_module_server_impl <- function(
+#' Start a login module for a single client
+#'
+#' A standalone module owns its session policy. A connection manager supplies
+#' hooks and controls login, refresh and retention itself.
+#'
+#' @param id Module ID.
+#' @param client Client for this login.
+#' @param async Whether to dispatch provider work to a worker.
+#' @param request_uri_base_url Public base URL for signed request objects.
+#' @param managed Private connection manager hooks.
+#' @param policy Standalone login, refresh and retention settings.
+#' @param tab_title_cleaning Whether to clear callback text from the browser
+#'   title.
+#' @param tab_title_replacement Optional title after login.
+#' @param cookie Browser binding cookie path and SameSite policy.
+#' @return Reactive values and actions for this login.
+#' @keywords internal
+#' @noRd
+start_login_module <- function(
   id,
   client,
-  auto_redirect = TRUE,
   async = FALSE,
-  indefinite_session = FALSE,
-  reauth_after_seconds = NULL,
-  refresh_proactively = FALSE,
-  refresh_lead_seconds = 60,
-  refresh_check_interval = 10000,
-  revoke_on_session_end = FALSE,
+  request_uri_base_url = NULL,
+  managed = NULL,
+  policy = NULL,
   tab_title_cleaning = TRUE,
   tab_title_replacement = NULL,
-  request_uri_base_url = NULL,
-  browser_cookie_path = NULL,
-  browser_cookie_samesite = c("Strict", "Lax", "None"),
-  .managed = NULL
+  cookie = list(path = NULL, same_site = "Strict")
 ) {
-  oauth_module_validate_managed_hooks(.managed)
-  if (
-    !is.null(.managed) &&
-      (isTRUE(auto_redirect) ||
-        isTRUE(indefinite_session) ||
-        isTRUE(refresh_proactively) ||
-        isTRUE(revoke_on_session_end) ||
-        !is.null(reauth_after_seconds))
-  ) {
-    err_config("Managed connections own login, refresh and retention policy")
+  oauth_module_validate_managed_hooks(managed)
+  if (is.null(managed)) {
+    auto_redirect <- policy[["auto_redirect"]]
+    indefinite_session <- policy[["indefinite_session"]]
+    reauth_after_seconds <- policy[["reauth_after_seconds"]]
+    refresh_proactively <- policy[["refresh_proactively"]]
+    refresh_lead_seconds <- policy[["refresh_lead_seconds"]]
+    refresh_check_interval <- policy[["refresh_check_interval"]]
+    revoke_on_session_end <- policy[["revoke_on_session_end"]]
+  } else {
+    if (!is.null(policy)) {
+      err_config("Managed connections own login, refresh and retention policy")
+    }
+    auto_redirect <- FALSE
+    indefinite_session <- FALSE
+    reauth_after_seconds <- NULL
+    refresh_proactively <- FALSE
+    refresh_lead_seconds <- 60
+    refresh_check_interval <- 10000
+    revoke_on_session_end <- FALSE
   }
+
   # 1 Module setup -------------------------------------------------------------
 
   ## 1.1 Parameter validation --------------------------------------------------
@@ -373,6 +398,7 @@ oauth_module_server_impl <- function(
       "overrides; set `reauth_after_seconds = NULL`."
     ))
   }
+  browser_cookie_path <- cookie[["path"]]
   if (
     !(is.null(browser_cookie_path) ||
       is_valid_cookie_path(browser_cookie_path))
@@ -418,11 +444,15 @@ oauth_module_server_impl <- function(
   warn_about_browser_deployment()
 
   warn_about_missing_js_dependency()
-  if (is.null(.managed)) {
+  if (is.null(managed)) {
     warn_about_missing_form_post_ui(id, client)
   }
 
-  browser_cookie_samesite <- match.arg(browser_cookie_samesite)
+  browser_cookie_samesite <- match.arg(
+    cookie[["same_site"]],
+    c("Strict", "Lax", "None")
+  )
+  cookie[["same_site"]] <- browser_cookie_samesite
   if (identical(browser_cookie_samesite, "Lax")) {
     warn_pkg(
       "Verify browser token cookie settings",
@@ -448,12 +478,12 @@ oauth_module_server_impl <- function(
   shiny::moduleServer(id, function(input, output, session) {
     # Managed modules are nested under their manager; the HTTP registry uses
     # their full Shiny namespace. Preserve the legacy module's ID contract.
-    callback_module_id <- if (is.null(.managed)) {
+    callback_module_id <- if (is.null(managed)) {
       id
     } else {
       sub("-$", "", session[["ns"]](""))
     }
-    if (!is.null(.managed)) {
+    if (!is.null(managed)) {
       warn_about_missing_form_post_ui(callback_module_id, client)
     }
     exclude_oauth_module_bookmarks(session)
@@ -491,7 +521,7 @@ oauth_module_server_impl <- function(
     lifecycle <- module_authorization_lifecycle(
       client,
       values,
-      .managed,
+      managed,
       async,
       revoke_on_session_end,
       auto_redirect
@@ -598,10 +628,7 @@ oauth_module_server_impl <- function(
       id,
       values,
       auth_operations,
-      cookie = list(
-        path = browser_cookie_path,
-        same_site = browser_cookie_samesite
-      ),
+      cookie = cookie,
       set_error = lifecycle[["set_error"]]
     )
     browser_ack <- browser_controller[["ack"]]
@@ -629,7 +656,7 @@ oauth_module_server_impl <- function(
       config = list(
         id = id,
         async = async,
-        managed = .managed,
+        managed = managed,
         request_uri_base_url = request_uri_base_url,
         indefinite_session = indefinite_session,
         reauth_after_seconds = reauth_after_seconds
@@ -727,7 +754,7 @@ oauth_module_server_impl <- function(
       callback_module_id = callback_module_id,
       auto_redirect = auto_redirect,
       async = async,
-      managed = .managed,
+      managed = managed,
       tab_title_replacement = tab_title_replacement,
       tab_title_cleaning = tab_title_cleaning
     )
@@ -877,7 +904,7 @@ oauth_module_server_impl <- function(
       refresh_lead_seconds = refresh_lead_seconds,
       reauth_after_seconds = reauth_after_seconds
     )
-    if (is.null(.managed)) {
+    if (is.null(managed)) {
       values[["connection"]] <- module_connection_factory(
         client,
         values,

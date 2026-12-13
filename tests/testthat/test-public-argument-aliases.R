@@ -1,6 +1,6 @@
 test_that("polling intervals accept both spellings and released positions", {
   local_mocked_bindings(
-    oauth_module_server_impl = function(...) list(...),
+    start_login_module = function(...) list(...),
     .package = "shinyOAuth"
   )
   current <- oauth_module_server(
@@ -22,9 +22,11 @@ test_that("polling intervals accept both spellings and released positions", {
   )
   expect_identical(current, legacy)
   expect_identical(current, positional)
-  expect_identical(current[["refresh_check_interval"]], 4321)
+  expect_identical(current[["policy"]][["refresh_check_interval"]], 4321)
   expect_identical(
-    oauth_module_server("auth", "client")[["refresh_check_interval"]],
+    oauth_module_server("auth", "client")[["policy"]][[
+      "refresh_check_interval"
+    ]],
     10000
   )
   expect_error(
