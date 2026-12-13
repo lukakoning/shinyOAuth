@@ -2992,6 +2992,22 @@ test_that("token nonces survive resource turnover and repeated proof challenges"
     dpop_nonce_cache = cachem::cache_mem(max_n = 1),
     req_perform_bounded = function(req) {
       calls <<- calls + 1L
+      proof <- test_request_headers(req)[["dpop"]]
+      expect_identical(
+        decode_dpop_payload(proof)[["nonce"]],
+        c("supplied", "next-1", "next-2")[[calls]]
+      )
+      if (calls == 3L) {
+        return(httr2::response(
+          url = req[["url"]],
+          status = 200L,
+          headers = list("content-type" = "application/json"),
+          body = charToRaw(paste0(
+            '{"access_token":"new","token_type":"DPoP",',
+            '"refresh_token":"rotated","expires_in":3600}'
+          ))
+        ))
+      }
       httr2::response(
         url = req[["url"]],
         status = 400L,
@@ -3014,6 +3030,9 @@ test_that("token nonces survive resource turnover and repeated proof challenges"
   expect_identical(error[["oauth_error"]], "use_dpop_nonce")
   expect_identical(error[["refresh_credential_outcome"]], "not_consumed")
   expect_identical(dpop_nonce_cache_get(client, url), "next-2")
+  renewed <- refresh_token(client, token)
+  expect_identical(renewed@refresh_token, "rotated")
+  expect_identical(calls, 3L)
 })
 
 test_that("strict DPoP binding uses the effective request type for untyped tokens", {
