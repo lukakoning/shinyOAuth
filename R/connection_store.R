@@ -54,15 +54,7 @@ oauth_connection_store_memory <- function(
   refresh_timeout = 60,
   max_entries = 1000L
 ) {
-  connection_store_memory_impl(max_age, refresh_timeout, max_entries)
-}
-
-connection_store_memory_impl <- function(
-  max_age,
-  refresh_timeout,
-  max_entries,
-  clock = function() as.numeric(Sys.time())
-) {
+  clock <- connection_time
   for (value in list(max_age, refresh_timeout, max_entries)) {
     if (
       !is.numeric(value) ||
@@ -371,4 +363,16 @@ connection_store_memory_impl <- function(
 print.OAuthConnectionStore <- function(x, ...) {
   cat("<OAuthConnectionStore: single process; credential envelopes redacted>\n")
   invisible(x)
+}
+
+#' Read the connection clock
+#'
+#' Connection stores and owner sessions use the same time units for their
+#' deadlines. Each memory store captures its clock at construction.
+#'
+#' @return Seconds since the Unix epoch.
+#' @keywords internal
+#' @noRd
+connection_time <- function() {
+  as.numeric(Sys.time())
 }
