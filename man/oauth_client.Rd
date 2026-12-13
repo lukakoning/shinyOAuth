@@ -621,16 +621,33 @@ or applies to JWT authorization grants.}
 \description{
 Create a client with the credentials assigned by your provider, the URL where
 users return after login, and the permissions your app needs. Pass the result
-to \code{\link[=oauth_module_server]{oauth_module_server()}}.
+to \code{\link[=oauth_module_server]{oauth_module_server()}} for one login or register it with
+\code{\link[=oauth_connections]{oauth_connections()}} for multiple accounts.
+
+Start with \code{provider}, \code{client_id}, \code{client_secret} (if issued), \code{redirect_uri}
+and \code{scopes}. Choose additional settings according to what your app does.
+\itemize{
+\item \strong{Call an API.} Set \code{resource_bases} to name the API addresses a
+connection can use. Set \code{required_scopes} for permissions the app needs.
+If different APIs need separate tokens, see \code{\link[=oauth_token_target]{oauth_token_target()}}.
+\item \strong{Check the login.} Use \code{claims} to request identity information,
+\code{claims_validation} to check it and \code{required_acr_values} to require a
+particular authentication context.
+\item \strong{Run several R processes.} Share \code{state_store} and \code{state_key} so any
+process can handle the returning browser. See \code{\link[=custom_cache]{custom_cache()}}.
+\item \strong{Match an advanced registration.} For signed client assertions, see
+\code{client_assertion_profile} and \code{client_assertion_private_key}. For tokens
+bound to a key or certificate, see \code{dpop_private_key} or
+\code{mtls_certificate_bound_access_tokens}.
+}
 }
 \details{
 Create the client outside \code{server()} so its settings and pending login state
-remain available when the callback returns. Configure \code{provider}, \code{client_id},
-\code{client_secret} (if issued), \code{redirect_uri}, and \code{scopes} from the app
-registration. Use \code{state_store} and \code{state_key} for shared login state across
-workers, and validation arguments to require particular scopes, claims, or
-authentication context. See the \href{https://lukakoning.github.io/shinyOAuth/articles/usage.html}{usage vignette} for a complete app, or
-the \href{https://lukakoning.github.io/shinyOAuth/articles/advanced-security.html}{advanced security vignette} for certificate and signed-request settings.
+remain available when the callback returns. See the
+\href{https://lukakoning.github.io/shinyOAuth/articles/usage.html}{usage vignette}
+for a complete app and the
+\href{https://lukakoning.github.io/shinyOAuth/articles/advanced-security.html}{advanced security vignette}
+for certificate and signed-request settings.
 }
 \section{Claims requests}{
 

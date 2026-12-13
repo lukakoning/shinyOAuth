@@ -464,17 +464,33 @@ saved connections detect a change.}
 \link{OAuthProvider} object
 }
 \description{
-Configure a service from its documented endpoint URLs and protocol settings
-when no named provider helper fits or OIDC discovery is unavailable.
-Pass the resulting provider to \code{\link[=oauth_client]{oauth_client()}}.
-For a supported service, its named helper is an easier starting point;
-for OIDC, \code{\link[=oauth_provider_oidc_discover]{oauth_provider_oidc_discover()}} can look up the settings.
+Configure a service from its documented endpoint URLs and protocol settings.
+Pass the resulting provider to \code{\link[=oauth_client]{oauth_client()}}. If your service publishes
+metadata, \code{\link[=oauth_provider_oidc_discover]{oauth_provider_oidc_discover()}} or \code{\link[=oauth_provider_oauth_discover]{oauth_provider_oauth_discover()}}
+can look up these settings. A named helper such as \code{\link[=oauth_provider_google]{oauth_provider_google()}}
+also supplies the service's defaults.
+
+Start with \code{name}, \code{auth_url} and \code{token_url}. Use the service's documentation
+and your app registration to choose the remaining settings.
+\itemize{
+\item \strong{Exchange a code.} Set \code{token_auth_style} to the registered client
+authentication method. \code{use_pkce} and \code{pkce_method} control how the app
+proves that it initiated the login.
+\item \strong{Verify identity.} Supplying \code{issuer} enables OpenID Connect defaults
+for \code{use_nonce}, \code{id_token_required} and \code{id_token_validation}.
+For an OAuth-only issuer set \code{infer_oidc_from_issuer = FALSE}.
+\item \strong{Fetch a profile.} Set \code{userinfo_url} to fetch a profile automatically.
+Set \code{userinfo_required = FALSE} to fetch it later with \code{\link[=get_userinfo]{get_userinfo()}}.
+\item \strong{Check signatures.} Use \code{jwks_uri} for the provider's public keys.
+\code{id_token_allowed_algs} and \code{userinfo_allowed_algs} control which signing
+algorithms the app accepts for each response.
+}
 }
 \details{
-Supply \code{name}, \code{auth_url}, and \code{token_url} to start. Add \code{userinfo_url} to
-fetch profiles. Supplying \code{issuer} enables OIDC defaults, including ID token
-validation, unless \code{infer_oidc_from_issuer = FALSE}. Advanced arguments must match
-your provider's capabilities; see the \href{https://lukakoning.github.io/shinyOAuth/articles/advanced-security.html}{advanced security vignette}.
+Configure service capabilities here and app-specific keys, permissions
+and callback settings in \code{\link[=oauth_client]{oauth_client()}}. See the
+\href{https://lukakoning.github.io/shinyOAuth/articles/advanced-security.html}{advanced security vignette}
+for signed requests and certificate-based authentication.
 }
 \examples{
 # Configure generic OAuth 2.0 provider (no OIDC)

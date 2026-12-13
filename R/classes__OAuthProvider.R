@@ -734,17 +734,32 @@ normalize_optional_provider_boolean <- function(value, field) {
 #' Configure OAuth/OIDC provider endpoints and validation settings
 #'
 #' @description
-#' Configure a service from its documented endpoint URLs and protocol settings
-#' when no named provider helper fits or OIDC discovery is unavailable.
-#' Pass the resulting provider to [oauth_client()].
-#' For a supported service, its named helper is an easier starting point;
-#' for OIDC, [oauth_provider_oidc_discover()] can look up the settings.
+#' Configure a service from its documented endpoint URLs and protocol settings.
+#' Pass the resulting provider to [oauth_client()]. If your service publishes
+#' metadata, [oauth_provider_oidc_discover()] or [oauth_provider_oauth_discover()]
+#' can look up these settings. A named helper such as [oauth_provider_google()]
+#' also supplies the service's defaults.
+#'
+#' Start with `name`, `auth_url` and `token_url`. Use the service's documentation
+#' and your app registration to choose the remaining settings.
+#'
+#' * **Exchange a code.** Set `token_auth_style` to the registered client
+#'   authentication method. `use_pkce` and `pkce_method` control how the app
+#'   proves that it initiated the login.
+#' * **Verify identity.** Supplying `issuer` enables OpenID Connect defaults
+#'   for `use_nonce`, `id_token_required` and `id_token_validation`.
+#'   For an OAuth-only issuer set `infer_oidc_from_issuer = FALSE`.
+#' * **Fetch a profile.** Set `userinfo_url` to fetch a profile automatically.
+#'   Set `userinfo_required = FALSE` to fetch it later with [get_userinfo()].
+#' * **Check signatures.** Use `jwks_uri` for the provider's public keys.
+#'   `id_token_allowed_algs` and `userinfo_allowed_algs` control which signing
+#'   algorithms the app accepts for each response.
 #'
 #' @details
-#' Supply `name`, `auth_url`, and `token_url` to start. Add `userinfo_url` to
-#' fetch profiles. Supplying `issuer` enables OIDC defaults, including ID token
-#' validation, unless `infer_oidc_from_issuer = FALSE`. Advanced arguments must match
-#' your provider's capabilities; see the [advanced security vignette](https://lukakoning.github.io/shinyOAuth/articles/advanced-security.html).
+#' Configure service capabilities here and app-specific keys, permissions
+#' and callback settings in [oauth_client()]. See the
+#' [advanced security vignette](https://lukakoning.github.io/shinyOAuth/articles/advanced-security.html)
+#' for signed requests and certificate-based authentication.
 #'
 #' @inheritParams OAuthProvider
 #' @param ... Deprecated renamed arguments accepted temporarily for backward
