@@ -19,10 +19,10 @@ current authorization. Use `shiny::testServer()` for those decisions.
 | --- | --- |
 | Client and provider policy | [Client validator](R/classes__OAuthClient.R), [provider validator](R/classes__OAuthProvider.R) and `validation__*.R` |
 | Session setup and reactive observers | [Single login](R/oauth_module_server.R) and [multiple logins](R/oauth_connections_server.R) |
-| Login ownership, expiry and errors | [Authorization lifecycle](R/module__lifecycle.R) and [error formatting](R/module__errors.R) |
+| Login ownership, expiry and errors | [Authorization lifecycle](R/module__lifecycle.R), [expiry observer](R/module__expiry.R) and [error formatting](R/module__errors.R) |
 | Browser binding and callback routing | [Browser controller](R/module__browser.R), [router](R/module__callback_router.R) and [query helpers](R/module__callback_query.R) |
 | Callback delivery | [Signed and error responses](R/module__callback_response.R), [code handler](R/module__callback_code.R) and [transaction validation](R/callback__validation.R) |
-| Authorization request | [Preparation](R/methods__login.R), [request parameters](R/authorization__request.R) and [pushed requests](R/authorization__par.R) |
+| Authorization request | [Interactive login](R/module__login.R), [preparation](R/methods__login.R), [request parameters](R/authorization__request.R) and [pushed requests](R/authorization__par.R) |
 | Token protocol | [Public methods](R/methods__token.R), [exchange](R/token__exchange.R), [verification](R/token__verification.R), [introspection policy](R/token__introspection.R) and [refresh](R/token__refresh.R) |
 | Refresh permissions | [Shared request preparation](R/utils__refresh_scopes.R) and [target selection](R/connection_targets.R) |
 | Retained connections | [Session owner](R/oauth_connections.R), [reads](R/connection_manager__records.R), [refresh](R/connection_manager__refresh.R) and [cleanup](R/connection_manager__cleanup.R) |
