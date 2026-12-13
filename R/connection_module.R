@@ -284,7 +284,7 @@ module_refresh_controller <- function(
     deadline <- if (
       !indefinite_session && is.null(target) && is.finite(primary@expires_at)
     ) {
-      primary@expires_at + refresh_lead_seconds + 5
+      module_refresh_deadline(primary@expires_at, refresh_lead_seconds)
     } else {
       Inf
     }

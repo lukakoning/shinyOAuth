@@ -1411,105 +1411,16 @@ oauth_module_server_impl <- function(
 
     ## 2.8 Expiry watch --------------------------------------------------------
 
-    # Always-on expiry watcher to clear expired tokens and optionally reauth
-    shiny::observe({
-      tok <- values[["token"]]
-
-      # default wake
-      wake_ms <- refresh_check_interval
-
-      if (!is.null(tok)) {
-        now <- as.numeric(Sys.time())
-
-        # Reauth-after window (max session age); ignored when indefinite_session
-        if (!isTRUE(indefinite_session) && !is.null(reauth_after_seconds)) {
-          started <- tryCatch(
-            values[["auth_started_at"]],
-            error = function(...) {
-              NA_real_
-            }
-          )
-          if (is.finite(started) && !is.na(started)) {
-            until_reauth <- reauth_after_seconds - (now - started)
-            if (
-              is.finite(until_reauth) &&
-                !is.na(until_reauth) &&
-                until_reauth > 0
-            ) {
-              wake_ms <- min(
-                wake_ms,
-                shiny_timer_delay_ms(until_reauth)
-              )
-            } else if ((now - started) >= reauth_after_seconds) {
-              # Default behavior clears token and triggers reauth; skip when indefinite_session
-              if (!isTRUE(indefinite_session)) {
-                lifecycle[["expire"]](tok, reauth_after_seconds)
-                # schedule soon to continue flow
-                shiny::invalidateLater(250L, session)
-                return()
-              }
-            }
-          }
-        }
-
-        # Target entries expire separately; the shared authorization remains
-        # available for on-demand acquisition until its owner lifetime ends.
-        if (token_targets_configured(client)) {
-          exp <- tryCatch(tok@expires_at, error = function(...) NA_real_)
-          if (is.finite(exp)) {
-            if (now >= exp) {
-              values[["token_stale"]] <- TRUE
-            } else {
-              wake_ms <- min(wake_ms, shiny_timer_delay_ms(exp - now))
-            }
-          }
-          shiny::invalidateLater(wake_ms, session)
-          return()
-        }
-        # Standard expiry check; ignored when indefinite_session
-        if (!isTRUE(indefinite_session)) {
-          exp <- tryCatch(tok@expires_at, error = function(...) NA_real_)
-          if (is.finite(exp) && !is.na(exp)) {
-            remaining <- exp - now
-
-            # Give any owned refresh bounded time to finish, regardless of how
-            # it started. Maximum authentication age was enforced above and
-            # cannot be extended by this access-token expiry grace period.
-            refresh_grace_seconds <- refresh_lead_seconds + 5
-            in_grace_window <- (remaining > -refresh_grace_seconds)
-
-            if (!is.na(remaining) && remaining <= 0) {
-              # Skip clearing if a refresh is in progress and we're within grace
-              if (isTRUE(values[["refresh_in_progress"]]) && in_grace_window) {
-                # Defer: wake soon and check again after refresh completes
-                shiny::invalidateLater(500L, session)
-                return()
-              }
-              lifecycle[["expire"]](tok)
-              shiny::invalidateLater(250L, session)
-              return()
-            }
-            # schedule to wake right at expiry as a safeguard
-            wake_ms <- min(wake_ms, shiny_timer_delay_ms(remaining))
-          }
-        } else {
-          # When indefinite_session = TRUE, flag a past-expiry token as stale
-          exp <- tryCatch(tok@expires_at, error = function(...) NA_real_)
-          if (is.finite(exp) && !is.na(exp)) {
-            if (now >= exp) {
-              values[["token_stale"]] <- TRUE
-            } else {
-              wake_ms <- min(
-                wake_ms,
-                shiny_timer_delay_ms(exp - now, minimum_ms = 1)
-              )
-            }
-          }
-        }
-      }
-
-      shiny::invalidateLater(wake_ms, session)
-    })
+    observe_module_expiry(
+      client,
+      session,
+      values,
+      lifecycle[["expire"]],
+      indefinite_session,
+      reauth_after_seconds,
+      refresh_lead_seconds,
+      refresh_check_interval
+    )
 
     ## 2.9 Return reactive values ----------------------------------------------
 
