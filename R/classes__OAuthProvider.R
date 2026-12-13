@@ -689,6 +689,19 @@ OAuthProvider <- api_preserve_constructor(
 
 # 2 Generic provider constructor -----------------------------------------------
 
+#' Flatten provider capabilities into character values
+#'
+#' Keep spelling and case here. Only the specific algorithm fields that accept
+#' case normalization apply it in the constructor.
+#'
+#' @param value An optional metadata vector or nested list.
+#' @return An unnamed character vector or character(0) for NULL.
+#' @keywords internal
+#' @noRd
+normalize_provider_values <- function(value) {
+  as.character(unlist(value %||% character(), use.names = FALSE))
+}
+
 #' Normalize optional provider boolean metadata
 #'
 #' Used by [oauth_provider()] when callers or discovery wire through provider
@@ -905,62 +918,26 @@ oauth_provider <- function(
     }
   }
 
-  if (is.null(request_object_signing_alg_values_supported)) {
-    request_object_signing_alg_values_supported <- character()
-  }
-  request_object_signing_alg_values_supported <- toupper(as.character(
-    unlist(request_object_signing_alg_values_supported, use.names = FALSE)
+  request_object_signing_alg_values_supported <- toupper(normalize_provider_values(
+    request_object_signing_alg_values_supported
   ))
-  if (is.null(request_object_encryption_alg_values_supported)) {
-    request_object_encryption_alg_values_supported <- character()
-  }
-  request_object_encryption_alg_values_supported <- toupper(as.character(
-    unlist(
-      request_object_encryption_alg_values_supported,
-      use.names = FALSE
-    )
+  request_object_encryption_alg_values_supported <- toupper(normalize_provider_values(
+    request_object_encryption_alg_values_supported
   ))
-  if (is.null(request_object_encryption_enc_values_supported)) {
-    request_object_encryption_enc_values_supported <- character()
-  }
-  request_object_encryption_enc_values_supported <- toupper(as.character(
-    unlist(
-      request_object_encryption_enc_values_supported,
-      use.names = FALSE
-    )
+  request_object_encryption_enc_values_supported <- toupper(normalize_provider_values(
+    request_object_encryption_enc_values_supported
   ))
-  if (is.null(response_modes_supported)) {
-    response_modes_supported <- character()
-  }
-  response_modes_supported <- as.character(
-    unlist(response_modes_supported, use.names = FALSE)
+  response_modes_supported <- normalize_provider_values(
+    response_modes_supported
   )
-  if (is.null(jarm_signing_alg_values_supported)) {
-    jarm_signing_alg_values_supported <- character()
-  }
-  jarm_signing_alg_values_supported <- as.character(
-    unlist(
-      jarm_signing_alg_values_supported,
-      use.names = FALSE
-    )
+  jarm_signing_alg_values_supported <- normalize_provider_values(
+    jarm_signing_alg_values_supported
   )
-  if (is.null(jarm_encryption_alg_values_supported)) {
-    jarm_encryption_alg_values_supported <- character()
-  }
-  jarm_encryption_alg_values_supported <- as.character(
-    unlist(
-      jarm_encryption_alg_values_supported,
-      use.names = FALSE
-    )
+  jarm_encryption_alg_values_supported <- normalize_provider_values(
+    jarm_encryption_alg_values_supported
   )
-  if (is.null(jarm_encryption_enc_values_supported)) {
-    jarm_encryption_enc_values_supported <- character()
-  }
-  jarm_encryption_enc_values_supported <- as.character(
-    unlist(
-      jarm_encryption_enc_values_supported,
-      use.names = FALSE
-    )
+  jarm_encryption_enc_values_supported <- normalize_provider_values(
+    jarm_encryption_enc_values_supported
   )
   request_parameter_supported <- normalize_optional_provider_boolean(
     request_parameter_supported,
@@ -974,23 +951,11 @@ oauth_provider <- function(
     request_uri_registration_required,
     "request_uri_registration_required"
   )
-  if (is.null(token_endpoint_auth_signing_alg_values_supported)) {
-    token_endpoint_auth_signing_alg_values_supported <- character()
-  }
-  token_endpoint_auth_signing_alg_values_supported <- toupper(as.character(
-    unlist(
-      token_endpoint_auth_signing_alg_values_supported,
-      use.names = FALSE
-    )
+  token_endpoint_auth_signing_alg_values_supported <- toupper(normalize_provider_values(
+    token_endpoint_auth_signing_alg_values_supported
   ))
-  if (is.null(dpop_signing_alg_values_supported)) {
-    dpop_signing_alg_values_supported <- character()
-  }
-  dpop_signing_alg_values_supported <- toupper(as.character(
-    unlist(
-      dpop_signing_alg_values_supported,
-      use.names = FALSE
-    )
+  dpop_signing_alg_values_supported <- toupper(normalize_provider_values(
+    dpop_signing_alg_values_supported
   ))
   if (is.null(mtls_endpoint_aliases)) {
     mtls_endpoint_aliases <- list()
@@ -1046,31 +1011,17 @@ oauth_provider <- function(
     err_input
   )
 
-  if (
-    !(is.logical(infer_oidc_from_issuer) &&
-      length(infer_oidc_from_issuer) == 1L &&
-      !is.na(infer_oidc_from_issuer))
-  ) {
+  if (!is_scalar_logical(infer_oidc_from_issuer)) {
     err_input("`infer_oidc_from_issuer` must be a single non-NA logical.")
   }
 
   has_issuer <- is_valid_string(issuer)
   uses_oidc <- has_issuer && isTRUE(infer_oidc_from_issuer)
-  if (is.null(use_nonce)) {
-    use_nonce <- uses_oidc
-  }
-  if (is.null(id_token_required)) {
-    id_token_required <- uses_oidc
-  }
-  if (is.null(id_token_validation)) {
-    id_token_validation <- uses_oidc
-  }
-
-  # Auto-enable JWKS issuer-host match for OIDC-like configurations unless explicitly set
-  if (is.null(jwks_host_issuer_match)) {
-    jwks_host_issuer_match <- has_issuer &&
-      (isTRUE(id_token_validation) || isTRUE(id_token_required))
-  }
+  use_nonce <- use_nonce %||% uses_oidc
+  id_token_required <- id_token_required %||% uses_oidc
+  id_token_validation <- id_token_validation %||% uses_oidc
+  jwks_host_issuer_match <- jwks_host_issuer_match %||%
+    (has_issuer && (isTRUE(id_token_validation) || isTRUE(id_token_required)))
 
   # Default to Bearer for all providers. If an OAuthClient later enables DPoP
   # via dpop_private_key, shinyOAuth also accepts token_type = DPoP
