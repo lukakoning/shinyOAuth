@@ -186,8 +186,6 @@ module_refresh_controller <- function(
   refresh_lead_seconds <- session_policy[["refresh_lead_seconds"]]
   reauth_after_seconds <- session_policy[["reauth_after_seconds"]]
   pending <- NULL
-  pending_target <- NULL
-  pending_scopes <- NULL
   set_pacing <- function(target, next_attempt, failure_count) {
     if (!is.null(target)) {
       operations[["target_next_attempt"]][[target]] <- next_attempt
@@ -224,13 +222,9 @@ module_refresh_controller <- function(
     bundle <- values[["targets"]]
     token <- primary
     if (isTRUE(values[["refresh_in_progress"]])) {
-      if (isTRUE(async) && inherits(pending, "promise")) {
-        if (
-          wait_only ||
-            (identical(target, pending_target) &&
-              (is.null(scopes) || identical(scopes, pending_scopes)))
-        ) {
-          return(pending)
+      if (isTRUE(async) && inherits(pending[["promise"]], "promise")) {
+        if (wait_only || refresh_matches_request(pending, target, scopes)) {
+          return(pending[["promise"]])
         }
         if (!is.null(target)) {
           resume <- function(...) {
@@ -251,7 +245,7 @@ module_refresh_controller <- function(
               reuse_cached = reuse_cached
             )
           }
-          return(promises::then(pending, resume, resume))
+          return(promises::then(pending[["promise"]], resume, resume))
         }
       }
       connection_access_error("refresh_pending")
@@ -301,8 +295,6 @@ module_refresh_controller <- function(
     target_request <- request[["target_request"]]
     scope_request <- request[["scope_request"]]
     pending <<- NULL
-    pending_target <<- target
-    pending_scopes <<- request[["scopes"]]
     deadline <- if (
       !indefinite_session && is.null(target) && is.finite(primary@expires_at)
     ) {
@@ -500,8 +492,12 @@ module_refresh_controller <- function(
       error = fail
     )
     if (async) {
-      pending <<- promises::then(result, succeed, fail)
-      return(pending)
+      pending <<- list(
+        target = target,
+        scopes = request[["scopes"]],
+        promise = promises::then(result, succeed, fail)
+      )
+      return(pending[["promise"]])
     }
     succeed(result)
   }

@@ -31,6 +31,34 @@ connection_manager_refresh <- function(
   store <- manager[["store"]]
   next_refresh <- state[["next_refresh"]]
 
+  pace_refresh <- function(credential, current_credential, pacing_key, fresh) {
+    # Pace every successful refresh by the acquired token's lifetime.
+    # Keep ordinary and target bounds when the shared credential rotates.
+    now <- as.numeric(Sys.time())
+    next_attempt <- now +
+      proactive_refresh_success_delay(fresh, now, refresh_lead_seconds)
+    next_refresh[[pacing_key]] <- next_attempt
+    if (
+      !is.null(current_credential) &&
+        !identical(current_credential, credential)
+    ) {
+      keys <- ls(next_refresh, all.names = TRUE)
+      keys <- keys[
+        keys == credential | startsWith(keys, paste0(credential, ":"))
+      ]
+      for (key in keys) {
+        current_key <- paste0(
+          current_credential,
+          substring(key, nchar(credential) + 1L)
+        )
+        next_refresh[[current_key]] <- max(
+          next_refresh[[current_key]] %||% 0,
+          next_refresh[[key]]
+        )
+      }
+    }
+  }
+
   refresh <- function(
     id,
     async = FALSE,
@@ -106,14 +134,26 @@ connection_manager_refresh <- function(
     request <- prepare_connection_refresh(record, target, scopes)
     target_request <- request[["target_request"]]
     scope_request <- request[["scope_request"]]
+    flight <- new.env(parent = emptyenv())
     cleanup <- begin_cleanup(record[["stored"]][["client"]], id)
+    release_retirement <- NULL
     deferred <- FALSE
-    on.exit(if (!deferred) cleanup[["finish"]](), add = TRUE)
+    # Setup can fail before the reservation or store claim succeeds.
+    # A pending promise takes over cleanup once its finalizer is installed.
+    release <- function() {
+      on.exit(cleanup[["finish"]](), add = TRUE)
+      if (identical(flights[[credential]], flight)) {
+        rm(list = credential, envir = flights)
+      }
+      if (!is.null(release_retirement)) {
+        release_retirement()
+      }
+    }
+    on.exit(if (!deferred) release(), add = TRUE)
     release_retirement <- connection_credential_reserve(
       manager,
       list(refresh = credential)
     )
-    on.exit(if (!deferred) release_retirement(), add = TRUE)
     claim <- store[["begin_refresh"]](
       owner[["id"]],
       id,
@@ -122,20 +162,11 @@ connection_manager_refresh <- function(
     if (is.null(claim)) {
       err_token("Connection refresh is already in progress or unavailable")
     }
-    flight <- new.env(parent = emptyenv())
     flight[["connection_id"]] <- id
     flight[["target"]] <- target
     flight[["scopes"]] <- request[["scopes"]]
     flight[["expires_at"]] <- claim[["operation_expires_at"]]
     flights[[credential]] <- flight
-    release <- function() {
-      if (identical(flights[[credential]], flight)) {
-        rm(list = credential, envir = flights)
-      }
-      release_retirement()
-      cleanup[["finish"]]()
-    }
-    on.exit(if (!deferred) release(), add = TRUE)
     next_refresh[[pacing_key]] <- as.numeric(Sys.time()) + 30
     signal()
     fail <- function(error, rejected = NULL) {
@@ -212,36 +243,16 @@ connection_manager_refresh <- function(
           ) {
             err_token("Shared refresh credential is no longer usable")
           }
-          targets <- record[["targets"]]
-          if (
-            !is.null(target_request) &&
-              connection_credential_unusable(
-                manager,
-                connection_credential_keys(manager, record[["client"]], token)
-              )
-          ) {
-            err_token("Returned target credentials are retired")
-          }
-          if (!is.null(target_request)) {
-            updated <- token_target_commit(
-              record[["client"]],
-              record[["token"]],
-              targets,
-              token,
-              target_request
-            )
-            token <- updated[["token"]]
-            targets <- updated[["targets"]]
-          }
-          authorization_scopes <- if (is.null(targets)) {
-            authorization_retained_scopes(
-              record[["client"]],
-              token,
-              scopes %||% record[["authorization_scopes"]]
-            )
-          } else {
-            NULL
-          }
+          grant <- prepare_refreshed_grant(
+            manager,
+            record,
+            token,
+            target_request,
+            scopes
+          )
+          token <- grant[["token"]]
+          targets <- grant[["targets"]]
+          authorization_scopes <- grant[["scopes"]]
           sealed <- connection_credentials_seal(
             token,
             owner[["id"]],
@@ -292,31 +303,7 @@ connection_manager_refresh <- function(
           metadata[["target_limits"]] <- targets[["limits"]]
           metadata[["expires_at"]] <- installed[["expires_at"]]
           state[["authorization_metadata"]][[id]] <- metadata
-          # Pace every successful refresh by the acquired token's lifetime.
-          # Keep ordinary and target bounds when the shared credential rotates.
-          now <- as.numeric(Sys.time())
-          next_attempt <- now +
-            proactive_refresh_success_delay(fresh, now, refresh_lead_seconds)
-          next_refresh[[pacing_key]] <- next_attempt
-          if (
-            !is.null(current_credential) &&
-              !identical(current_credential, credential)
-          ) {
-            keys <- ls(next_refresh, all.names = TRUE)
-            keys <- keys[
-              keys == credential | startsWith(keys, paste0(credential, ":"))
-            ]
-            for (key in keys) {
-              current_key <- paste0(
-                current_credential,
-                substring(key, nchar(credential) + 1L)
-              )
-              next_refresh[[current_key]] <- max(
-                next_refresh[[current_key]] %||% 0,
-                next_refresh[[key]]
-              )
-            }
-          }
+          pace_refresh(credential, current_credential, pacing_key, fresh)
           committed <- TRUE
           signal()
           TRUE
@@ -367,11 +354,7 @@ connection_manager_refresh <- function(
             isTRUE(async) &&
             inherits(flight[["promise"]], "promise")
         ) {
-          if (
-            wait_only ||
-              (identical(target, flight[["target"]]) &&
-                (is.null(scopes) || identical(scopes, flight[["scopes"]])))
-          ) {
+          if (wait_only || refresh_matches_request(flight, target, scopes)) {
             return(flight[["promise"]])
           }
           resume <- function(...) {
@@ -399,4 +382,62 @@ connection_manager_refresh <- function(
   }
 
   list(refresh = refresh, acquire = acquire)
+}
+
+
+# 2 Apply the refresh to the retained grant ------------------------------------
+
+#' Prepare the grant for storage after refresh
+#'
+#' An ordinary refresh replaces the primary token. A target refresh can update
+#' the shared refresh credential while keeping a different primary access token.
+#'
+#' @param manager Connection manager holding the credential retirement history.
+#' @param record Current connection record.
+#' @param token Token returned by refresh.
+#' @param target_request Requested target and scope limits, or NULL.
+#' @param scopes Explicit scope request, if any.
+#' @return Primary token, target bundle and ordinary authorization scopes to
+#'   seal together.
+#' @keywords internal
+#' @noRd
+prepare_refreshed_grant <- function(
+  manager,
+  record,
+  token,
+  target_request,
+  scopes
+) {
+  client <- record[["client"]]
+  targets <- record[["targets"]]
+  if (
+    !is.null(target_request) &&
+      connection_credential_unusable(
+        manager,
+        connection_credential_keys(manager, client, token)
+      )
+  ) {
+    err_token("Returned target credentials are retired")
+  }
+  if (!is.null(target_request)) {
+    updated <- token_target_commit(
+      client,
+      record[["token"]],
+      targets,
+      token,
+      target_request
+    )
+    token <- updated[["token"]]
+    targets <- updated[["targets"]]
+  }
+  authorization_scopes <- if (is.null(targets)) {
+    authorization_retained_scopes(
+      client,
+      token,
+      scopes %||% record[["authorization_scopes"]]
+    )
+  } else {
+    NULL
+  }
+  list(token = token, targets = targets, scopes = authorization_scopes)
 }

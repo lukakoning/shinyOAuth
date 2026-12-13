@@ -59,6 +59,22 @@ prepare_connection_refresh <- function(record, target, scopes) {
   )
 }
 
+#' Check whether a caller can share a pending refresh
+#'
+#' Callers requesting explicit scopes must wait for a matching request. A caller
+#' following the current grant may share any refresh of the same target.
+#'
+#' @param flight Pending refresh with its target and effective scopes.
+#' @param target Resolved target name, or NULL for an ordinary request.
+#' @param scopes Requested scopes, or NULL to follow the current grant.
+#' @return Whether the pending refresh matches this request.
+#' @keywords internal
+#' @noRd
+refresh_matches_request <- function(flight, target, scopes) {
+  identical(target, flight[["target"]]) &&
+    (is.null(scopes) || identical(scopes, flight[["scopes"]]))
+}
+
 # Explicit managed refresh requests use the target's existing scope evaluator.
 # The request is bounded plain data so the same policy can run in async workers.
 authorization_scopes_bounded <- function(scopes, client = NULL) {

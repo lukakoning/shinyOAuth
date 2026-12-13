@@ -69,7 +69,12 @@ test_that("retirement capacity is reserved before dispatch and never evicts evid
         token = manager_test_token("other", "separate")
       )
       expect_true(ctl[["refresh"]](a))
+      state <- f[["manager"]][["state"]]
+      expect_length(state[["cleanup"]], 0L)
+      expect_length(state[["credential_flights"]], 0L)
       expect_error(ctl[["refresh"]](b), "retirement capacity")
+      expect_length(state[["cleanup"]], 0L)
+      expect_length(state[["credential_flights"]], 0L)
       expect_identical(calls, 1L)
       expect_identical(ctl[["read"]](b)[["status"]], "active")
       expect_identical(ctl[["read"]](b)[["token"]]@access_token, "other")
