@@ -197,86 +197,15 @@ refresh_token_impl <- function(
               token_target_parameters(oauth_client, target_request)
             )
           }
-          if (length(oauth_client@resource) > 0) {
-            params[["resource"]] <- oauth_client@resource
-          }
-          # Allow provider to add custom token params (mirrors login path)
-          if (length(oauth_client@provider@extra_token_params) > 0) {
-            params <- merge_token_extra_params(
-              params,
-              oauth_client@provider@extra_token_params
-            )
-          }
-
-          token_url <- resolve_provider_endpoint_url(
-            oauth_client@provider,
-            "token_endpoint",
-            prefer_mtls = client_uses_mtls_endpoint(
-              auth_client,
-              token = token
-            )
-          )
-
-          req <- httr2::request(token_url)
-          prepared <- apply_direct_client_auth(
-            req = req,
-            params = params,
-            client = auth_client,
-            context = "refresh_token"
-          )
-          req <- prepared[["req"]]
-          params <- prepared[["params"]]
-          req <- req_apply_authorization_server_mtls(
-            req,
+          request <- send_token_request(
+            oauth_client,
+            params,
             auth_client,
-            token = token
+            token,
+            outcome
           )
-
-          req <- add_req_defaults(req, client = oauth_client)
-          req <- req_no_redirect(req)
-          # Allow provider to add custom token headers (mirrors login path)
-          extra_headers <- as.list(auth_client@provider@extra_token_headers)
-          if (length(extra_headers)) {
-            req <- do.call(httr2::req_headers, c(list(req), extra_headers))
-          }
-          req <- req_body_form_encoded(req, compact_list(params))
-          req <- req_refresh_jwt_client_assertion_on_retry(
-            req = req,
-            params = params,
-            client = auth_client,
-            context = "refresh_token",
-            body_mode = "encoded"
-          )
-          req <- httr2::req_method(req, "POST")
-          token_request_started_at <- as.numeric(Sys.time())
-          resp <- with_otel_span(
-            "shinyOAuth.token.exchange.http",
-            {
-              # Refresh may consume a rotatable refresh token; do not retry.
-              outcome[["value"]] <- "possibly_consumed"
-              resp <- req_with_dpop_retry(req, oauth_client, idempotent = FALSE)
-              otel_record_http_result(resp)
-              resp
-            },
-            attributes = otel_http_attributes(
-              method = "POST",
-              url = token_url,
-              extra = c(
-                list(oauth.phase = "refresh"),
-                otel_mtls_endpoint_alias_attributes(
-                  provider = oauth_client@provider,
-                  endpoint = "token_endpoint",
-                  url = token_url
-                )
-              )
-            ),
-            options = list(kind = "client"),
-            mark_ok = FALSE
-          )
-
-          # Security: reject redirect responses to prevent credential leakage
-          reject_redirect_response(resp, context = "token_refresh")
-
+          resp <- request[["response"]]
+          token_request_started_at <- request[["started_at"]]
           if (httr2::resp_is_error(resp)) {
             tryCatch(
               err_http(
