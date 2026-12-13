@@ -94,9 +94,7 @@ test_that("representative real producers emit required audit events", {
     btok <- valid_browser_token()
     enc <- parse_query_param(prepare_call(cli, browser_token = btok), "state")
     tok <- with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
-        list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-      },
+      swap_code_for_token_set = mock_bearer_exchange("t"),
       .package = "shinyOAuth",
       {
         handle_callback(cli, code = "ok", state = enc, browser_token = btok)

@@ -159,14 +159,10 @@ test_that("scope_validation defaults to 'warn' for reduced grants", {
 
   expect_warning(
     result <- with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
-        list(
-          access_token = "my_access_token",
-          token_type = "Bearer",
-          scope = "profile email",
-          expires_in = 3600
-        )
-      },
+      swap_code_for_token_set = mock_bearer_exchange(
+        "my_access_token",
+        scope = "profile email"
+      ),
       .package = "shinyOAuth",
       shinyOAuth:::handle_callback(
         cli,
@@ -292,14 +288,7 @@ test_that("scope_validation does not split comma-bearing scope tokens", {
 
   expect_error(
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
-        list(
-          access_token = "t",
-          token_type = "Bearer",
-          scope = "read,write",
-          expires_in = 3600
-        )
-      },
+      swap_code_for_token_set = mock_bearer_exchange("t", scope = "read,write"),
       .package = "shinyOAuth",
       shinyOAuth:::handle_callback(
         cli,

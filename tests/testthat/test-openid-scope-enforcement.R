@@ -315,14 +315,7 @@ test_that("handle_callback validates scopes against auto-added openid scope in s
 
   expect_error(
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
-        list(
-          access_token = "t",
-          token_type = "Bearer",
-          scope = "profile",
-          expires_in = 3600
-        )
-      },
+      swap_code_for_token_set = mock_bearer_exchange("t", scope = "profile"),
       .package = "shinyOAuth",
       shinyOAuth:::handle_callback(
         cli,

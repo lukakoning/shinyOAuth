@@ -24,9 +24,7 @@ test_that("manual login flow yields authenticated TRUE on success", {
 
       # Mock token exchange to avoid real HTTP
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t"),
         .package = "shinyOAuth",
         {
           # Simulate provider callback
@@ -343,13 +341,7 @@ test_that("manual sync login succeeds with browser-token protection enabled", {
       expect_true(is.character(enc) && nzchar(enc))
 
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(
-            access_token = "t-sync-cookie",
-            token_type = "Bearer",
-            expires_in = 3600
-          )
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t-sync-cookie"),
         .package = "shinyOAuth",
         {
           values[[".process_query"]](paste0("?code=ok&state=", enc))
@@ -390,9 +382,7 @@ test_that("login fails when introspection validation fails", {
       enc <- parse_query_param(url, "state")
 
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t"),
         req_with_retry = function(req, ...) {
           httr2::response(
             url = as.character(req[["url"]]),

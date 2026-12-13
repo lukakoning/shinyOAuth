@@ -68,9 +68,7 @@ test_that("handle_callback enforces state-store consume on every call (replay bl
 
   # First call: stub token swap to succeed
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "at", token_type = "Bearer", expires_in = 3600)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("at"),
     .package = "shinyOAuth",
     {
       t1 <- shinyOAuth::handle_callback(

@@ -51,6 +51,35 @@ acknowledge_browser_cookie <- function(session, browser_ack) {
   )
 }
 
+#' Stub a successful bearer token exchange
+#'
+#' Use this for fixed responses when a test only needs a successful code
+#' exchange. Keep custom exchange functions for assertions about the request.
+#'
+#' @param access_token Token string returned to the caller.
+#' @param expires_in Token lifetime in seconds.
+#' @param scope Optional space-separated scopes in the response.
+#' @return A test double for `swap_code_for_token_set()`.
+#' @keywords internal
+#' @noRd
+mock_bearer_exchange <- function(
+  access_token,
+  expires_in = 3600,
+  scope = NULL
+) {
+  function(...) {
+    response <- list(
+      access_token = access_token,
+      token_type = "Bearer",
+      expires_in = expires_in
+    )
+    if (!is.null(scope)) {
+      response[["scope"]] <- scope
+    }
+    response
+  }
+}
+
 build_dummy_jwt <- function(payload = list(sub = "user1")) {
   header <- list(alg = "none", typ = "JWT")
   encoded_header <- shinyOAuth:::base64url_encode(charToRaw(jsonlite::toJSON(

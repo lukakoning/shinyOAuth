@@ -3149,9 +3149,7 @@ test_that("oauth_module_server handles query.jwt callbacks", {
 
   with_mocked_bindings(
     fetch_jwks = function(...) jwks,
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("t"),
     .package = "shinyOAuth",
     {
       shiny::testServer(
@@ -4050,9 +4048,7 @@ test_that("oauth_module_server handles bridged form_post.jwt callbacks", {
 
   with_mocked_bindings(
     fetch_jwks = function(...) jwks,
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("t"),
     .package = "shinyOAuth",
     {
       shiny::testServer(
@@ -4128,9 +4124,7 @@ test_that("oauth_module_server reuses bridged form_post.jwt validation after the
         )
       )
     },
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("t"),
     .package = "shinyOAuth",
     {
       shiny::testServer(
@@ -4488,9 +4482,7 @@ test_that("oauth_module_server accepts bridged form_post.jwt callbacks with fixe
 
   with_mocked_bindings(
     fetch_jwks = function(...) jwks,
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("t"),
     .package = "shinyOAuth",
     {
       shiny::testServer(

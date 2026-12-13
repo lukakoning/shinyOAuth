@@ -18,9 +18,7 @@ test_that("successful redirect and callback share one flow trace_id", {
   enc <- parse_query_param(url, "state")
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "at", token_type = "Bearer", expires_in = 3600)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("at"),
     .package = "shinyOAuth",
     {
       shinyOAuth::handle_callback(

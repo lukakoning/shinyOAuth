@@ -1923,9 +1923,7 @@ test_that("form_post bridge does not duplicate callback validation success audit
       values[["browser_token"]] <- browser_token
 
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t"),
         .package = "shinyOAuth",
         {
           values[[".process_query"]](form_post_query(handle, "auth"))
@@ -1954,9 +1952,7 @@ test_that("form_post callback path emits existing OTel spans", {
       spans <<- c(spans, name)
       force(code)
     },
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("t"),
     .package = "shinyOAuth",
     {
       ui <- oauth_form_post_ui(shiny::fluidPage(), id = "auth", client = cli)

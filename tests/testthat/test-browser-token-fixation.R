@@ -10,9 +10,7 @@ test_that("pre-set browser token works only for that session (fixation bound)", 
 
   # Successful callback with same token (stub network)
   t1 <- with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "at", token_type = "Bearer", expires_in = 60)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("at", expires_in = 60),
     .package = "shinyOAuth",
     shinyOAuth:::handle_callback(
       cli,

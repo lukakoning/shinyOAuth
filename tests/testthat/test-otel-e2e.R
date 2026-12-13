@@ -528,9 +528,7 @@ otel_e2e("prepare_call and callback share shinyOAuth trace_id", {
     enc <- parse_query_param(url, "state")
 
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
-        list(access_token = "test_at", token_type = "Bearer", expires_in = 3600)
-      },
+      swap_code_for_token_set = mock_bearer_exchange("test_at"),
       .package = "shinyOAuth",
       {
         shinyOAuth::handle_callback(
@@ -582,9 +580,7 @@ otel_e2e("handle_callback exports shinyOAuth trace_id once", {
   enc <- parse_query_param(url, "state")
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "test_at", token_type = "Bearer", expires_in = 3600)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("test_at"),
     .package = "shinyOAuth",
     {
       shinyOAuth::handle_callback(
@@ -662,9 +658,7 @@ otel_e2e("prepare_call roots itself and callback parents to login span", {
     enc <- parse_query_param(url, "state")
 
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
-        list(access_token = "test_at", token_type = "Bearer", expires_in = 3600)
-      },
+      swap_code_for_token_set = mock_bearer_exchange("test_at"),
       .package = "shinyOAuth",
       {
         shinyOAuth:::with_otel_span("reactive_update.callback", {

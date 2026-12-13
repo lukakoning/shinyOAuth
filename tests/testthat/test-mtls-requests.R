@@ -341,13 +341,7 @@ test_that("requested certificate-bound login can backfill cnf from introspection
   captured_userinfo_req <- NULL
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(
-        access_token = "opaque-access-token",
-        expires_in = 3600,
-        token_type = "Bearer"
-      )
-    },
+    swap_code_for_token_set = mock_bearer_exchange("opaque-access-token"),
     req_with_retry = function(req, ...) {
       req_url <- as.character(req[["url"]])
       if (identical(req_url, "https://example.com/mtls/introspect")) {

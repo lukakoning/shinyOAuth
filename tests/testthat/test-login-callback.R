@@ -413,9 +413,7 @@ test_that("state store is single-use during handle_callback", {
 
   # First callback consumes state key and succeeds through stub
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "at", token_type = "Bearer", expires_in = 1)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("at", expires_in = 1),
     .package = "shinyOAuth",
     {
       t1 <- shinyOAuth:::handle_callback(
