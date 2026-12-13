@@ -472,3 +472,59 @@ strip_oauth_module_callback_query <- function(
 
   paste0("?", q)
 }
+
+
+# 2 Parse callback fields ------------------------------------------------------
+
+#' Parse fields on a matched callback route
+#'
+#' Check duplicate names before decoding the query. The caller has already
+#' checked the raw query size and selected the receiving module.
+#'
+#' @param query_string The size-checked query string.
+#' @param query_jarm_client Whether this client receives signed query
+#'   responses.
+#' @param response_is_callback Whether the response parameter is reserved on
+#'   this route.
+#' @param limits Byte limits returned by oauth_callback_limits().
+#' @return The parsed query with validated callback fields.
+#' @keywords internal
+#' @noRd
+parse_module_callback_fields <- function(
+  query_string,
+  query_jarm_client,
+  response_is_callback,
+  limits
+) {
+  reject_duplicate_oauth_module_callback_query(
+    query_string,
+    query_jarm_client = query_jarm_client,
+    response_is_callback = response_is_callback
+  )
+  query <- shiny::parseQueryString(query_string)
+  validate_untrusted_query_param("code", query[["code"]], limits[["code"]])
+  validate_untrusted_query_param(
+    "response",
+    query[["response"]],
+    limits[["query"]]
+  )
+  for (field in c("state", "error", "error_description", "error_uri", "iss")) {
+    validate_untrusted_query_param(
+      field,
+      query[[field]],
+      limits[[field]],
+      allow_empty = field %in% c("error_description", "error_uri")
+    )
+  }
+  validate_untrusted_query_param(
+    oauth_form_post_handle_param,
+    query[[oauth_form_post_handle_param]],
+    limits[["form_post_handle"]]
+  )
+  validate_untrusted_query_param(
+    oauth_form_post_id_param,
+    query[[oauth_form_post_id_param]],
+    limits[["form_post_id"]]
+  )
+  query
+}

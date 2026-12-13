@@ -222,3 +222,24 @@ test_that("HTTP entrypoints reject oversized queries before any scanning", {
     }
   }
 })
+
+test_that("module callback fields use exact names and individual byte limits", {
+  limits <- oauth_callback_limits()
+  limits[["state"]] <- 3L
+  query <- parse_module_callback_fields(
+    "?state_hint=other&error=declined&error_description=&error_uri=",
+    FALSE,
+    FALSE,
+    limits
+  )
+  expect_null(query[["state"]])
+  expect_identical(query[["error"]], "declined")
+  expect_identical(query[["error_description"]], "")
+  expect_identical(query[["error_uri"]], "")
+  for (invalid in c("?state=long", "?state=abc&state=abc", "?iss=")) {
+    expect_error(
+      parse_module_callback_fields(invalid, FALSE, FALSE, limits),
+      class = "shinyOAuth_state_error"
+    )
+  }
+})
