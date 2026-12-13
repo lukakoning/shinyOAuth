@@ -137,8 +137,36 @@ module_callback_handlers <- function(
     invisible(NULL)
   }
 
-  # Internal helper: recheck a cached normalized JARM response before it is
-  # resumed from the POST bridge or a pending callback wait.
+  report_jarm_failure <- function(e, phase, drop_response) {
+    clear_oauth_module_callback_query(
+      session,
+      tab_title_replacement,
+      tab_title_cleaning,
+      drop_response = drop_response
+    )
+    hooks[["set_error"]](
+      oauth_module_callback_failure_error_code(e),
+      e,
+      phase = phase
+    )
+    try(
+      audit_event(
+        "callback_validation_failed",
+        context = list(
+          provider = client@provider@name %||% NA_character_,
+          issuer = client@provider@issuer %||% NA_character_,
+          client_id_digest = string_digest(client@client_id),
+          state_digest = NA_character_,
+          error_class = paste(class(e), collapse = ", "),
+          phase = phase
+        )
+      ),
+      silent = TRUE
+    )
+    NULL
+  }
+
+  # Recheck the signed response after a POST bridge or browser wait.
   resume_cached_jarm_response <- function(
     normalized_response,
     decrypted_payload = NULL,
@@ -147,34 +175,7 @@ module_callback_handlers <- function(
   ) {
     normalized <- tryCatch(
       revalidate_cached_jarm_response(client, normalized_response),
-      error = function(e) {
-        clear_oauth_module_callback_query(
-          session,
-          tab_title_replacement,
-          tab_title_cleaning,
-          drop_response = drop_response
-        )
-        hooks[["set_error"]](
-          oauth_module_callback_failure_error_code(e),
-          e,
-          phase = phase
-        )
-        try(
-          audit_event(
-            "callback_validation_failed",
-            context = list(
-              provider = client@provider@name %||% NA_character_,
-              issuer = client@provider@issuer %||% NA_character_,
-              client_id_digest = string_digest(client@client_id),
-              state_digest = NA_character_,
-              error_class = paste(class(e), collapse = ", "),
-              phase = phase
-            )
-          ),
-          silent = TRUE
-        )
-        NULL
-      }
+      error = function(e) report_jarm_failure(e, phase, drop_response)
     )
     if (is.null(normalized)) {
       return(invisible(NULL))
@@ -242,41 +243,13 @@ module_callback_handlers <- function(
 
     operation <- NULL
     jarm_browser_generation <- browser[["ack"]][["generation"]]
-    fail <- function(e) {
-      clear_oauth_module_callback_query(
-        session,
-        tab_title_replacement,
-        tab_title_cleaning,
-        drop_response = drop_response
-      )
-      hooks[["set_error"]](
-        oauth_module_callback_failure_error_code(e),
-        e,
-        phase = phase
-      )
-      try(
-        audit_event(
-          "callback_validation_failed",
-          context = list(
-            provider = client@provider@name %||% NA_character_,
-            issuer = client@provider@issuer %||% NA_character_,
-            client_id_digest = string_digest(client@client_id),
-            state_digest = NA_character_,
-            error_class = paste(class(e), collapse = ", "),
-            phase = phase
-          )
-        ),
-        silent = TRUE
-      )
-      NULL
-    }
-    report_failure <- function(e) {
+    finish_failed_jarm <- function(e) {
       if (
         (is.null(operation) ||
           hooks[["can_apply"]](operation, "jarm")) &&
           identical(jarm_browser_generation, browser[["ack"]][["generation"]])
       ) {
-        fail(e)
+        report_jarm_failure(e, phase, drop_response)
       }
       if (!is.null(operation)) {
         hooks[["finish"]](operation, "jarm")
@@ -292,7 +265,7 @@ module_callback_handlers <- function(
         authenticate_state = authenticate_jarm_state,
         .defer_signature = isTRUE(async)
       ),
-      error = report_failure
+      error = finish_failed_jarm
     )
     if (is.null(normalized)) {
       return(invisible(NULL))
@@ -360,9 +333,9 @@ module_callback_handlers <- function(
                 drop_response = drop_response
               )
             }) |>
-            promises::catch(report_failure)
+            promises::catch(finish_failed_jarm)
         },
-        error = report_failure
+        error = finish_failed_jarm
       ))
     }
     resume_cached_jarm_response(

@@ -4378,6 +4378,13 @@ test_that("oauth_module_server rechecks pending query.jwt callbacks after JARM e
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = FALSE))
 
+  failures <- character()
+  local_options(shinyOAuth.audit_hook = function(event) {
+    if (identical(event[["type"]], "audit_callback_validation_failed")) {
+      failures <<- c(failures, event[["phase"]])
+    }
+  })
+
   fixed_now <- as.POSIXct("2026-05-24 12:00:00", tz = "UTC")
   expired_now <- fixed_now + 61
   sig_key <- openssl::rsa_keygen()
@@ -4462,6 +4469,7 @@ test_that("oauth_module_server rechecks pending query.jwt callbacks after JARM e
             values[["error_description"]] %||% "",
             "JARM payload expired"
           )
+          expect_identical(failures, "callback_response_resume")
           expect_null(values[["pending_callback"]])
           expect_false(isTRUE(values[["authenticated"]]))
         }
