@@ -33,7 +33,7 @@ test_that("on-demand refresh survives ordinary expiry only within its owned grac
       {
         token <- manager_test_token()
         token@expires_at <- as.numeric(now) + 1
-        .accept_login_token(token, NULL)
+        lifecycle[["accept"]](token, NULL)
         session[["flushReact"]]()
         current <- values[["connection"]]()
         result <- NULL
@@ -117,7 +117,7 @@ test_that("a blocking refresh cannot outlive the access token grace period", {
     {
       token <- manager_test_token()
       token@expires_at <- as.numeric(now) + 1
-      .accept_login_token(token, NULL)
+      lifecycle[["accept"]](token, NULL)
       session[["flushReact"]]()
       current <- values[["connection"]]()
       expect_error(current[["refresh"]](), class = "shinyOAuth_access_error")

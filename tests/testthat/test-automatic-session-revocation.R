@@ -56,9 +56,9 @@ test_that("refresh failure revokes original credentials only after local access 
             ),
             {
               read_local_token <<- function() values[["token"]]
-              .accept_login_token(token, NULL)
+              lifecycle[["accept"]](token, NULL)
               result <- tryCatch(
-                .refresh_current_token(async = async),
+                refresh_current_token(async = async),
                 error = identity
               )
               if (inherits(result, "promise")) {

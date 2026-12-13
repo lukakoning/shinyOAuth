@@ -71,7 +71,7 @@ test_that("replacement state limits are checked before ending either authorizati
             id <- manager_test_accept(controller, token = token)
             current <- connection(id)
           } else {
-            .accept_login_token(token, NULL)
+            lifecycle[["accept"]](token, NULL)
             current <- values[["connection"]]()
             before <- as.list(auth_operations)
           }

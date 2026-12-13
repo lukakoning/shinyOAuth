@@ -188,7 +188,7 @@ test_that("OIDC target replacement authenticates after API-only scope responses"
             values[["reauthorize"]]()
             expect_false(current[["is_usable"]]())
             values[["browser_token"]] <- browser
-            replacement_url <<- .build_auth_url()
+            replacement_url <<- login_controller[["build"]]()
           }
         )
         expected <- c(

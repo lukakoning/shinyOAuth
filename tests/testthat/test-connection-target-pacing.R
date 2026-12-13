@@ -54,7 +54,7 @@ test_that("target acquisition can renew short-lived primary and secondary tokens
         ),
         {
           session[["flushReact"]]()
-          .accept_login_token(manager_test_token(), NULL)
+          lifecycle[["accept"]](manager_test_token(), NULL)
           current <- values[["connection"]]()
           expect_identical(
             current[["access_token"]](
@@ -101,7 +101,7 @@ test_that("target acquisition can renew short-lived primary and secondary tokens
     oauth_module_server,
     args = list(id = "auth", client = client, auto_redirect = FALSE),
     {
-      .accept_login_token(manager_test_token(), NULL)
+      lifecycle[["accept"]](manager_test_token(), NULL)
       current <- values[["connection"]]()
       expect_identical(
         current[["access_token"]](target = "secondary"),

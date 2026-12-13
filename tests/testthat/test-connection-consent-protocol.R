@@ -80,7 +80,7 @@ test_that("non-OIDC and SMART replacement retain only granted offline access", {
             )
             values[["reauthorize"]]()
             values[["browser_token"]] <- browser
-            url <<- .build_auth_url()
+            url <<- login_controller[["build"]]()
             expect_setequal(
               normalize_scope_tokens(parse_query_param(
                 url,

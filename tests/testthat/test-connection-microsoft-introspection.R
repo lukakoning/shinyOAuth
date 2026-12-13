@@ -141,7 +141,7 @@ test_that("Microsoft introspection scopes follow the selected target on login an
             current <- if (managed) {
               connection(manager_test_accept(controller, token = token))
             } else {
-              .accept_login_token(token, NULL)
+              lifecycle[["accept"]](token, NULL)
               values[["connection"]]()
             }
             expect_true(current[["refresh"]]())

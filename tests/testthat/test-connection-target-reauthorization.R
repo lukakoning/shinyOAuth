@@ -66,11 +66,11 @@ test_that("fresh callback sessions retain secondary target restrictions", {
         session[["flushReact"]]()
         token <- manager_test_token()
         token@granted_scopes <- "a.read"
-        .accept_login_token(token, NULL)
+        lifecycle[["accept"]](token, NULL)
         values[["connection"]]()[["refresh"]](target = "b", scopes = "b.read")
         values[["reauthorize"]]()
         values[["browser_token"]] <- browser
-        url <<- .build_auth_url()
+        url <<- login_controller[["build"]]()
         payload <- state_payload_decrypt_validate(
           client,
           parse_query_param(url, "state")

@@ -83,7 +83,7 @@ for (count in c(0L, 1L, 16L)) {
     ),
     {
       session[["flushReact"]]()
-      .accept_login_token(token, NULL)
+      lifecycle[["accept"]](token, NULL)
       current <- values[["connection"]]()
       session[["flushReact"]]()
       measure(current, scopes[[1]])

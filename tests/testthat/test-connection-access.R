@@ -15,9 +15,9 @@ test_that("single-module connections export credentials and survive refresh only
     args = list(id = "auth", client = client, auto_redirect = FALSE),
     {
       expect_null(values[["connection"]]())
-      operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-      .accept_login_token(manager_test_token(), NULL)
-      .finish_auth_operation(operation, "login")
+      operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+      lifecycle[["accept"]](manager_test_token(), NULL)
+      lifecycle[["finish"]](operation, "login")
       connection <- values[["connection"]]()
       expect_identical(connection, values[["connection"]]())
       expect_identical(connection[["access_token"]](), "synthetic-access")
@@ -37,9 +37,9 @@ test_that("single-module connections export credentials and survive refresh only
         error[["context"]][["reason"]],
         "authorization_unavailable"
       )
-      operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-      .accept_login_token(manager_test_token(access = "second-login"), NULL)
-      .finish_auth_operation(operation, "login")
+      operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+      lifecycle[["accept"]](manager_test_token(access = "second-login"), NULL)
+      lifecycle[["finish"]](operation, "login")
       replacement <- values[["connection"]]()
       expect_identical(replacement[["access_token"]](), "second-login")
       expect_identical(
@@ -392,7 +392,7 @@ test_that("single-module narrowing persists through subsequent refresh", {
       session[["flushReact"]]()
       expect_identical(checks, c(TRUE, FALSE))
       values[["refresh_next_attempt_at"]] <- 0
-      expect_identical(.refresh_current_token(automatic = TRUE), TRUE)
+      expect_identical(refresh_current_token(automatic = TRUE), TRUE)
       expect_identical(requests, list("read", "read"))
       expect_identical(connection, values[["connection"]]())
       error <- tryCatch(

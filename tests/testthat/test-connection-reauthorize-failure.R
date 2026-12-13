@@ -54,10 +54,10 @@ test_that("fresh callback failures retain verified replacement policy on retry",
             session[["flushReact"]]()
             token <- manager_test_token()
             token@granted_scopes <- "read"
-            .accept_login_token(token, NULL)
+            lifecycle[["accept"]](token, NULL)
             values[["reauthorize"]]()
             values[["browser_token"]] <- browser
-            original_url <<- .build_auth_url()
+            original_url <<- login_controller[["build"]]()
           }
         )
         state <- parse_query_param(original_url, "state")

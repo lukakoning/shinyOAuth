@@ -56,7 +56,7 @@ test_that("secondary acquisition cannot postpone primary proactive renewal", {
       session[["flushReact"]]()
       token <- manager_test_token()
       token@expires_at <- as.numeric(now) + 10
-      .accept_login_token(token, NULL)
+      lifecycle[["accept"]](token, NULL)
       current <- values[["connection"]]()
       expect_identical(
         current[["access_token"]](target = "secondary", min_valid_for_seconds = 0),
@@ -139,7 +139,7 @@ test_that("secondary success preserves primary cooldown and failure backoff", {
         session[["flushReact"]]()
         token <- manager_test_token()
         token@expires_at <- as.numeric(now) + 10
-        .accept_login_token(token, NULL)
+        lifecycle[["accept"]](token, NULL)
         current <- values[["connection"]]()
         session[["flushReact"]]()
         expect_identical(primary_calls, 1L)

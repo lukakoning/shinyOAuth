@@ -155,7 +155,7 @@ test_that("real refresh errors pace sibling targets and queued acquisitions", {
             current <- if (managed) {
               connection(manager_test_accept(controller))
             } else {
-              .accept_login_token(manager_test_token(), NULL)
+              lifecycle[["accept"]](manager_test_token(), NULL)
               values[["connection"]]()
             }
             alias <- if (managed) {

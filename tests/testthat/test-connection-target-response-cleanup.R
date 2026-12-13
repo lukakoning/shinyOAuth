@@ -128,7 +128,7 @@ test_that("HTTP validation rejection reaches both owners without exposing creden
                   token = f[["token"]]
                 ))
               } else {
-                .accept_login_token(f[["token"]], NULL)
+                lifecycle[["accept"]](f[["token"]], NULL)
                 values[["connection"]]()
               }
               result <- tryCatch(
@@ -228,7 +228,7 @@ test_that("indefinite target sessions retain their shared grant after HTTP rejec
         async = async
       ),
       {
-        .accept_login_token(f[["token"]], NULL)
+        lifecycle[["accept"]](f[["token"]], NULL)
         current <- values[["connection"]]()
         result <- tryCatch(
           current[["access_token"]](target = "secondary", async = async),
@@ -298,7 +298,7 @@ test_that("warning replay failures cannot lose rejected response credentials", {
       async = TRUE
     ),
     {
-      .accept_login_token(f[["token"]], NULL)
+      lifecycle[["accept"]](f[["token"]], NULL)
       result <- NULL
       promises::catch(
         values[["connection"]]()[["access_token"]](
@@ -365,7 +365,7 @@ test_that("late HTTP rejection respects logout and replacement cleanup intent", 
           current <- if (managed) {
             connection(manager_test_accept(controller, token = f[["token"]]))
           } else {
-            .accept_login_token(f[["token"]], NULL)
+            lifecycle[["accept"]](f[["token"]], NULL)
             values[["connection"]]()
           }
           result <- NULL
@@ -466,7 +466,7 @@ test_that("a real worker delivers rejected credentials privately for bounded cle
         current <- if (managed) {
           connection(manager_test_accept(controller, token = f[["token"]]))
         } else {
-          .accept_login_token(f[["token"]], NULL)
+          lifecycle[["accept"]](f[["token"]], NULL)
           values[["connection"]]()
         }
         result <- NULL

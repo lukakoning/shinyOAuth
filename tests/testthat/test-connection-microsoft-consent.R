@@ -128,7 +128,7 @@ test_that("Microsoft prior consent remains honest evidence without widening oper
           current <- if (managed) {
             connection(manager_test_accept(controller, token = token))
           } else {
-            .accept_login_token(token, NULL)
+            lifecycle[["accept"]](token, NULL)
             values[["connection"]]()
           }
           expect_true(current[["has_scopes"]]("https://api.example/read"))
@@ -293,7 +293,7 @@ test_that("Microsoft API narrowing fails before using refresh credentials", {
         current <- if (managed) {
           connection(manager_test_accept(controller, token = token))
         } else {
-          .accept_login_token(token, NULL)
+          lifecycle[["accept"]](token, NULL)
           values[["connection"]]()
         }
         error <- tryCatch(

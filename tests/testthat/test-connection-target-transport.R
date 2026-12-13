@@ -129,9 +129,9 @@ test_that("target acquisition and resource HTTP carry verifiable DPoP proofs", {
     oauth_module_server,
     args = list(id = "auth", client = client, auto_redirect = FALSE),
     {
-      operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-      .accept_login_token(token, NULL)
-      .finish_auth_operation(operation, "login")
+      operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+      lifecycle[["accept"]](token, NULL)
+      lifecycle[["finish"]](operation, "login")
       current <- values[["connection"]]()
       before <- values[["targets"]]
       error <- tryCatch(
@@ -225,9 +225,9 @@ test_that("target acquisition and resource TLS require the bound client certific
     oauth_module_server,
     args = list(id = "auth", client = client, auto_redirect = FALSE),
     {
-      operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-      .accept_login_token(token, NULL)
-      .finish_auth_operation(operation, "login")
+      operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+      lifecycle[["accept"]](token, NULL)
+      lifecycle[["finish"]](operation, "login")
       current <- values[["connection"]]()
       before <- values[["targets"]]
       error <- tryCatch(

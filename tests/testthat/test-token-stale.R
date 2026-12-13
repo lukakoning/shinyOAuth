@@ -78,7 +78,7 @@ test_that("proactive jitter leaves time to refresh with a fractional lead", {
   shiny::testServer(oauth_module_server, args = args, {
     token <- manager_test_token()
     token@expires_at <- as.numeric(now) + 1
-    .accept_login_token(token, NULL)
+    lifecycle[["accept"]](token, NULL)
     session[["flushReact"]]()
     expect_identical(calls, 0L)
     now <<- now + 0.975

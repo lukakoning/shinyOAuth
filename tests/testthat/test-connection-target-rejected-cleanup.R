@@ -71,7 +71,7 @@ test_that("rejected target credentials are discarded when the module clears auth
             auto_redirect = FALSE
           ),
           {
-            .accept_login_token(primary, NULL)
+            lifecycle[["accept"]](primary, NULL)
             current <- values[["connection"]]()
             result <- NULL
             if (async) {

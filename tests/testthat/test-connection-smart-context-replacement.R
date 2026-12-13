@@ -103,13 +103,13 @@ test_that("SMART replacements retain context policy and acquire a new encounter"
           args = list(id = "auth", client = client, auto_redirect = FALSE),
           {
             session[["flushReact"]]()
-            .accept_login_token(original, NULL)
+            lifecycle[["accept"]](original, NULL)
             current <- values[["connection"]]()
             expect_true(current[["refresh"]](scopes = scopes))
             expect_true(current[["refresh"]]())
             values[["reauthorize"]]()
             values[["browser_token"]] <- browser
-            url <<- .build_auth_url()
+            url <<- login_controller[["build"]]()
           }
         )
         # A fresh callback session must retain the sealed context request too.
@@ -135,7 +135,7 @@ test_that("SMART replacements retain context policy and acquire a new encounter"
             values[["browser_token"]] <- browser
             expect_setequal(
               normalize_scope_tokens(parse_query_param(
-                .build_auth_url(),
+                login_controller[["build"]](),
                 "scope",
                 decode = TRUE
               )),

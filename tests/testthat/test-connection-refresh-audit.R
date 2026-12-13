@@ -43,7 +43,7 @@ test_that("module refresh failure audits preserve async classification and redac
           indefinite_session = keep
         ),
         {
-          .accept_login_token(manager_test_token(), NULL)
+          lifecycle[["accept"]](manager_test_token(), NULL)
           current <- values[["connection"]]()
           if (async) {
             failure <- NULL

@@ -89,13 +89,13 @@ test_that("provider-default replacement survives failed callbacks in new session
         args = list(id = "auth", client = client, auto_redirect = FALSE),
         {
           session[["flushReact"]]()
-          .accept_login_token(token, NULL)
+          lifecycle[["accept"]](token, NULL)
           previous <- values[["connection"]]()
           expect_true(previous[["is_usable"]]())
           values[["reauthorize"]]()
           expect_false(previous[["is_usable"]]())
           values[["browser_token"]] <- browser
-          replacement <<- .build_auth_url()
+          replacement <<- login_controller[["build"]]()
         }
       )
       f[["state"]][["scopes"]] <- c("provider.default", "new.admin")
@@ -138,7 +138,7 @@ test_that("provider-default replacement survives failed callbacks in new session
           values[["reauthorize"]]()
           values[["browser_token"]] <- browser
           f[["state"]][["scopes"]] <- "provider.default"
-          callback(.build_auth_url())
+          callback(login_controller[["build"]]())
           expect_null(values[["error"]])
           expect_identical(values[["token"]]@granted_scopes, "provider.default")
           if (oidc) {
@@ -151,9 +151,9 @@ test_that("provider-default replacement survives failed callbacks in new session
           count <- length(f[["state"]][["requests"]])
           expect_error(current[["refresh"]](scopes = character()), "non-empty")
           expect_length(f[["state"]][["requests"]], count)
-          expect_true(.refresh_current_token())
+          expect_true(refresh_current_token())
           f[["state"]][["scopes"]] <- c("provider.default", "new.admin")
-          expect_error(.refresh_current_token(), "exceeds")
+          expect_error(refresh_current_token(), "exceeds")
           expect_null(values[["token"]])
         }
       )
@@ -311,10 +311,10 @@ test_that("an empty replacement grant does not restore provider-default permissi
     args = list(id = "auth", client = client, auto_redirect = FALSE),
     {
       session[["flushReact"]]()
-      .accept_login_token(token, NULL)
+      lifecycle[["accept"]](token, NULL)
       values[["reauthorize"]]()
       values[["browser_token"]] <- browser
-      url <- .build_auth_url()
+      url <- login_controller[["build"]]()
       f[["state"]][["scopes"]] <- character()
       values[[".process_query"]](paste0(
         "?code=replacement&state=",
@@ -322,11 +322,11 @@ test_that("an empty replacement grant does not restore provider-default permissi
       ))
       expect_null(values[["error"]])
       expect_length(values[["token"]]@granted_scopes, 0L)
-      expect_true(.refresh_current_token())
+      expect_true(refresh_current_token())
       expect_length(values[["token"]]@granted_scopes, 0L)
       values[["reauthorize"]]()
       values[["browser_token"]] <- browser
-      url <- .build_auth_url()
+      url <- login_controller[["build"]]()
       f[["state"]][["scopes"]] <- "provider.default"
       values[[".process_query"]](paste0(
         "?code=too-broad&state=",
@@ -336,7 +336,7 @@ test_that("an empty replacement grant does not restore provider-default permissi
       expect_false(is.null(values[["error"]]))
       values[["reauthorize"]]()
       values[["browser_token"]] <- browser
-      url <- .build_auth_url()
+      url <- login_controller[["build"]]()
       f[["state"]][["scopes"]] <- character()
       values[[".process_query"]](paste0(
         "?code=empty-retry&state=",
@@ -346,11 +346,11 @@ test_that("an empty replacement grant does not restore provider-default permissi
       expect_length(values[["token"]]@granted_scopes, 0L)
       expect_true(auth_operations[["refresh_scope_narrowed"]])
       f[["state"]][["scopes"]] <- "provider.default"
-      expect_error(.refresh_current_token(), "exceeds")
+      expect_error(refresh_current_token(), "exceeds")
       expect_null(values[["token"]])
       values[["reauthorize"]]()
       values[["browser_token"]] <- browser
-      url <- .build_auth_url()
+      url <- login_controller[["build"]]()
       values[[".process_query"]](paste0(
         "?code=after-failed-refresh&state=",
         parse_query_param(url, "state")

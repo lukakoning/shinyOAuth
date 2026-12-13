@@ -17,7 +17,7 @@ test_that("a retained login invalidates cached primary status at expiry", {
     {
       token <- manager_test_token()
       token@expires_at <- as.numeric(now) + 100
-      .accept_login_token(token, NULL)
+      lifecycle[["accept"]](token, NULL)
       current <- values[["connection"]]()
       status <- shiny::reactive(current[["summary"]]()[["status"]])
       usable <- shiny::reactive(current[["is_usable"]]())
@@ -62,9 +62,9 @@ test_that("target status reads track each token without acquiring or refreshing"
     oauth_module_server,
     args = list(id = "auth", client = client, auto_redirect = FALSE),
     {
-      operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-      .accept_login_token(manager_test_token(), NULL)
-      .finish_auth_operation(operation, "login")
+      operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+      lifecycle[["accept"]](manager_test_token(), NULL)
+      lifecycle[["finish"]](operation, "login")
       current <- values[["connection"]]()
       expect_true(current[["is_usable"]]())
       expect_identical(current[["summary"]](), current[["summary"]]("primary"))
@@ -182,7 +182,7 @@ test_that("time alone invalidates cached secondary status for both connection fa
     oauth_module_server,
     args = list(id = "auth", client = client, auto_redirect = FALSE),
     {
-      .accept_login_token(manager_test_token(), NULL)
+      lifecycle[["accept"]](manager_test_token(), NULL)
       check(values[["connection"]](), session)
     }
   )

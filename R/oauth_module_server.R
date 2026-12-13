@@ -497,11 +497,6 @@ oauth_module_server_impl <- function(
       auto_redirect
     )
     auth_operations <- lifecycle[["operations"]]
-    .advance_auth_epoch <- lifecycle[["advance"]]
-    .begin_auth_operation <- lifecycle[["begin"]]
-    .finish_auth_operation <- lifecycle[["finish"]]
-    .accept_login_token <- lifecycle[["accept"]]
-    .set_error <- lifecycle[["set_error"]]
 
     form_post_module_registry <- tryCatch(
       session[["userData"]][["shinyOAuth_form_post_module_registry"]],
@@ -607,13 +602,13 @@ oauth_module_server_impl <- function(
         path = browser_cookie_path,
         same_site = browser_cookie_samesite
       ),
-      set_error = .set_error
+      set_error = lifecycle[["set_error"]]
     )
     browser_ack <- browser_controller[["ack"]]
 
     ## 2.4 Authentication state ------------------------------------------------
 
-    .is_authenticated_now <- observe_module_authentication(
+    is_authenticated_now <- observe_module_authentication(
       client,
       session,
       values,
@@ -630,7 +625,7 @@ oauth_module_server_impl <- function(
       values,
       browser_controller,
       lifecycle,
-      is_authenticated = .is_authenticated_now,
+      is_authenticated = is_authenticated_now,
       config = list(
         id = id,
         async = async,
@@ -640,63 +635,28 @@ oauth_module_server_impl <- function(
         reauth_after_seconds = reauth_after_seconds
       )
     )
-    .build_auth_url <- login_controller[["build"]]
-    .request_login <- login_controller[["request"]]
-    .reauthorize <- login_controller[["reauthorize"]]
 
-    # Expose helpers for manual login flows when `auto_redirect = FALSE`.
-
-    # Module value helper: set or refresh the browser token cookie.
-    # Used by app code when manual login flows need to prepare the browser
-    # session before building an authorization URL.
-    # @return No return value; sends a browser-token message.
+    # Keep the optional token and scope inputs private to the controllers.
     values[["set_browser_token"]] <- function() {
       browser_controller[["set"]]()
     }
+    values[["clear_browser_token"]] <- browser_controller[["clear"]]
+    values[["has_browser_token"]] <- browser_controller[["has_token"]]
+    values[["request_login"]] <- login_controller[["request"]]
+    values[["reauthorize"]] <- function() login_controller[["reauthorize"]]()
+    values[[".reauthorize"]] <- login_controller[["reauthorize"]]
 
-    # Module value helper: clear the browser token cookie.
-    # Used by app code when it needs to reset the browser-session binding
-    # outside the built-in logout flow.
-    # @return No return value; clears browser and server token state.
-    values[["clear_browser_token"]] <- function() {
-      browser_controller[["clear"]]()
-    }
-
-    # Module value helper: report browser-token availability.
-    # Used by app code to decide whether an auth URL can be built yet.
-    # @return `TRUE` when a browser token is available, otherwise `FALSE`.
-    values[["has_browser_token"]] <- function() {
-      browser_controller[["has_token"]]()
-    }
-
-    # Module value helper: build the next authorization URL.
-    # Used by app code in manual login flows when it wants to render a link or
-    # button target instead of redirecting immediately.
-    # @return Authorization URL string, or `NA_character_` after recording a
-    #   module error.
     values[["build_auth_url"]] <- function() {
       if (identical(client@authorization_method, "POST")) {
         err_config(
           "POST authorization requires request_login(); build_auth_url() returns a URL only"
         )
       }
-      if (!.is_authenticated_now()) {
-        .advance_auth_epoch()
+      if (!is_authenticated_now()) {
+        lifecycle[["advance"]]()
       }
-      browser_controller[["with_fresh_token"]](.build_auth_url)
+      browser_controller[["with_fresh_token"]](login_controller[["build"]])
     }
-
-    # Module value helper: request a login redirect.
-    # Used by app code in manual login flows when a click or other event should
-    # start authentication.
-    # @return Invisibly returns `FALSE` only when the request is rejected
-    #   because the session is already authenticated.
-    values[["request_login"]] <- function() {
-      .request_login()
-    }
-
-    values[["reauthorize"]] <- function() .reauthorize()
-    values[[".reauthorize"]] <- .reauthorize
 
     # Internal helper: expose a logout helper that revokes tokens best-effort
     # and clears session state. Used by app code through `values[["logout"]]()`.
@@ -780,14 +740,14 @@ oauth_module_server_impl <- function(
       auth_operations,
       hooks = lifecycle
     )
-    .process_query <- module_callback_router(
+    route_callback_query <- module_callback_router(
       client,
       session,
       values,
       callback_config,
       handlers,
-      .set_error,
-      .request_login,
+      lifecycle[["set_error"]],
+      login_controller[["request"]],
       form_post_module_registry
     )
 
@@ -795,7 +755,7 @@ oauth_module_server_impl <- function(
     shiny::observeEvent(
       session[["clientData"]][["url_search"]],
       {
-        .process_query(
+        route_callback_query(
           shiny::isolate(session[["clientData"]][["url_search"]]) %||% "",
           current_uri = shiny::isolate(
             oauth_shiny_session_callback_uri(session)
@@ -902,12 +862,12 @@ oauth_module_server_impl <- function(
     )
 
     # Testing hooks: expose helpers for unit tests
-    values[[".process_query"]] <- .process_query
+    values[[".process_query"]] <- route_callback_query
     values[[".strip_oauth_query"]] <- strip_oauth_module_callback_query
 
     ## 2.7 Shared refresh ownership --------------------------------------------
 
-    .refresh_current_token <- module_refresh_controller(
+    refresh_current_token <- module_refresh_controller(
       client,
       values,
       auth_operations,
@@ -924,7 +884,7 @@ oauth_module_server_impl <- function(
         session,
         auth_operations,
         lifecycle[["epoch"]],
-        .refresh_current_token,
+        refresh_current_token,
         async,
         indefinite_session,
         reauth_after_seconds
@@ -934,7 +894,7 @@ oauth_module_server_impl <- function(
       module_proactive_refresh(
         values,
         session,
-        .refresh_current_token,
+        refresh_current_token,
         auth_operations,
         async,
         refresh_lead_seconds,

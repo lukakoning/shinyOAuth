@@ -72,7 +72,7 @@ test_that("Microsoft API-empty grants cannot acquire a token for another resourc
             current <- if (managed) {
               connection(manager_test_accept(controller, token = token))
             } else {
-              .accept_login_token(token, NULL)
+              lifecycle[["accept"]](token, NULL)
               values[["connection"]]()
             }
             if (partial_at == "refresh") {

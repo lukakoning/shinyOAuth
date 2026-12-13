@@ -160,7 +160,7 @@ test_that("old refresh failure cannot clear a replacement login", {
           # asserting anything about the replacement session.
           failure <- NULL
           promises::catch(
-            .refresh_current_token(async = TRUE, wait_only = TRUE),
+            refresh_current_token(async = TRUE, wait_only = TRUE),
             function(e) {
               failure <<- e
               invisible(NULL)

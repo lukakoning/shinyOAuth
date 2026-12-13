@@ -113,7 +113,7 @@ test_that("Microsoft casing is consistent through callbacks, refresh and restora
         args = list(id = "auth", client = client, auto_redirect = FALSE),
         {
           session[["flushReact"]]()
-          .accept_login_token(token, NULL)
+          lifecycle[["accept"]](token, NULL)
           exercise(values[["connection"]]())
         }
       )

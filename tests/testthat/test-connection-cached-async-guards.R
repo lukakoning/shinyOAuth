@@ -54,7 +54,7 @@ test_that("cached async token snapshots cannot bypass documented SDK ownership g
       oauth_module_server,
       args = list(id = "auth", client = client, auto_redirect = FALSE),
       {
-        .accept_login_token(manager_test_token(), NULL)
+        lifecycle[["accept"]](manager_test_token(), NULL)
         current <- values[["connection"]]()
         exercise(
           current,
@@ -67,7 +67,7 @@ test_that("cached async token snapshots cannot bypass documented SDK ownership g
               expect_true(current[["refresh"]](scopes = "read"))
             }
             if (scenario == "replace") {
-              .accept_login_token(
+              lifecycle[["accept"]](
                 manager_test_token(access = "new-login"),
                 NULL
               )

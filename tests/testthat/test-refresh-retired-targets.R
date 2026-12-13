@@ -53,9 +53,9 @@ test_that("failed target refresh preserves every old credential until opted-in c
       revoke_on_session_end = TRUE
     ),
     {
-      .accept_login_token(primary, NULL)
+      lifecycle[["accept"]](primary, NULL)
       values[["targets"]] <- bundle
-      expect_error(.refresh_current_token(), "transport ended")
+      expect_error(refresh_current_token(), "transport ended")
       expect_null(values[["token"]])
       expect_null(values[["targets"]])
       expect_identical(

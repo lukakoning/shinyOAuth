@@ -12,7 +12,7 @@ test_that("auto_redirected isn't set when auth URL build fails", {
       indefinite_session = TRUE
     ),
     expr = {
-      # Force prepare_call to throw so .build_auth_url() signals error
+      # Force authorization preparation to fail and check the module error.
       with_mocked_bindings(
         start_authorization = function(...) {
           stop(structure(

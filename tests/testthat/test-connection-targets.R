@@ -117,12 +117,12 @@ test_that("target reauthorization starts ordinary login without prior grant hist
         {
           session[["flushReact"]]()
           if (after_logout) {
-            operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-            .accept_login_token(
+            operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+            lifecycle[["accept"]](
               target_test_token(c("calendar.read", if (oidc) "openid")),
               NULL
             )
-            .finish_auth_operation(operation, "login")
+            lifecycle[["finish"]](operation, "login")
             previous <- values[["connection"]]()
             values[["logout"]]()
             expect_identical(previous[["is_usable"]](), FALSE)
@@ -230,13 +230,13 @@ test_that("Microsoft resource rejections preserve sibling credentials only in Mi
             current <- if (managed) {
               connection(manager_test_accept(controller, token = token))
             } else {
-              operation <- .begin_auth_operation(
+              operation <- lifecycle[["begin"]](
                 "login",
                 NULL,
                 new_epoch = TRUE
               )
-              .accept_login_token(token, NULL)
-              .finish_auth_operation(operation, "login")
+              lifecycle[["accept"]](token, NULL)
+              lifecycle[["finish"]](operation, "login")
               values[["connection"]]()
             }
             failure <- tryCatch(
@@ -575,9 +575,9 @@ test_that("Microsoft static consent expansion respects the shared aggregate budg
         current <- if (managed) {
           connection(manager_test_accept(controller, token = primary))
         } else {
-          operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-          .accept_login_token(primary, NULL)
-          .finish_auth_operation(operation, "login")
+          operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+          lifecycle[["accept"]](primary, NULL)
+          lifecycle[["finish"]](operation, "login")
           values[["connection"]]()
         }
         error <- tryCatch(
@@ -683,9 +683,9 @@ test_that("two target responses share one rotating credential in the single modu
     oauth_module_server,
     args = list(id = "auth", client = client, auto_redirect = FALSE),
     {
-      operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-      .accept_login_token(target_test_token(), NULL)
-      .finish_auth_operation(operation, "login")
+      operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+      lifecycle[["accept"]](target_test_token(), NULL)
+      lifecycle[["finish"]](operation, "login")
       connection <- values[["connection"]]()
       expect_identical(
         connection[["targets"]]()[["contacts"]][["status"]],
@@ -1010,9 +1010,9 @@ test_that("different targets queue and matching async accessors share one refres
             token = target_test_token()
           ))
         } else {
-          operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-          .accept_login_token(target_test_token(), NULL)
-          .finish_auth_operation(operation, "login")
+          operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+          lifecycle[["accept"]](target_test_token(), NULL)
+          lifecycle[["finish"]](operation, "login")
           values[["connection"]]()
         }
         results <- list()
@@ -1100,9 +1100,9 @@ test_that("optional target rejection preserves siblings but uncertain rotation e
             token = target_test_token()
           ))
         } else {
-          operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-          .accept_login_token(target_test_token(), NULL)
-          .finish_auth_operation(operation, "login")
+          operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+          lifecycle[["accept"]](target_test_token(), NULL)
+          lifecycle[["finish"]](operation, "login")
           values[["connection"]]()
         }
         error <- tryCatch(
@@ -1166,9 +1166,9 @@ test_that("logout discards an in-flight target and every queued acquisition", {
             token = target_test_token()
           ))
         } else {
-          operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-          .accept_login_token(target_test_token(), NULL)
-          .finish_auth_operation(operation, "login")
+          operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+          lifecycle[["accept"]](target_test_token(), NULL)
+          lifecycle[["finish"]](operation, "login")
           values[["connection"]]()
         }
         results <- list()
@@ -1241,9 +1241,9 @@ test_that("HTTP refresh keeps bound transport and sends an application request o
     oauth_module_server,
     args = list(id = "auth", client = client, auto_redirect = FALSE),
     {
-      operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-      .accept_login_token(target_test_token(), NULL)
-      .finish_auth_operation(operation, "login")
+      operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+      lifecycle[["accept"]](target_test_token(), NULL)
+      lifecycle[["finish"]](operation, "login")
       current <- values[["connection"]]()
       error <- tryCatch(
         current[["request"]](
@@ -1387,7 +1387,7 @@ test_that("request validation precedes token acquisition and runs configure once
           current <- if (managed) {
             connection(manager_test_accept(controller, token = token))
           } else {
-            .accept_login_token(token, NULL)
+            lifecycle[["accept"]](token, NULL)
             values[["connection"]]()
           }
           args <- list(
@@ -1484,7 +1484,7 @@ test_that("request acquisition rechecks authorization after configure", {
             token = target_test_token()
           ))
         } else {
-          .accept_login_token(target_test_token(), NULL)
+          lifecycle[["accept"]](target_test_token(), NULL)
           values[["connection"]]()
         }
         expect_error(
@@ -1651,9 +1651,9 @@ test_that("cached target rotations do not rerun consumers and primary expiry kee
     oauth_module_server,
     args = list(id = "auth", client = client, auto_redirect = FALSE),
     {
-      operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-      .accept_login_token(target_test_token(), NULL)
-      .finish_auth_operation(operation, "login")
+      operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+      lifecycle[["accept"]](target_test_token(), NULL)
+      lifecycle[["finish"]](operation, "login")
       current <- values[["connection"]]()
       current[["access_token"]](target = "contacts")
       reads <- 0L
@@ -1736,9 +1736,9 @@ test_that("target cleanup revokes child access tokens and one shared refresh cre
             token = target_test_token()
           ))
         } else {
-          operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-          .accept_login_token(target_test_token(), NULL)
-          .finish_auth_operation(operation, "login")
+          operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+          lifecycle[["accept"]](target_test_token(), NULL)
+          lifecycle[["finish"]](operation, "login")
           values[["connection"]]()
         }
         current[["access_token"]](target = "contacts")
@@ -2031,9 +2031,9 @@ test_that("queued targets and late refresh delivery respect authentication age b
       reauth_after_seconds = 60
     ),
     {
-      operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-      .accept_login_token(target_test_token(), NULL)
-      .finish_auth_operation(operation, "login")
+      operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+      lifecycle[["accept"]](target_test_token(), NULL)
+      lifecycle[["finish"]](operation, "login")
       current <- values[["connection"]]()
       results <- list()
       promises::then(
@@ -2309,7 +2309,7 @@ test_that("non-forced queued target reads reuse only a currently usable cache", 
           current <- if (managed) {
             connection(manager_test_accept(controller, token = token))
           } else {
-            .accept_login_token(token, NULL)
+            lifecycle[["accept"]](token, NULL)
             values[["connection"]]()
           }
           if (needs_refresh) {
@@ -2427,9 +2427,9 @@ test_that("interleaved target consumers await current ownership without another 
               token = target_test_token()
             ))
           } else {
-            operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-            .accept_login_token(target_test_token(), NULL)
-            .finish_auth_operation(operation, "login")
+            operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+            lifecycle[["accept"]](target_test_token(), NULL)
+            lifecycle[["finish"]](operation, "login")
             values[["connection"]]()
           }
           results <- list()
@@ -2510,7 +2510,7 @@ test_that("an event-bound write runs once on first target acquisition", {
       auto_redirect = FALSE
     ),
     {
-      .accept_login_token(target_test_token(), NULL)
+      lifecycle[["accept"]](target_test_token(), NULL)
       current <- values[["connection"]]()
       shiny::observeEvent(input[["save"]], {
         current[["request"]](

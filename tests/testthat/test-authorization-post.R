@@ -332,7 +332,7 @@ test_that("async POST sends only the current authorization after worker completi
           values[["logout"]]()
         }
         if (action == "replacement") {
-          .begin_auth_operation("login", values[["token"]], new_epoch = TRUE)
+          lifecycle[["begin"]]("login", values[["token"]], new_epoch = TRUE)
         }
         if (action == "failure") {
           work[["reject"]](simpleError("provider unavailable"))

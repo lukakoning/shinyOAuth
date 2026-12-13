@@ -95,7 +95,7 @@ test_that("optional Microsoft aliases recognize responses without establishing p
         oauth_module_server,
         args = list(id = "auth", client = client, auto_redirect = FALSE),
         {
-          .accept_login_token(token, NULL)
+          lifecycle[["accept"]](token, NULL)
           current <- values[["connection"]]()
           expect_identical(
             current[["has_scopes"]](paste0("api://resource/", extra)),

@@ -90,8 +90,8 @@ test_that("single-module replacement stops observers belonging to old authorizat
     {
       held <- list()
       for (i in seq_len(20L)) {
-        .advance_auth_epoch()
-        .accept_login_token(
+        lifecycle[["advance"]]()
+        lifecycle[["accept"]](
           manager_test_token(access = paste0("access-", i)),
           NULL
         )

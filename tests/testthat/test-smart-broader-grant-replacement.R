@@ -38,9 +38,9 @@ test_that("broader SMART grants survive complete replacement authorization", {
     args = list(id = "auth", client = client, auto_redirect = FALSE),
     {
       session[["flushReact"]]()
-      operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-      .accept_login_token(token, NULL)
-      .finish_auth_operation(operation, "login")
+      operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+      lifecycle[["accept"]](token, NULL)
+      lifecycle[["finish"]](operation, "login")
       values[["reauthorize"]]()
       values[["browser_token"]] <- "__SKIPPED__"
       url <- values[["build_auth_url"]]()
@@ -50,7 +50,7 @@ test_that("broader SMART grants survive complete replacement authorization", {
       )
       replacement <- exchange(url)
       expect_identical(replacement@granted_scopes, "user/*.rs")
-      .accept_login_token(replacement, NULL)
+      lifecycle[["accept"]](replacement, NULL)
       expect_true(values[["connection"]]()[["has_scopes"]]("user/Patient.r"))
       expect_false(values[["connection"]]()[["has_scopes"]](
         "user/Observation.r"

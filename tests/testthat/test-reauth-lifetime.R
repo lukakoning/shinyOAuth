@@ -348,7 +348,7 @@ test_that("refresh failure across the login deadline still forces OIDC login", {
       reauth_after_seconds = 60
     ),
     {
-      .accept_login_token(
+      lifecycle[["accept"]](
         OAuthToken(
           access_token = "old",
           refresh_token = "rt",

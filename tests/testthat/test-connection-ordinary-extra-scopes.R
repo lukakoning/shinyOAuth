@@ -52,13 +52,13 @@ test_that("ordinary replacement retains prior scope evidence without requesting 
         args = list(id = "auth", client = client, auto_redirect = FALSE),
         {
           session[["flushReact"]]()
-          .accept_login_token(initial, NULL)
+          lifecycle[["accept"]](initial, NULL)
           expect_true(values[["connection"]]()[["refresh"]]())
           request <- tail(f[["state"]][["requests"]], 1L)[[1L]]
           expect_setequal(normalize_scope_tokens(request[["scope"]]), c("openid", "read"))
           values[["reauthorize"]]()
           values[["browser_token"]] <- browser
-          url <<- .build_auth_url()
+          url <<- login_controller[["build"]]()
           expect_setequal(
             normalize_scope_tokens(parse_query_param(
               url,

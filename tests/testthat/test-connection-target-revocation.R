@@ -89,7 +89,7 @@ test_that("logout and session end clear access before one bounded revocation bat
         ),
         {
           session[["flushReact"]]()
-          .accept_login_token(f[["token"]], NULL)
+          lifecycle[["accept"]](f[["token"]], NULL)
           values[["targets"]] <- f[["bundle"]]
           active_values <<- values
           old_connection <<- values[["connection"]]()

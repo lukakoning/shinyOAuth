@@ -77,7 +77,7 @@ test_that("ordinary OIDC callbacks retain refresh consent across sessions", {
             }
             values[["reauthorize"]]()
             values[["browser_token"]] <- browser
-            url <<- .build_auth_url()
+            url <<- login_controller[["build"]]()
             expect_setequal(
               normalize_scope_tokens(parse_query_param(
                 url,
@@ -137,7 +137,7 @@ test_that("retained refresh consent does not fail strict API scope reconciliatio
       oauth_module_server,
       args = list(id = "auth", client = client, auto_redirect = FALSE),
       {
-        .accept_login_token(token, NULL)
+        lifecycle[["accept"]](token, NULL)
         current <- values[["connection"]]()
         expect_true(current[["refresh"]](
           scopes = c("openid", "read", "offline_access")
@@ -167,14 +167,14 @@ test_that("single-module refresh failure preserves authorization consent", {
       session[["flushReact"]]()
       token <- manager_test_token()
       token@granted_scopes <- c("openid", "read")
-      .accept_login_token(token, NULL)
+      lifecycle[["accept"]](token, NULL)
       expect_error(values[["connection"]]()[["refresh"]]())
       expect_null(values[["token"]])
       values[["reauthorize"]]()
       values[["browser_token"]] <- "__SKIPPED__"
       expect_setequal(
         normalize_scope_tokens(parse_query_param(
-          .build_auth_url(),
+          login_controller[["build"]](),
           "scope",
           decode = TRUE
         )),
@@ -401,7 +401,7 @@ test_that("strict ordinary OIDC refresh accepts consent omission but checks API 
           oauth_module_server,
           args = list(id = "auth", client = client, auto_redirect = FALSE),
           {
-            .accept_login_token(token, NULL)
+            lifecycle[["accept"]](token, NULL)
             expect_true(values[["connection"]]()[["refresh"]]())
             expect_setequal(
               values[["token"]]@granted_scopes,

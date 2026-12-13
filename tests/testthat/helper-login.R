@@ -1,7 +1,7 @@
 ## Helpers for login/callback tests
 
 # NOTE: decode = FALSE by default because most usages extract `state` which
-# is then passed back to .process_query(). Keeping the value URL-encoded
+# is then passed back to route_callback_query(). Keeping the value URL-encoded
 # ensures shiny::parseQueryString correctly parses special characters.
 # For other parameters like redirect_uri or code, pass decode = TRUE.
 parse_query_param <- function(url, name, decode = FALSE) {

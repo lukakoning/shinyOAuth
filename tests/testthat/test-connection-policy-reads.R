@@ -201,7 +201,7 @@ test_that("repeated connection reads recheck transport policy and key-file conte
             id <- manager_test_accept(controller, token = manager_test_token())
             current <- connection(id)
           } else {
-            .accept_login_token(manager_test_token(), NULL)
+            lifecycle[["accept"]](manager_test_token(), NULL)
             current <- values[["connection"]]()
           }
           session[["flushReact"]]()

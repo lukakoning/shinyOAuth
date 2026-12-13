@@ -75,7 +75,7 @@ test_that("requests recheck authorization after configuration in both refresh mo
           if (case[["managed"]]) {
             connection(manager_test_accept(controller, token = token))
           } else {
-            .accept_login_token(token, NULL)
+            lifecycle[["accept"]](token, NULL)
             values[["connection"]]()
           }
         }
