@@ -492,7 +492,7 @@ test_that("error response does not trigger token exchange", {
       enc <- parse_query_param(url, "state")
 
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           token_exchange_called <<- TRUE
           list(access_token = "should_not_be_called", expires_in = 3600)
         },

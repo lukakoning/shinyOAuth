@@ -215,7 +215,7 @@ test_that("distinct redirect routes stop a public-client provider mix-up", {
       malicious_state
     )
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
+      swap_code_for_token_set = function(client, code, code_verifier, ...) {
         exchanges[[length(exchanges) + 1L]] <<- list(
           issuer = client@provider@issuer,
           code = code,

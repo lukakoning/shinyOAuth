@@ -1543,7 +1543,7 @@ test_that("handle_callback preserves certificate-bound context for automatic use
 
   captured_req <- NULL
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = jwt_access_token,
         expires_in = 3600,

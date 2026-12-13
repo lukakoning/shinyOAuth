@@ -939,7 +939,7 @@ test_that("oauth_module_server consumes form_post callback handles", {
       )
 
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           expect_identical(code, "ok")
           list(access_token = "t", token_type = "Bearer", expires_in = 3600)
         },
@@ -1104,7 +1104,7 @@ test_that("oauth_module_server keeps ordinary response params with form_post han
       )
 
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           expect_identical(code, "ok")
           list(access_token = "t", token_type = "Bearer", expires_in = 3600)
         },
@@ -2186,7 +2186,7 @@ test_that("replaying a colliding transaction preserves another browser's pending
 
     exchanges <- 0L
     local_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
+      swap_code_for_token_set = function(client, code, code_verifier, ...) {
         exchanges <<- exchanges + 1L
         expect_identical(code, "victim-code")
         list(

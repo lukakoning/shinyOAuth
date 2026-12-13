@@ -263,8 +263,7 @@ complete_authorization <- function(
 
       intro_res <- NULL
       if (isTRUE(introspect)) {
-        intro_res <- call_with_optional_shiny_session(
-          introspect_token,
+        intro_res <- introspect_token(
           oauth_client = oauth_client,
           oauth_token = token,
           which = "access",
@@ -337,8 +336,7 @@ complete_authorization <- function(
       # initial sender-constraint check and the first automatic userinfo call.
 
       if (isTRUE(oauth_client@provider@userinfo_required)) {
-        userinfo <- call_with_optional_shiny_session(
-          fetch_userinfo,
+        userinfo <- fetch_userinfo(
           oauth_client = oauth_client,
           token = token,
           shiny_session = shiny_session
@@ -474,18 +472,12 @@ exchange_callback_code <- function(
 ) {
   tryCatch(
     {
-      exchange_args <- list(
+      ts <- swap_code_for_token_set(
         client = oauth_client,
         code = code,
         code_verifier = code_verifier,
-        shiny_session = shiny_session
-      )
-      if (!is.null(target_request)) {
-        exchange_args[["target_request"]] <- target_request
-      }
-      ts <- do.call(
-        call_with_optional_shiny_session,
-        c(list(swap_code_for_token_set), exchange_args)
+        shiny_session = shiny_session,
+        target_request = target_request
       )
       ts <- token_target_response(oauth_client, ts, target_request)
       try(

@@ -187,7 +187,7 @@ test_that("userinfo success populates token userinfo when required", {
 
   token <- with_mocked_bindings(
     swap_code_for_token_set = mock_bearer_exchange("t", expires_in = 60),
-    fetch_userinfo = function(oauth_client, token) {
+    fetch_userinfo = function(oauth_client, token, ...) {
       list(sub = "u-1", name = "Test")
     },
     .package = "shinyOAuth",

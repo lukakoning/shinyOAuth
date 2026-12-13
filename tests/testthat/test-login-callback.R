@@ -286,7 +286,7 @@ test_that("handle_callback validates browser token, PKCE verifier, and nonce", {
 
   # Stub token exchange to avoid network: we need PKCE verifier present
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       expect_true(
         shinyOAuth:::validate_code_verifier(code_verifier) %||% TRUE
       )
@@ -599,7 +599,7 @@ test_that("handle_callback fails when nonce is malformed (not NULL)", {
 
   # Stub token swap to avoid network (nonce validation happens after swap)
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "at",
         token_type = "Bearer",
@@ -634,7 +634,7 @@ test_that("handle_callback fails when nonce is malformed (not NULL)", {
   cli@state_store[["set"]](key2, ssv2)
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "at",
         token_type = "Bearer",

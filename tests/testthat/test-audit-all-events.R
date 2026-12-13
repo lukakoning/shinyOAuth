@@ -124,7 +124,7 @@ test_that("representative real producers emit required audit events", {
       ),
       expr = {
         with_mocked_bindings(
-          swap_code_for_token_set = function(client, code, code_verifier) {
+          swap_code_for_token_set = function(client, code, code_verifier, ...) {
             rlang::abort("boom")
           },
           .package = "shinyOAuth",

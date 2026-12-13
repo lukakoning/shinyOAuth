@@ -260,7 +260,7 @@ test_that("async login with a process-bound JWKS cache falls back before code re
       # Keep preparation, cache access, state consumption and signature checks
       # real. Substitute only the two HTTP responses.
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           exchanges <<- exchanges + 1L
           list(
             access_token = "t-sync-fallback",

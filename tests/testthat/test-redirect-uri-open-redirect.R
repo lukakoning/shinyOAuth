@@ -14,7 +14,7 @@ test_that("handle_callback rejects tampered redirect_uri in state payload", {
   # Token swap is not reached due to early binding failure; mock to be safe
   expect_error(
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
+      swap_code_for_token_set = function(client, code, code_verifier, ...) {
         list(access_token = "t", expires_in = 60)
       },
       .package = "shinyOAuth",

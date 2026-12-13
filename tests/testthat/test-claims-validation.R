@@ -707,7 +707,7 @@ test_that("claims_validation = 'strict' errors during handle_callback for missin
       validate_id_token = function(...) {
         invisible(TRUE)
       },
-      swap_code_for_token_set = function(client, code, code_verifier) {
+      swap_code_for_token_set = function(client, code, code_verifier, ...) {
         list(
           access_token = "t",
           token_type = "Bearer",
@@ -773,7 +773,7 @@ test_that("claims_validation = 'strict' errors during handle_callback for mismat
       validate_id_token = function(...) {
         invisible(TRUE)
       },
-      swap_code_for_token_set = function(client, code, code_verifier) {
+      swap_code_for_token_set = function(client, code, code_verifier, ...) {
         list(
           access_token = "t",
           token_type = "Bearer",
@@ -833,7 +833,7 @@ test_that("claims_validation = 'none' does not error for missing ID token essent
   fake_jwt <- paste(header, payload, "", sep = ".")
 
   result <- with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "my_access_token",
         token_type = "Bearer",

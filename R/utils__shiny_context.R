@@ -325,37 +325,3 @@ augment_with_shiny_context <- function(event) {
 
   event
 }
-
-#' Call a helper with optional Shiny session forwarding
-#'
-#' Forwards `shiny_session` only when the target function can accept it. Used
-#' by async runtime code so new context plumbing does not break tests or mocks
-#' that still expose older helper signatures.
-#'
-#' @param fn Target function.
-#' @param ... Arguments forwarded to `fn`.
-#' @param shiny_session Optional Shiny session context to forward.
-#' @return Result of `fn(...)`.
-#' @keywords internal
-#' @noRd
-call_with_optional_shiny_session <- function(
-  fn,
-  ...,
-  shiny_session = NULL
-) {
-  args <- list(...)
-  fn_formals <- tryCatch(names(formals(fn)), error = function(...) NULL)
-  has_dots <- !is.null(fn_formals) && "..." %in% fn_formals
-
-  if (!is.null(fn_formals) && !has_dots) {
-    arg_names <- names(args) %||% rep("", length(args))
-    arg_names[is.na(arg_names)] <- ""
-    keep <- !nzchar(arg_names) | arg_names %in% fn_formals
-    args <- args[keep]
-  }
-
-  if (!is.null(fn_formals) && ("shiny_session" %in% fn_formals || has_dots)) {
-    args[["shiny_session"]] <- shiny_session
-  }
-  do.call(fn, args)
-}

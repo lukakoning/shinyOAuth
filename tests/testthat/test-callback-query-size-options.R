@@ -116,7 +116,7 @@ test_that("encoded callbacks within an 8000-byte request line reach code exchang
   expect_identical(oauth_form_post_parse_body(query)[["code"]], code)
   exchanged <- NULL
   local_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       exchanged <<- code
       list(access_token = "access", token_type = "Bearer", expires_in = 3600)
     },

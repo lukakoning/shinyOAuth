@@ -261,8 +261,7 @@ exchange_refresh_token <- function(
 
           intro_res <- NULL
           if (isTRUE(effective_introspect)) {
-            intro_res <- call_with_optional_shiny_session(
-              introspect_token,
+            intro_res <- introspect_token(
               oauth_client = oauth_client,
               oauth_token = refreshed_token,
               which = "access",
@@ -302,8 +301,7 @@ exchange_refresh_token <- function(
                 token@id_token_validated
               )
             }
-            ui <- call_with_optional_shiny_session(
-              fetch_userinfo,
+            ui <- fetch_userinfo(
               oauth_client = oauth_client,
               token = userinfo_token,
               shiny_session = shiny_session

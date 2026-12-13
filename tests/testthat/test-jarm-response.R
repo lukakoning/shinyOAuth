@@ -2175,7 +2175,7 @@ test_that("oauth_module_server rejects direct query callbacks for form_post.jwt 
 
   with_mocked_bindings(
     fetch_jwks = function(...) jwks,
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       exchanged_codes <<- c(exchanged_codes, code)
       list(access_token = "t", token_type = "Bearer", expires_in = 3600)
     },
@@ -4189,7 +4189,7 @@ test_that("oauth_module_server rejects tampered bridged form_post.jwt payloads",
 
   with_mocked_bindings(
     fetch_jwks = function(...) jwks,
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       exchanged_codes <<- c(exchanged_codes, code)
       list(access_token = "t", token_type = "Bearer", expires_in = 3600)
     },
@@ -4708,7 +4708,7 @@ test_that("oauth_module_server rejects bridged form_post.jwt aud mismatches with
 
   with_mocked_bindings(
     fetch_jwks = function(...) jwks,
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       exchanged_codes <<- c(exchanged_codes, code)
       list(access_token = "t", token_type = "Bearer", expires_in = 3600)
     },

@@ -50,7 +50,7 @@ test_that("login flow: fetch_userinfo is called after validate_id_token", {
   call_order <- character()
 
   result <- with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "test-access-token",
         token_type = "Bearer",
@@ -70,7 +70,7 @@ test_that("login flow: fetch_userinfo is called after validate_id_token", {
       call_order <<- c(call_order, "validate_id_token")
       invisible(list(sub = "user123", iss = "https://test.example.com"))
     },
-    fetch_userinfo = function(oauth_client, token) {
+    fetch_userinfo = function(oauth_client, token, ...) {
       call_order <<- c(call_order, "fetch_userinfo")
       list(sub = "user123", name = "Test User")
     },
@@ -144,7 +144,7 @@ test_that("handle_callback binds userinfo to a nonce-validated id_token even whe
   match_called <- FALSE
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "test-access-token",
         token_type = "Bearer",
@@ -163,7 +163,7 @@ test_that("handle_callback binds userinfo to a nonce-validated id_token even whe
     ) {
       invisible(list(sub = "user123", iss = "https://test.example.com"))
     },
-    fetch_userinfo = function(oauth_client, token) {
+    fetch_userinfo = function(oauth_client, token, ...) {
       list(sub = "user123", name = "Test User")
     },
     verify_userinfo_id_token_subject_match = function(
@@ -274,7 +274,7 @@ test_that("login flow: fetch_userinfo not called when ID token validation fails"
 
   expect_error(
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
+      swap_code_for_token_set = function(client, code, code_verifier, ...) {
         list(
           access_token = "test-access-token",
           token_type = "Bearer",
@@ -293,7 +293,7 @@ test_that("login flow: fetch_userinfo not called when ID token validation fails"
       ) {
         shinyOAuth:::err_id_token("Simulated ID token validation failure")
       },
-      fetch_userinfo = function(oauth_client, token) {
+      fetch_userinfo = function(oauth_client, token, ...) {
         userinfo_called <<- TRUE
         list(sub = "user123")
       },
@@ -703,7 +703,7 @@ test_that("handle_callback: userinfo/id_token match IS performed after userinfo 
   match_args <- list()
 
   result <- with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "test-access-token",
         token_type = "Bearer",
@@ -722,7 +722,7 @@ test_that("handle_callback: userinfo/id_token match IS performed after userinfo 
     ) {
       invisible(list(sub = "user123", iss = "https://test.example.com"))
     },
-    fetch_userinfo = function(oauth_client, token) {
+    fetch_userinfo = function(oauth_client, token, ...) {
       list(sub = "user123", name = "Test User")
     },
     verify_userinfo_id_token_subject_match = function(
@@ -807,7 +807,7 @@ test_that("handle_callback: userinfo/id_token mismatch aborts login", {
 
   expect_error(
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
+      swap_code_for_token_set = function(client, code, code_verifier, ...) {
         list(
           access_token = "test-access-token",
           token_type = "Bearer",
@@ -827,7 +827,7 @@ test_that("handle_callback: userinfo/id_token mismatch aborts login", {
         # ID token says sub = "user123"
         invisible(list(sub = "user123", iss = "https://test.example.com"))
       },
-      fetch_userinfo = function(oauth_client, token) {
+      fetch_userinfo = function(oauth_client, token, ...) {
         # Userinfo says sub = "different-user" - MISMATCH!
         list(sub = "different-user", name = "Imposter")
       },

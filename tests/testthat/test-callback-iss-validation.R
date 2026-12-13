@@ -558,7 +558,7 @@ test_that("callback without iss parameter is rejected in strict mode", {
       enc <- parse_query_param(url, "state")
 
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           fail("token exchange should not run when iss is required")
         },
         .package = "shinyOAuth",
@@ -595,7 +595,7 @@ test_that("callback without iss parameter is rejected when provider advertises R
       enc <- parse_query_param(url, "state")
 
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           fail("token exchange should not run when iss is required")
         },
         .package = "shinyOAuth",
@@ -814,7 +814,7 @@ test_that("handle_callback rejects mismatched callback iss before token exchange
   enc <- parse_query_param(url, "state")
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       fail(
         "token exchange should not run when callback iss mismatches"
       )
@@ -871,7 +871,7 @@ test_that("handle_callback rejects missing iss in strict mode before token excha
   enc <- parse_query_param(url, "state")
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       fail(
         "token exchange should not run when callback iss is required"
       )

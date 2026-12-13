@@ -48,7 +48,8 @@ test_that("audit events from async worker include shiny session token", {
           client,
           code,
           code_verifier,
-          shiny_session = NULL
+          shiny_session = NULL,
+          target_request = NULL
         ) {
           list(access_token = "t-async-audit", expires_in = 3600)
         },

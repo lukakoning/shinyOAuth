@@ -433,7 +433,7 @@ test_that("sync callback state failures surface invalid_state", {
       values[["browser_token"]] <- paste(rep("cd", 64), collapse = "")
 
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           fail("token exchange should not run after invalid_state")
         },
         .package = "shinyOAuth",
@@ -1173,7 +1173,7 @@ test_that("oversized callback query params are rejected", {
       # Oversized code should short-circuit before token exchange
       called <- FALSE
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           called <<- TRUE
           list(access_token = "t", expires_in = 3600)
         },
@@ -1248,7 +1248,7 @@ test_that("oversized raw callback query string is rejected", {
 
       called <- FALSE
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           called <<- TRUE
           list(access_token = "t", expires_in = 3600)
         },
@@ -1314,7 +1314,12 @@ test_that("callback_max_query_bytes option is enforced", {
         list(shinyOAuth.callback_max_query_bytes = query_bytes + 1),
         {
           with_mocked_bindings(
-            swap_code_for_token_set = function(client, code, code_verifier) {
+            swap_code_for_token_set = function(
+              client,
+              code,
+              code_verifier,
+              ...
+            ) {
               called <<- TRUE
               list(access_token = "t", token_type = "Bearer", expires_in = 3600)
             },
@@ -1379,7 +1384,7 @@ test_that("callback code/state clears query even when token exchange fails", {
       )
 
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           rlang::abort("exchange_failed")
         },
         .package = "shinyOAuth",

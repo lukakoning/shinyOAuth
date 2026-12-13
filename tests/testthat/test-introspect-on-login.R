@@ -16,7 +16,7 @@ test_that("handle_callback with introspect=TRUE fails when introspection unsuppo
   with_mocked_bindings(
     swap_code_for_token_set = mock_bearer_exchange("at"),
     # Mock introspect_token to return unsupported (simulates provider not supporting it)
-    introspect_token = function(oauth_client, oauth_token, which, async) {
+    introspect_token = function(oauth_client, oauth_token, which, async, ...) {
       list(
         supported = FALSE,
         active = NA,
@@ -268,7 +268,7 @@ test_that("introspect_elements can require sub match from a validated id_token",
   idt <- .build_dummy_jwt(list(sub = "u1"))
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "at",
         expires_in = 3600,
@@ -310,7 +310,7 @@ test_that("introspect_elements can require sub match from a validated id_token",
   url2 <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc2 <- parse_query_param(url2, "state")
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "at",
         expires_in = 3600,
@@ -365,7 +365,7 @@ test_that("introspect_elements sub falls back to userinfo before an unvalidated 
   idt <- .build_dummy_jwt(list(sub = "u1"))
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "at",
         expires_in = 3600,
@@ -373,7 +373,7 @@ test_that("introspect_elements sub falls back to userinfo before an unvalidated 
         id_token = idt
       )
     },
-    fetch_userinfo = function(oauth_client, token) {
+    fetch_userinfo = function(oauth_client, token, ...) {
       list(sub = "u2", name = "User Two")
     },
     req_with_retry = function(req, ...) {
@@ -400,7 +400,7 @@ test_that("introspect_elements sub falls back to userinfo before an unvalidated 
   url2 <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc2 <- parse_query_param(url2, "state")
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "at",
         expires_in = 3600,
@@ -408,7 +408,7 @@ test_that("introspect_elements sub falls back to userinfo before an unvalidated 
         id_token = idt
       )
     },
-    fetch_userinfo = function(oauth_client, token) {
+    fetch_userinfo = function(oauth_client, token, ...) {
       list(sub = "u2", name = "User Two")
     },
     req_with_retry = function(req, ...) {
@@ -451,7 +451,7 @@ test_that("introspect_elements sub uses userinfo_id_selector for userinfo fallba
   idt <- .build_dummy_jwt(list(sub = "id-token-sub"))
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "at",
         expires_in = 3600,
@@ -459,7 +459,7 @@ test_that("introspect_elements sub uses userinfo_id_selector for userinfo fallba
         id_token = idt
       )
     },
-    fetch_userinfo = function(oauth_client, token) {
+    fetch_userinfo = function(oauth_client, token, ...) {
       list(sub = "userinfo-sub", id = 42)
     },
     req_with_retry = function(req, ...) {
@@ -486,7 +486,7 @@ test_that("introspect_elements sub uses userinfo_id_selector for userinfo fallba
   url2 <- shinyOAuth:::prepare_call(cli, browser_token = tok)
   enc2 <- parse_query_param(url2, "state")
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "at",
         expires_in = 3600,
@@ -494,7 +494,7 @@ test_that("introspect_elements sub uses userinfo_id_selector for userinfo fallba
         id_token = idt
       )
     },
-    fetch_userinfo = function(oauth_client, token) {
+    fetch_userinfo = function(oauth_client, token, ...) {
       list(sub = "userinfo-sub", id = 42)
     },
     req_with_retry = function(req, ...) {
@@ -887,7 +887,7 @@ test_that("introspect_elements errors when required fields are missing", {
   idt <- .build_dummy_jwt(list(sub = "u1"))
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "at",
         expires_in = 3600,
@@ -935,7 +935,7 @@ test_that("handle_callback rejects conflicting introspection cnf values", {
   enc <- parse_query_param(url, "state")
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = .build_dummy_jwt(list(
           sub = "u1",
@@ -987,7 +987,7 @@ test_that("introspect_elements can require token_type for DPoP tokens", {
   enc <- parse_query_param(url, "state")
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "opaque-dpop-at",
         token_type = "DPoP",
@@ -1164,13 +1164,12 @@ test_that("handle_callback forwards shiny_session to introspect_token", {
     main_process_id = 1234L
   )
 
+  exchange_session <- NULL
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier, ...) {
-      list(
-        access_token = "at",
-        expires_in = 3600,
-        token_type = "Bearer"
-      )
+    swap_code_for_token_set = function(shiny_session, target_request, ...) {
+      exchange_session <<- shiny_session
+      expect_null(target_request)
+      list(access_token = "at", expires_in = 3600, token_type = "Bearer")
     },
     introspect_token = function(
       oauth_client,
@@ -1200,5 +1199,6 @@ test_that("handle_callback forwards shiny_session to introspect_token", {
     }
   )
 
+  expect_identical(exchange_session, shiny_session)
   expect_identical(captured, shiny_session)
 })
