@@ -138,7 +138,21 @@ connection_manager_refresh <- function(
     on.exit(if (!deferred) release(), add = TRUE)
     next_refresh[[pacing_key]] <- as.numeric(Sys.time()) + 30
     signal()
-    fail <- function(error) {
+    fail <- function(error, rejected = NULL) {
+      retryable <- refresh_credential_retryable(error)
+      if (!is.null(rejected)) {
+        # The store decides whether the original grant is still active.
+        # Only discard a shared, unchanged credential after ownership ends.
+        on.exit(
+          {
+            retained <- tryCatch(read(id), error = function(...) NULL)
+            if (!retryable || !identical(retained[["status"]], "active")) {
+              cleanup[["discard"]](rejected)
+            }
+          },
+          add = TRUE
+        )
+      }
       next_refresh[[pacing_key]] <- as.numeric(Sys.time()) + 30
       retry_after <- refresh_condition_retry_after(error)
       if (is.finite(retry_after)) {
@@ -149,12 +163,13 @@ connection_manager_refresh <- function(
           as.numeric(Sys.time()) + retry_after
         )
       }
-      outcome <- error[["refresh_credential_outcome"]] %||% "possibly_consumed"
-      if (!outcome %in% c("not_consumed", "possibly_consumed", "consumed")) {
-        outcome <- "possibly_consumed"
-      }
-      if (!identical(outcome, "not_consumed")) {
+      outcome <- error[["refresh_credential_outcome"]]
+      if (!retryable) {
         connection_credential_retire(manager, list(refresh = credential))
+        # The store treats rejected and unknown outcomes as uncertain.
+        if (!identical(outcome, "consumed")) {
+          outcome <- "possibly_consumed"
+        }
       }
       try(
         store[["fail_refresh"]](
@@ -171,23 +186,7 @@ connection_manager_refresh <- function(
     }
     succeed <- function(token) {
       if (inherits(token, "shinyOAuth_rejected_refresh")) {
-        rejection <- token[["error"]]
-        rejected <- token[["token"]]
-        on.exit(
-          {
-            # An unrotated rejected response can leave the original grant
-            # usable. Do not revoke it unless ownership or local access ended.
-            retained <- tryCatch(read(id), error = function(...) NULL)
-            if (
-              !refresh_credential_retryable(rejection) ||
-                !identical(retained[["status"]], "active")
-            ) {
-              cleanup[["discard"]](rejected)
-            }
-          },
-          add = TRUE
-        )
-        fail(rejection)
+        fail(token[["error"]], rejected = token[["token"]])
       }
       committed <- FALSE
       fresh <- token

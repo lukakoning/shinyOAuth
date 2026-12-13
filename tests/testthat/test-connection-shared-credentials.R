@@ -260,7 +260,12 @@ for (rotate in c(FALSE, TRUE)) {
   )
 }
 
-for (outcome in c("not_consumed", "possibly_consumed", "consumed")) {
+for (outcome in c(
+  "not_consumed",
+  "possibly_consumed",
+  "consumed",
+  "rejected"
+)) {
   test_that(
     paste("shared refresh failures honor credential outcome", outcome),
     {
