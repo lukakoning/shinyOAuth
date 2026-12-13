@@ -80,33 +80,11 @@ oauth_ui <- function(
   clients = NULL,
   app_base_path = "/"
 ) {
-  oauth_ui_impl(
-    base_ui,
-    id,
-    client,
-    request_uri_resolver,
-    clients,
-    app_base_path = app_base_path
-  )
-}
-
-# Private extension point: only the manager can supply a pending-state router.
-oauth_ui_impl <- function(
-  base_ui,
-  id = NULL,
-  client = NULL,
-  request_uri_resolver = NULL,
-  clients = NULL,
-  allow_shared_issuer = FALSE,
-  select_client = NULL,
-  rejection_cache = NULL,
-  app_base_path = NULL
-) {
   registry <- if (!is.null(clients)) {
     if (!is.null(id) || !is.null(client)) {
       err_input("Use clients or id/client, not both.")
     }
-    oauth_callback_registry(clients, allow_shared_issuer = allow_shared_issuer)
+    oauth_callback_registry(clients)
   } else {
     NULL
   }
@@ -116,7 +94,47 @@ oauth_ui_impl <- function(
       err_input("`id` must be a single non-empty string.")
     }
   }
-  bridge_clients <- if (is.null(client)) clients else list(client)
+  create_callback_ui(
+    base_ui,
+    id = id,
+    client = client,
+    registry = registry,
+    request_uri_resolver = request_uri_resolver,
+    app_base_path = app_base_path
+  )
+}
+
+#' Serve the Shiny UI and its callback routes
+#'
+#' Handle callbacks for a single module or a validated registry before rendering
+#' the application. Only the connection manager supplies a selector for shared
+#' routes.
+#'
+#' @param base_ui Shiny UI or request function.
+#' @param id Module ID for a single client.
+#' @param client Client for a single login.
+#' @param registry Validated callback registry for multiple clients.
+#' @param request_uri_resolver Optional function to resolve the public request
+#'   URL.
+#' @param app_base_path Application directory, or NULL when supplied by the
+#'   manager.
+#' @param select_client Optional manager function to resolve a shared callback
+#'   route.
+#' @param rejection_cache Optional cache for rejected callbacks.
+#' @return A Shiny UI function that handles HTTP requests.
+#' @keywords internal
+#' @noRd
+create_callback_ui <- function(
+  base_ui,
+  id = NULL,
+  client = NULL,
+  registry = NULL,
+  request_uri_resolver = NULL,
+  app_base_path = NULL,
+  select_client = NULL,
+  rejection_cache = NULL
+) {
+  bridge_clients <- if (is.null(client)) registry else list(client)
   # The manager supplies its own document base after owner verification.
   if (!is.null(app_base_path)) {
     if (

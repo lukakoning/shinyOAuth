@@ -138,18 +138,14 @@ oauth_connections_ui <- function(
   }
   smart_launch_routes_validate(launch_routes, manager, app_base_path, clients)
   rejection_cache <- oauth_callback_rejection_cache()
-  callback_handler <- oauth_ui_impl(
+  shared <- identical(manager[["callback_policy"]], "shared_routes")
+  registry <- oauth_callback_registry(clients, allow_shared_issuer = shared)
+  callback_handler <- create_callback_ui(
     base_ui,
-    clients = clients,
+    registry = registry,
     request_uri_resolver = resolver,
     rejection_cache = rejection_cache,
-    allow_shared_issuer = identical(
-      manager[["callback_policy"]],
-      "shared_routes"
-    ),
-    select_client = if (
-      identical(manager[["callback_policy"]], "shared_routes")
-    ) {
+    select_client = if (shared) {
       function(candidates, payload) {
         connection_router_select(manager, candidates, payload)
       }
