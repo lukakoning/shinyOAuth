@@ -92,6 +92,8 @@
 
 * API requests and provider settings
 
+  - Signing key sets now reject JSON `null` for `kid`, `alg` or `use`.
+    Providers may still omit these optional fields.
   - The API examples now read JSON as literal response text. Older examples
     could interpret a malformed response as a file name or URL.
   - API requests now reject `httr2::obfuscated()` headers on httr2 versions
