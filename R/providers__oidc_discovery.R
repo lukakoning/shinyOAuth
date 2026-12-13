@@ -419,69 +419,19 @@ provider_from_discovery <- function(
       discovery_problems[["id_token_signing_alg_values_supported"]] <- problem
     }
   }
-  par_required <- .discover_parse_optional_boolean(
-    disc,
-    "require_pushed_authorization_requests"
-  )
-  request_object_signing_alg_values_supported <- toupper(as.character(
-    unlist(
-      disc[["request_object_signing_alg_values_supported"]] %||% character(0),
-      use.names = FALSE
-    )
-  ))
-  request_object_encryption_alg_values_supported <- toupper(as.character(
-    unlist(
-      disc[["request_object_encryption_alg_values_supported"]] %||%
-        character(0),
-      use.names = FALSE
-    )
-  ))
-  request_object_encryption_enc_values_supported <- toupper(as.character(
-    unlist(
-      disc[["request_object_encryption_enc_values_supported"]] %||%
-        character(0),
-      use.names = FALSE
-    )
-  ))
-  signed_request_object_required <- .discover_parse_optional_boolean(
-    disc,
-    "require_signed_request_object"
-  )
-  request_parameter_supported <- .discover_parse_nullable_boolean(
-    disc,
-    "request_parameter_supported",
-    default = FALSE
-  )
-  request_uri_parameter_supported <- .discover_parse_nullable_boolean(
-    disc,
-    "request_uri_parameter_supported",
-    default = TRUE
-  )
-  request_uri_registration_required <- .discover_parse_nullable_boolean(
-    disc,
-    "require_request_uri_registration",
-    default = FALSE
-  )
-  response_modes_supported <- as.character(unlist(
-    disc[["response_modes_supported"]] %||% c("query", "fragment"),
-    use.names = FALSE
-  ))
+  # 11) Read authorization request and response capabilities
+  request_metadata <- discovery_request_metadata(disc)
   jarm <- .discover_jarm_metadata(disc)
   discovery_problems <- c(discovery_problems, jarm[["problems"]])
-  token_endpoint_auth_signing_alg_values_supported <- toupper(as.character(
-    unlist(
-      disc[["token_endpoint_auth_signing_alg_values_supported"]] %||%
-        character(0),
-      use.names = FALSE
-    )
-  ))
-  dpop_signing_alg_values_supported <- toupper(as.character(
-    unlist(
-      disc[["dpop_signing_alg_values_supported"]] %||% character(0),
-      use.names = FALSE
-    )
-  ))
-  authorization_response_iss_parameter_supported <-
+  auth_algorithms <- discovery_algorithms(
+    disc,
+    "token_endpoint_auth_signing_alg_values_supported"
+  )
+  dpop_algorithms <- discovery_algorithms(
+    disc,
+    "dpop_signing_alg_values_supported"
+  )
+  iss_parameter_supported <-
     .discover_parse_optional_boolean(
       disc,
       "authorization_response_iss_parameter_supported"
@@ -499,7 +449,7 @@ provider_from_discovery <- function(
     )
     mtls_endpoint_aliases[[alias]] <- NULL
   }
-  tls_client_certificate_bound_access_tokens <-
+  certificate_bound_tokens <-
     .discover_parse_optional_boolean(
       disc,
       "tls_client_certificate_bound_access_tokens"
@@ -518,46 +468,42 @@ provider_from_discovery <- function(
 
   # 13) Construct provider. Allow explicit caller overrides in ... to replace
   # discovered defaults without passing duplicate named formals through do.call().
-  provider_args <- list(
-    name = name,
-    auth_url = endpoints[["auth_url"]],
-    token_url = endpoints[["token_url"]],
-    userinfo_url = endpoints[["userinfo_url"]],
-    introspection_url = endpoints[["introspection_url"]],
-    revocation_url = endpoints[["revocation_url"]],
-    par_url = endpoints[["par_url"]],
-    jwks_uri = disc[["jwks_uri"]] %||% NA_character_,
-    par_required = par_required,
-    request_object_signing_alg_values_supported = request_object_signing_alg_values_supported,
-    request_object_encryption_alg_values_supported = request_object_encryption_alg_values_supported,
-    request_object_encryption_enc_values_supported = request_object_encryption_enc_values_supported,
-    signed_request_object_required = signed_request_object_required,
-    request_parameter_supported = request_parameter_supported,
-    request_uri_parameter_supported = request_uri_parameter_supported,
-    request_uri_registration_required = request_uri_registration_required,
-    response_modes_supported = response_modes_supported,
-    token_endpoint_auth_signing_alg_values_supported = token_endpoint_auth_signing_alg_values_supported,
-    endpoint_auth_metadata = discover_endpoint_auth_metadata(
-      disc,
-      .oauth_only,
-      .revocation_default
+  provider_args <- c(
+    list(
+      name = name,
+      auth_url = endpoints[["auth_url"]],
+      token_url = endpoints[["token_url"]],
+      userinfo_url = endpoints[["userinfo_url"]],
+      introspection_url = endpoints[["introspection_url"]],
+      revocation_url = endpoints[["revocation_url"]],
+      par_url = endpoints[["par_url"]],
+      jwks_uri = disc[["jwks_uri"]] %||% NA_character_
     ),
-    dpop_signing_alg_values_supported = dpop_signing_alg_values_supported,
-    authorization_response_iss_parameter_supported = authorization_response_iss_parameter_supported,
-    mtls_endpoint_aliases = mtls_endpoint_aliases,
-    mtls_client_certificate_bound_access_tokens = tls_client_certificate_bound_access_tokens,
-    issuer = iss,
-    infer_oidc_from_issuer = TRUE,
-    issuer_match = issuer_match,
-    use_nonce = use_nonce,
-    id_token_validation = id_token_validation,
-    use_pkce = use_pkce,
-    token_auth_style = token_auth_style,
-    allowed_algs = allowed_algs,
-    allowed_token_types = allowed_token_types,
-    jwks_host_issuer_match = jwks_host_issuer_match
+    request_metadata,
+    list(
+      token_endpoint_auth_signing_alg_values_supported = auth_algorithms,
+      endpoint_auth_metadata = discover_endpoint_auth_metadata(
+        disc,
+        .oauth_only,
+        .revocation_default
+      ),
+      dpop_signing_alg_values_supported = dpop_algorithms,
+      authorization_response_iss_parameter_supported = iss_parameter_supported,
+      mtls_endpoint_aliases = mtls_endpoint_aliases,
+      mtls_client_certificate_bound_access_tokens = certificate_bound_tokens,
+      issuer = iss,
+      infer_oidc_from_issuer = TRUE,
+      issuer_match = issuer_match,
+      use_nonce = use_nonce,
+      id_token_validation = id_token_validation,
+      use_pkce = use_pkce,
+      token_auth_style = token_auth_style,
+      allowed_algs = allowed_algs,
+      allowed_token_types = allowed_token_types,
+      jwks_host_issuer_match = jwks_host_issuer_match
+    ),
+    jarm[["values"]]
   )
-  provider_args <- c(provider_args, jarm[["values"]])
   duplicate_dot_names <- intersect(
     names(provider_args),
     names(dots) %||% character(0)
@@ -906,6 +852,74 @@ provider_from_discovery <- function(
   }
 
   invisible(TRUE)
+}
+
+#' Read authorization request capabilities
+#'
+#' Apply the discovery defaults for request objects and response modes. Keep the
+#' provider spelling of each response mode.
+#'
+#' @param disc Validated discovery document.
+#' @return Named provider arguments for authorization requests.
+#' @keywords internal
+#' @noRd
+discovery_request_metadata <- function(disc) {
+  list(
+    par_required = .discover_parse_optional_boolean(
+      disc,
+      "require_pushed_authorization_requests"
+    ),
+    request_object_signing_alg_values_supported = discovery_algorithms(
+      disc,
+      "request_object_signing_alg_values_supported"
+    ),
+    request_object_encryption_alg_values_supported = discovery_algorithms(
+      disc,
+      "request_object_encryption_alg_values_supported"
+    ),
+    request_object_encryption_enc_values_supported = discovery_algorithms(
+      disc,
+      "request_object_encryption_enc_values_supported"
+    ),
+    signed_request_object_required = .discover_parse_optional_boolean(
+      disc,
+      "require_signed_request_object"
+    ),
+    request_parameter_supported = .discover_parse_nullable_boolean(
+      disc,
+      "request_parameter_supported",
+      default = FALSE
+    ),
+    request_uri_parameter_supported = .discover_parse_nullable_boolean(
+      disc,
+      "request_uri_parameter_supported",
+      default = TRUE
+    ),
+    request_uri_registration_required = .discover_parse_nullable_boolean(
+      disc,
+      "require_request_uri_registration",
+      default = FALSE
+    ),
+    response_modes_supported = as.character(unlist(
+      disc[["response_modes_supported"]] %||% c("query", "fragment"),
+      use.names = FALSE
+    ))
+  )
+}
+
+#' Normalize advertised algorithms for provider construction
+#'
+#' Convert validated algorithm names to the case used by the provider class.
+#' Missing fields advertise no algorithms.
+#'
+#' @param disc Validated discovery document.
+#' @param field Name of the algorithm array.
+#' @return A character vector in discovery order.
+#' @keywords internal
+#' @noRd
+discovery_algorithms <- function(disc, field) {
+  values <- disc[[field]]
+  toupper(as.character(unlist(values %||% character(0), use.names = FALSE)))
 }
 
 # Record conflicts for the client that selects the affected JARM feature.
