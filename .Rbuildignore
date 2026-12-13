@@ -39,3 +39,5 @@ codex/*
 ^jarl\.toml$
 ^otel_plan\.md$
 revdep/*
+^ARCHITECTURE\.md$
+^tools/function-sizes\.R$
