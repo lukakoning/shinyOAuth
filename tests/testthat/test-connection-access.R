@@ -17,7 +17,7 @@ test_that("single-module connections export credentials and survive refresh only
       expect_null(values[["connection"]]())
       operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
       lifecycle[["accept"]](manager_test_token(), NULL)
-      lifecycle[["finish"]](operation, "login")
+      lifecycle[["finish"]](operation)
       connection <- values[["connection"]]()
       expect_identical(connection, values[["connection"]]())
       expect_identical(connection[["access_token"]](), "synthetic-access")
@@ -39,7 +39,7 @@ test_that("single-module connections export credentials and survive refresh only
       )
       operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
       lifecycle[["accept"]](manager_test_token(access = "second-login"), NULL)
-      lifecycle[["finish"]](operation, "login")
+      lifecycle[["finish"]](operation)
       replacement <- values[["connection"]]()
       expect_identical(replacement[["access_token"]](), "second-login")
       expect_identical(

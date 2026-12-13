@@ -84,7 +84,7 @@ create_code_handler <- function(
     generation <- browser[["ack"]][["generation"]]
     consumed <- FALSE
     on_state_validated <- function(payload) {
-      if (hooks[["can_apply"]](login_operation, "login")) {
+      if (hooks[["can_apply"]](login_operation)) {
         consumed <<- TRUE
         hooks[["retain_policy"]](payload)
       }
@@ -108,8 +108,8 @@ create_code_handler <- function(
 
     # Sync, local fallback and worker results share the same ownership check.
     complete_login <- function(tok, shiny_session = NULL) {
-      if (!isTRUE(hooks[["can_apply"]](login_operation, "login"))) {
-        hooks[["finish"]](login_operation, "login")
+      if (!isTRUE(hooks[["can_apply"]](login_operation))) {
+        hooks[["finish"]](login_operation)
         hooks[["discard"]](
           tok,
           shiny_session = shiny_session,
@@ -133,7 +133,7 @@ create_code_handler <- function(
         # A successful login completes any prior reauth cycle
         values[["reauth_triggered"]] <- FALSE
         operations[["force_oidc_reauth"]] <- FALSE
-        hooks[["finish"]](login_operation, "login")
+        hooks[["finish"]](login_operation)
       }
       if (!is.null(callback_parent)) {
         otel_end_async_parent(callback_parent, status = "ok")
@@ -147,8 +147,8 @@ create_code_handler <- function(
       if (!is.null(callback_parent)) {
         otel_end_async_parent(callback_parent, status = "error", error = e)
       }
-      if (!isTRUE(hooks[["can_apply"]](login_operation, "login"))) {
-        hooks[["finish"]](login_operation, "login")
+      if (!isTRUE(hooks[["can_apply"]](login_operation))) {
+        hooks[["finish"]](login_operation)
         return(invisible(NULL))
       }
       clear_failed_binding()
@@ -178,7 +178,7 @@ create_code_handler <- function(
         },
         silent = TRUE
       )
-      hooks[["finish"]](login_operation, "login")
+      hooks[["finish"]](login_operation)
       if (isTRUE(getOption("shinyOAuth.debug", FALSE))) {
         rlang::abort(message = conditionMessage(e), parent = e)
       }

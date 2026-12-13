@@ -57,7 +57,7 @@ for (stale in c(FALSE, TRUE)) {
             poll_for_async(function() length(calls) == 2L, session)
           })
           expect_null(values[["token"]])
-          expect_null(auth_operations[["active_login_id"]])
+          expect_null(auth_operations[["active"]][["login"]])
           expect_identical(
             values[["error"]],
             if (stale) "logged_out" else "token_exchange_error"
@@ -177,7 +177,7 @@ for (async in c(FALSE, TRUE)) {
             }
             expect_null(values[["token"]])
             expect_false(is.null(values[["error"]]))
-            expect_null(auth_operations[["active_login_id"]])
+            expect_null(auth_operations[["active"]][["login"]])
             expect_identical(values[["targets"]], previous_targets)
             expect_identical(values[["auth_started_at"]], previous_started_at)
             expect_identical(

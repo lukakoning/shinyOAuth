@@ -256,7 +256,7 @@ module_refresh_controller <- function(
     if (wait_only) {
       return(promises::promise_resolve(TRUE))
     }
-    if (!is.null(operations[["active_login_id"]])) {
+    if (!is.null(operations[["active"]][["login"]])) {
       connection_access_error("interaction_required")
     }
     if (!is_valid_string(token@refresh_token)) {
@@ -311,8 +311,8 @@ module_refresh_controller <- function(
       NULL
     }
     fail <- function(error) {
-      if (!isTRUE(lifecycle[["can_apply"]](operation, "refresh"))) {
-        lifecycle[["finish"]](operation, "refresh")
+      if (!isTRUE(lifecycle[["can_apply"]](operation))) {
+        lifecycle[["finish"]](operation)
         connection_access_error("authorization_unavailable")
       }
       failure_count <- 1L +
@@ -341,7 +341,7 @@ module_refresh_controller <- function(
         indefinite_session,
         reauth_after_seconds
       )
-      lifecycle[["finish"]](operation, "refresh")
+      lifecycle[["finish"]](operation)
       try(
         audit_event(
           if (indefinite_session || keep_targets) {
@@ -397,10 +397,10 @@ module_refresh_controller <- function(
         indefinite_session,
         reauth_after_seconds
       )
-      current <- isTRUE(lifecycle[["can_apply"]](operation, "refresh"))
+      current <- isTRUE(lifecycle[["can_apply"]](operation))
       late <- as.numeric(Sys.time()) >= deadline
       if (!current || expired || late) {
-        lifecycle[["finish"]](operation, "refresh")
+        lifecycle[["finish"]](operation)
         if (current && !expired && late) {
           lifecycle[["expire"]](primary)
         }
@@ -475,7 +475,7 @@ module_refresh_controller <- function(
         now + proactive_refresh_success_delay(fresh, now, refresh_lead_seconds),
         0L
       )
-      lifecycle[["finish"]](operation, "refresh")
+      lifecycle[["finish"]](operation)
       TRUE
     }
     result <- tryCatch(
@@ -555,7 +555,7 @@ module_proactive_refresh <- function(
         }
         if (
           !isTRUE(values[["refresh_in_progress"]]) &&
-            is.null(operations[["active_login_id"]]) &&
+            is.null(operations[["active"]][["login"]]) &&
             next_attempt <= now
         ) {
           result <- tryCatch(

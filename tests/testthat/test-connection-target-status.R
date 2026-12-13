@@ -64,7 +64,7 @@ test_that("target status reads track each token without acquiring or refreshing"
     {
       operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
       lifecycle[["accept"]](manager_test_token(), NULL)
-      lifecycle[["finish"]](operation, "login")
+      lifecycle[["finish"]](operation)
       current <- values[["connection"]]()
       expect_true(current[["is_usable"]]())
       expect_identical(current[["summary"]](), current[["summary"]]("primary"))

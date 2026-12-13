@@ -51,7 +51,7 @@ test_that("standalone replacement obtains patient context with narrowed permissi
       session[["flushReact"]]()
       operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
       lifecycle[["accept"]](token, NULL)
-      lifecycle[["finish"]](operation, "login")
+      lifecycle[["finish"]](operation)
       previous <- values[["connection"]]()
       values[["reauthorize"]]()
       values[["browser_token"]] <- browser

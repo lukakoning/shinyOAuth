@@ -85,6 +85,20 @@ refresh and expiry.
    result. A late response cannot restore a session after logout or overwrite
    a replacement login. Failed exchanges clear only the binding they consumed.
 
+## Reading a retained connection
+
+The [record reader](R/connection_manager__records.R) scopes store rows to the
+current owner before choosing a connection. With no explicit ID, it checks
+for a single connected candidate before opening any credentials. The selected
+record still goes through the normal live read.
+
+The [connections module](R/oauth_connections_server.R) builds its list from
+redacted poll summaries. A changed record or policy requires another check.
+Time can also change the displayed status without a store write, so the list
+schedules a check at the earliest active expiry. Use
+[`tools/benchmark-connections.R`](tools/benchmark-connections.R) to measure
+list rebuilds separately from token access.
+
 ## Replacing a retained connection
 
 The [session owner check](R/connection_manager__session.R) verifies the owner
@@ -105,10 +119,17 @@ while the observer needs to schedule its next check. Both use the same
 deadlines. A target token can expire independently of the session. A pending
 refresh may delay cleanup without extending the interactive login.
 
-The lifecycle in `module__lifecycle.R` owns the current grant. Advancing
-the authorization epoch invalidates pending work and resets retry timing.
-The [operation tests](tests/testthat/test-auth-operation-races.R) cover
-results that arrive after the owner has changed.
+The [session lifecycle](R/module__lifecycle.R) owns the current grant.
+Each operation records its kind, ID, authorization epoch and source token.
+Starting another operation of the same kind replaces its ID. Advancing the
+epoch clears all four IDs and resets retry timing.
+
+- Use `can_apply(operation)` before installing a result. The session, epoch,
+  operation ID and source token must still match.
+- Use `finish(operation)` to release the operation after success or failure.
+  It checks ownership without requiring the original token, since a successful
+  operation may already have replaced it. A late completion cannot release
+  its replacement. See the [race tests](tests/testthat/test-auth-operation-races.R).
 
 | Event | Credentials and permission limits |
 | --- | --- |
@@ -134,6 +155,13 @@ Concurrent callers can share a pending promise only when the token, client
 and policy match. [`exchange_refresh_token()`](R/token__refresh.R) handles
 the grant and validates the result. A worker runs the exchange directly so
 it can finish the operation without acquiring a second reservation.
+
+The [retained connection manager](R/connection_manager__refresh.R) also
+claims a specific record revision before dispatch. Only that claim can
+commit the result. A second record may share the same refresh credential,
+so the manager tracks work by credential as well. It releases the reservation
+on function exit for synchronous work and in `promises::finally()` for a
+pending refresh. Keep that cleanup in both paths, including setup failures.
 
 Code exchange and refresh use `send_token_request()` for client authentication,
 headers, transport and the HTTP span. Each grant builds its own parameters

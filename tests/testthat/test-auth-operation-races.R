@@ -342,14 +342,14 @@ test_that("a late completion cannot release its replacement's refresh", {
     old <- owner[["begin"]]("refresh", token)
     owner[["advance"]]()
     current <- owner[["begin"]]("refresh", token)
-    expect_false(owner[["can_apply"]](old, "refresh"))
-    expect_false(owner[["finish"]](old, "refresh"))
+    expect_false(owner[["can_apply"]](old))
+    expect_false(owner[["finish"]](old))
     expect_true(values[["refresh_in_progress"]])
-    expect_true(owner[["can_apply"]](current, "refresh"))
+    expect_true(owner[["can_apply"]](current))
 
     values[["token"]] <- OAuthToken(access_token = "replacement")
-    expect_false(owner[["can_apply"]](current, "refresh"))
-    expect_true(owner[["finish"]](current, "refresh"))
+    expect_false(owner[["can_apply"]](current))
+    expect_true(owner[["finish"]](current))
     expect_false(values[["refresh_in_progress"]])
     expect_identical(values[["token"]]@access_token, "replacement")
   })
@@ -369,7 +369,7 @@ test_that("a replacement login retains limits until logout invalidates that atte
     )
     refresh <- owner[["begin"]]("refresh", token)
     owner[["reauthorize"]](list(scopes = "read"), TRUE)
-    expect_false(owner[["can_apply"]](refresh, "refresh"))
+    expect_false(owner[["can_apply"]](refresh))
     expect_false(values[["refresh_in_progress"]])
     expect_null(values[["token"]])
     expect_false(values[["token_stale"]])
@@ -377,7 +377,7 @@ test_that("a replacement login retains limits until logout invalidates that atte
     expect_true(owner[["operations"]][["force_oidc_reauth"]])
     login <- owner[["begin"]]("login", NULL)
     owner[["logout"]]()
-    expect_false(owner[["can_apply"]](login, "login"))
+    expect_false(owner[["can_apply"]](login))
     expect_identical(values[["error"]], "logged_out")
     expect_null(owner[["operations"]][["reauth_scopes"]])
     expect_false(owner[["operations"]][["force_oidc_reauth"]])
@@ -402,12 +402,40 @@ test_that("a narrowed refresh remains binding across epoch changes until logout"
     expect_true(operations[["refresh_scope_narrowed"]])
     refresh <- owner[["begin_refresh"]](token, NULL)
     owner[["advance"]]()
-    expect_false(owner[["can_apply"]](refresh, "refresh"))
+    expect_false(owner[["can_apply"]](refresh))
     expect_false(operations[["refresh_scope_narrowed"]])
     expect_true(operations[["last_authorized_scope_narrowed"]])
     expect_identical(operations[["last_authorized_scopes"]], "read")
     owner[["logout"]]()
     expect_null(operations[["last_authorized_scopes"]])
     expect_null(operations[["last_authorized_scope_narrowed"]])
+  })
+})
+
+test_that("each operation owns its slot until replacement or a new epoch", {
+  shiny::isolate({
+    token <- OAuthToken(access_token = "current")
+    values <- shiny::reactiveValues(token = token)
+    owner <- module_authorization_lifecycle(
+      make_test_client(),
+      values,
+      NULL,
+      async = FALSE,
+      revoke_on_session_end = FALSE,
+      auto_redirect = FALSE
+    )
+    operations <- owner[["operations"]]
+    for (kind in c("authorization", "jarm", "login", "refresh")) {
+      old <- owner[["begin"]](kind, token)
+      current <- owner[["begin"]](kind, token)
+      expect_false(owner[["finish"]](old))
+      expect_true(owner[["can_apply"]](current))
+      owner[["advance"]]()
+      expect_identical(operations[["active"]], list())
+      replacement <- owner[["begin"]](kind, token)
+      expect_false(owner[["can_apply"]](current))
+      expect_false(owner[["finish"]](current))
+      expect_true(owner[["finish"]](replacement))
+    }
   })
 })

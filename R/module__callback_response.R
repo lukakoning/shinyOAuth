@@ -233,13 +233,13 @@ module_callback_handlers <- function(
     finish_failed_jarm <- function(e) {
       if (
         (is.null(operation) ||
-          hooks[["can_apply"]](operation, "jarm")) &&
+          hooks[["can_apply"]](operation)) &&
           identical(jarm_browser_generation, browser[["ack"]][["generation"]])
       ) {
         report_jarm_failure(e, phase, drop_response)
       }
       if (!is.null(operation)) {
-        hooks[["finish"]](operation, "jarm")
+        hooks[["finish"]](operation)
       }
       invisible(NULL)
     }
@@ -286,17 +286,17 @@ module_callback_handlers <- function(
           ) |>
             promises::then(function(raw) {
               if (
-                !hooks[["can_apply"]](operation, "jarm") ||
+                !hooks[["can_apply"]](operation) ||
                   !identical(
                     jarm_browser_generation,
                     browser[["ack"]][["generation"]]
                   )
               ) {
-                hooks[["finish"]](operation, "jarm")
+                hooks[["finish"]](operation)
                 return(invisible(NULL))
               }
               result <- replay_async_conditions(raw)
-              hooks[["finish"]](operation, "jarm")
+              hooks[["finish"]](operation)
               resume_cached_jarm_response(
                 result,
                 authenticated_state_payload,

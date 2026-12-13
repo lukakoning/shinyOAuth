@@ -31,8 +31,7 @@ module_authorization_lifecycle <- function(
   auth_operations <- new.env(parent = emptyenv())
   auth_operations[["epoch"]] <- 0
   auth_operations[["next_id"]] <- 0
-  auth_operations[["active_login_id"]] <- NULL
-  auth_operations[["active_refresh_id"]] <- NULL
+  auth_operations[["active"]] <- list()
   auth_operations[["session_active"]] <- TRUE
   auth_operations[["force_oidc_reauth"]] <- FALSE
   authorization_epoch <- shiny::reactiveVal(0)
@@ -45,8 +44,7 @@ module_authorization_lifecycle <- function(
     auth_operations[["target_failure_count"]] <- list()
     auth_operations[["refresh_retry_after_at"]] <- 0
     auth_operations[["epoch"]] <- auth_operations[["epoch"]] + 1
-    auth_operations[["active_login_id"]] <- NULL
-    auth_operations[["active_refresh_id"]] <- NULL
+    auth_operations[["active"]] <- list()
     values[["refresh_in_progress"]] <- FALSE
     values[["refresh_next_attempt_at"]] <- 0
     values[["refresh_failure_count"]] <- 0L
@@ -61,37 +59,39 @@ module_authorization_lifecycle <- function(
 
     auth_operations[["next_id"]] <- auth_operations[["next_id"]] + 1
     operation <- list(
+      kind = kind,
       epoch = auth_operations[["epoch"]],
       id = auth_operations[["next_id"]],
       source_token = source_token
     )
-    auth_operations[[paste0("active_", kind, "_id")]] <- operation[["id"]]
+    auth_operations[["active"]][[kind]] <- operation[["id"]]
     if (identical(kind, "refresh")) {
       values[["refresh_in_progress"]] <- TRUE
     }
     operation
   }
 
-  auth_operation_is_owner <- function(operation, kind) {
+  auth_operation_is_owner <- function(operation) {
     isTRUE(auth_operations[["session_active"]]) &&
       identical(auth_operations[["epoch"]], operation[["epoch"]]) &&
       identical(
-        auth_operations[[paste0("active_", kind, "_id")]],
+        auth_operations[["active"]][[operation[["kind"]]]],
         operation[["id"]]
       )
   }
 
-  auth_operation_can_apply <- function(operation, kind) {
-    auth_operation_is_owner(operation, kind) &&
+  auth_operation_can_apply <- function(operation) {
+    auth_operation_is_owner(operation) &&
       identical(values[["token"]], operation[["source_token"]])
   }
 
-  finish_auth_operation <- function(operation, kind) {
-    if (!isTRUE(auth_operation_is_owner(operation, kind))) {
+  finish_auth_operation <- function(operation) {
+    if (!isTRUE(auth_operation_is_owner(operation))) {
       return(invisible(FALSE))
     }
 
-    auth_operations[[paste0("active_", kind, "_id")]] <- NULL
+    kind <- operation[["kind"]]
+    auth_operations[["active"]][[kind]] <- NULL
     if (identical(kind, "refresh")) {
       values[["refresh_in_progress"]] <- FALSE
     }

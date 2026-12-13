@@ -171,9 +171,9 @@ module_login_controller <- function(
     browser <- values[["browser_token"]]
     fail <- function(e) {
       cleanup()
-      if (!use_worker || lifecycle[["can_apply"]](operation, "authorization")) {
+      if (!use_worker || lifecycle[["can_apply"]](operation)) {
         lifecycle[["set_error"]]("auth_url_error", e, phase = "build_auth_url")
-        if (use_worker) lifecycle[["finish"]](operation, "authorization")
+        if (use_worker) lifecycle[["finish"]](operation)
       }
       NA_character_
     }
@@ -227,7 +227,7 @@ module_login_controller <- function(
         ) |>
           promises::then(function(raw) {
             if (
-              !lifecycle[["can_apply"]](operation, "authorization") ||
+              !lifecycle[["can_apply"]](operation) ||
                 !identical(values[["browser_token"]], browser) ||
                 (!is.null(.managed) &&
                   !isTRUE(.managed[["validate"]](managed_context)))
@@ -242,7 +242,7 @@ module_login_controller <- function(
               prepared,
               publisher
             )
-            lifecycle[["finish"]](operation, "authorization")
+            lifecycle[["finish"]](operation)
             url
           }) |>
           promises::catch(fail)

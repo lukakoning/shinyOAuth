@@ -61,7 +61,7 @@ test_that("same-session replacements do not restrict later ordinary login", {
               parse_query_param(url, "state")
             ))
             poll_for_async(
-              function() is.null(auth_operations[["active_login_id"]]),
+              function() is.null(auth_operations[["active"]][["login"]]),
               session
             )
           }

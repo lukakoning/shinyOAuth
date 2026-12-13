@@ -124,7 +124,7 @@ test_that("provider-default replacement survives failed callbacks in new session
             )
             values[[".process_query"]](paste0("?code=next&state=", state))
             poll_for_async(
-              function() is.null(auth_operations[["active_login_id"]]),
+              function() is.null(auth_operations[["active"]][["login"]]),
               session
             )
           }

@@ -122,7 +122,7 @@ test_that("target reauthorization starts ordinary login without prior grant hist
               target_test_token(c("calendar.read", if (oidc) "openid")),
               NULL
             )
-            lifecycle[["finish"]](operation, "login")
+            lifecycle[["finish"]](operation)
             previous <- values[["connection"]]()
             values[["logout"]]()
             expect_identical(previous[["is_usable"]](), FALSE)
@@ -233,7 +233,7 @@ test_that("Microsoft resource rejections preserve sibling credentials only in Mi
                 new_epoch = TRUE
               )
               lifecycle[["accept"]](token, NULL)
-              lifecycle[["finish"]](operation, "login")
+              lifecycle[["finish"]](operation)
               values[["connection"]]()
             }
             failure <- tryCatch(
@@ -574,7 +574,7 @@ test_that("Microsoft static consent expansion respects the shared aggregate budg
         } else {
           operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
           lifecycle[["accept"]](primary, NULL)
-          lifecycle[["finish"]](operation, "login")
+          lifecycle[["finish"]](operation)
           values[["connection"]]()
         }
         error <- tryCatch(
@@ -682,7 +682,7 @@ test_that("two target responses share one rotating credential in the single modu
     {
       operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
       lifecycle[["accept"]](target_test_token(), NULL)
-      lifecycle[["finish"]](operation, "login")
+      lifecycle[["finish"]](operation)
       connection <- values[["connection"]]()
       expect_identical(
         connection[["targets"]]()[["contacts"]][["status"]],
@@ -1009,7 +1009,7 @@ test_that("different targets queue and matching async accessors share one refres
         } else {
           operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
           lifecycle[["accept"]](target_test_token(), NULL)
-          lifecycle[["finish"]](operation, "login")
+          lifecycle[["finish"]](operation)
           values[["connection"]]()
         }
         results <- list()
@@ -1099,7 +1099,7 @@ test_that("optional target rejection preserves siblings but uncertain rotation e
         } else {
           operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
           lifecycle[["accept"]](target_test_token(), NULL)
-          lifecycle[["finish"]](operation, "login")
+          lifecycle[["finish"]](operation)
           values[["connection"]]()
         }
         error <- tryCatch(
@@ -1165,7 +1165,7 @@ test_that("logout discards an in-flight target and every queued acquisition", {
         } else {
           operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
           lifecycle[["accept"]](target_test_token(), NULL)
-          lifecycle[["finish"]](operation, "login")
+          lifecycle[["finish"]](operation)
           values[["connection"]]()
         }
         results <- list()
@@ -1240,7 +1240,7 @@ test_that("HTTP refresh keeps bound transport and sends an application request o
     {
       operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
       lifecycle[["accept"]](target_test_token(), NULL)
-      lifecycle[["finish"]](operation, "login")
+      lifecycle[["finish"]](operation)
       current <- values[["connection"]]()
       error <- tryCatch(
         current[["request"]](
@@ -1650,7 +1650,7 @@ test_that("cached target rotations do not rerun consumers and primary expiry kee
     {
       operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
       lifecycle[["accept"]](target_test_token(), NULL)
-      lifecycle[["finish"]](operation, "login")
+      lifecycle[["finish"]](operation)
       current <- values[["connection"]]()
       current[["access_token"]](target = "contacts")
       reads <- 0L
@@ -1735,7 +1735,7 @@ test_that("target cleanup revokes child access tokens and one shared refresh cre
         } else {
           operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
           lifecycle[["accept"]](target_test_token(), NULL)
-          lifecycle[["finish"]](operation, "login")
+          lifecycle[["finish"]](operation)
           values[["connection"]]()
         }
         current[["access_token"]](target = "contacts")
@@ -2030,7 +2030,7 @@ test_that("queued targets and late refresh delivery respect authentication age b
     {
       operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
       lifecycle[["accept"]](target_test_token(), NULL)
-      lifecycle[["finish"]](operation, "login")
+      lifecycle[["finish"]](operation)
       current <- values[["connection"]]()
       results <- list()
       promises::then(
@@ -2426,7 +2426,7 @@ test_that("interleaved target consumers await current ownership without another 
           } else {
             operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
             lifecycle[["accept"]](target_test_token(), NULL)
-            lifecycle[["finish"]](operation, "login")
+            lifecycle[["finish"]](operation)
             values[["connection"]]()
           }
           results <- list()
