@@ -435,23 +435,49 @@ module_callback_handlers <- function(
             consume = FALSE
           )
         }
-        validate_error_response_browser_token(consumed_state)
+        payload <- consumed_state[["payload"]]
+        record <- consumed_state[["state_store_values"]]
+        state_reference_verify_record(client, payload, record)
+        tryCatch(
+          with_trace_id(
+            payload[["trace_id"]],
+            match_browser_token(
+              values[["browser_token"]],
+              record[["browser_token"]]
+            )
+          ),
+          error = function(e) {
+            try(
+              with_trace_id(
+                payload[["trace_id"]],
+                audit_callback_browser_failure(
+                  client,
+                  payload,
+                  values[["browser_token"]],
+                  e
+                )
+              ),
+              silent = TRUE
+            )
+            rethrow_with_context(e)
+          }
+        )
         managed_context <- oauth_module_managed_context(
           .managed,
           client,
           state,
           values[["browser_token"]],
-          consumed_state[["payload"]],
-          consumed_state[["state_store_values"]]
+          payload,
+          record
         )
         if (!isTRUE(state_was_preconsumed)) {
           consumed_state <- consume_error_state(
             state,
             strict = TRUE,
-            decrypted_payload = consumed_state[["payload"]],
+            decrypted_payload = payload,
             consume = TRUE,
             managed_context = managed_context,
-            expected_record = consumed_state[["state_store_values"]]
+            expected_record = record
           )
         }
         if (!is.null(.managed)) {
@@ -637,78 +663,6 @@ module_callback_handlers <- function(
     )
 
     invisible(consumed)
-  }
-
-  # Internal helper: validate that the browser token for an error callback
-  # matches stored state. Used by `handle_error_response()` after state has
-  # been consumed.
-  # @param consumed_state State payload or store bundle returned by
-  #   `consume_error_state()`.
-  # @return `TRUE` when browser-token validation succeeds; otherwise this
-  #   helper signals invalid state.
-  validate_error_response_browser_token <- function(consumed_state) {
-    payload <- consumed_state[["payload"]]
-    state_store_values <- consumed_state[["state_store_values"]]
-    state_reference_verify_record(client, payload, state_store_values)
-
-    validated <- tryCatch(
-      {
-        with_trace_id(
-          payload[["trace_id"]] %||% NULL,
-          {
-            tryCatch(
-              validate_browser_token(values[["browser_token"]]),
-              error = function(e) {
-                err_invalid_state(
-                  "Invalid browser token",
-                  context = list(
-                    original_error_class = paste(class(e), collapse = ", ")
-                  )
-                )
-              }
-            )
-
-            if (
-              !constant_time_compare(
-                state_store_values[["browser_token"]],
-                values[["browser_token"]]
-              )
-            ) {
-              err_invalid_state("Browser token mismatch")
-            }
-
-            TRUE
-          }
-        )
-      },
-      error = function(e) {
-        try(
-          with_trace_id(
-            payload[["trace_id"]] %||% NULL,
-            audit_event(
-              "callback_validation_failed",
-              context = list(
-                provider = client@provider@name %||% NA_character_,
-                issuer = client@provider@issuer %||% NA_character_,
-                client_id_digest = string_digest(client@client_id),
-                state_digest = string_digest(
-                  payload[["state"]] %||% NA_character_
-                ),
-                browser_token_digest = string_digest(
-                  values[["browser_token"]] %||% NA_character_
-                ),
-                error_class = paste(class(e), collapse = ", "),
-                phase = "browser_token_validation"
-              )
-            )
-          ),
-          silent = TRUE
-        )
-        rethrow_with_context(e)
-      }
-    )
-
-    invisible(validated)
   }
 
   list(

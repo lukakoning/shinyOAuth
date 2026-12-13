@@ -64,28 +64,7 @@ verify_callback_browser <- function(
   tryCatch(
     with_otel_span(
       "shinyOAuth.callback.validate",
-      {
-        tryCatch(
-          validate_browser_token(browser_token),
-          error = function(e) {
-            err_invalid_state(
-              "Invalid browser token",
-              context = list(
-                original_error_class = paste(class(e), collapse = ", ")
-              )
-            )
-          }
-        )
-
-        if (
-          !constant_time_compare(
-            state_store_values[["browser_token"]],
-            browser_token
-          )
-        ) {
-          err_invalid_state("Browser token mismatch")
-        }
-      },
+      match_browser_token(browser_token, state_store_values[["browser_token"]]),
       attributes = otel_client_attributes(
         client = oauth_client,
         module_id = module_id,
@@ -96,27 +75,84 @@ verify_callback_browser <- function(
     ),
     error = function(e) {
       try(
-        audit_event(
-          "callback_validation_failed",
-          context = list(
-            provider = oauth_client@provider@name %||% NA_character_,
-            issuer = oauth_client@provider@issuer %||% NA_character_,
-            client_id_digest = string_digest(oauth_client@client_id),
-            state_digest = string_digest(
-              payload[["state"]] %||% NA_character_
-            ),
-            browser_token_digest = string_digest(
-              browser_token %||% NA_character_
-            ),
-            error_class = paste(class(e), collapse = ", "),
-            phase = "browser_token_validation"
-          ),
-          shiny_session = shiny_session
+        audit_callback_browser_failure(
+          oauth_client,
+          payload,
+          browser_token,
+          e,
+          shiny_session
         ),
         silent = TRUE
       )
       on_error(e)
     }
+  )
+}
+
+#' Match the browser token to the pending login
+#'
+#' Validate the token format before comparing the binding for a code or error
+#' response.
+#'
+#' @param browser_token Binding presented by the browser.
+#' @param expected Browser binding saved with the pending authorization.
+#' @return No return value. A mismatch raises an invalid state error.
+#' @keywords internal
+#' @noRd
+match_browser_token <- function(browser_token, expected) {
+  tryCatch(
+    validate_browser_token(browser_token),
+    error = function(e) {
+      err_invalid_state(
+        "Invalid browser token",
+        context = list(
+          original_error_class = paste(class(e), collapse = ", ")
+        )
+      )
+    }
+  )
+
+  if (!constant_time_compare(expected, browser_token)) {
+    err_invalid_state("Browser token mismatch")
+  }
+}
+
+#' Record a rejected callback binding
+#'
+#' Use the same event fields for code and error responses. Only digests of the
+#' state and browser token enter the event.
+#'
+#' @param oauth_client Client that initiated the login.
+#' @param payload Validated state payload.
+#' @param browser_token Binding presented by the browser.
+#' @param error Condition raised while checking the binding.
+#' @param shiny_session Captured worker session, if available.
+#' @return The result of recording the audit event.
+#' @keywords internal
+#' @noRd
+audit_callback_browser_failure <- function(
+  oauth_client,
+  payload,
+  browser_token,
+  error,
+  shiny_session = NULL
+) {
+  audit_event(
+    "callback_validation_failed",
+    context = list(
+      provider = oauth_client@provider@name %||% NA_character_,
+      issuer = oauth_client@provider@issuer %||% NA_character_,
+      client_id_digest = string_digest(oauth_client@client_id),
+      state_digest = string_digest(
+        payload[["state"]] %||% NA_character_
+      ),
+      browser_token_digest = string_digest(
+        browser_token %||% NA_character_
+      ),
+      error_class = paste(class(error), collapse = ", "),
+      phase = "browser_token_validation"
+    ),
+    shiny_session = shiny_session
   )
 }
 
