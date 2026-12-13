@@ -252,7 +252,6 @@ provider_from_discovery <- function(
     )
   }
   allowed_algs <- id_token_allowed_algs
-  userinfo_default_algs <- allowed_algs
   if (identical(id_token_profile, "fapi2")) {
     fapi_algs <- c("ES256", "ED25519", "EDDSA")
     allowed_algs <- intersect(toupper(allowed_algs), fapi_algs)
@@ -301,7 +300,7 @@ provider_from_discovery <- function(
       class = "shinyOAuth_pkce_not_advertised"
     )
   }
-  pkce_method <- .discover_resolve_pkce_method(
+  dots[["pkce_method"]] <- .discover_resolve_pkce_method(
     disc = disc,
     use_pkce = use_pkce,
     iss = iss,
@@ -309,25 +308,12 @@ provider_from_discovery <- function(
     pkce_method = dots[["pkce_method"]] %||% NULL
   )
 
-  # UserInfo has independent discovery metadata and must retain the caller's
-  # policy before the ID-token intersection narrows it.
-  userinfo_allowed_algs <- toupper(
-    dots[["userinfo_allowed_algs"]] %||% userinfo_default_algs
+  # UserInfo keeps the original caller policy before FAPI or ID token
+  # metadata narrows the allowed algorithms for the ID token.
+  dots[["userinfo_allowed_algs"]] <- discovery_userinfo_algorithms(
+    disc,
+    dots[["userinfo_allowed_algs"]] %||% id_token_allowed_algs
   )
-  userinfo_allowed_algs <- intersect(
-    userinfo_allowed_algs,
-    c("RS256", "RS384", "RS512", "ES256", "ES384", "ES512", "ED25519", "EDDSA")
-  )
-  if (!is.null(disc[["userinfo_signing_alg_values_supported"]])) {
-    userinfo_allowed_algs <- intersect(
-      userinfo_allowed_algs,
-      toupper(unlist(
-        disc[["userinfo_signing_alg_values_supported"]],
-        use.names = FALSE
-      ))
-    )
-  }
-  dots[["userinfo_allowed_algs"]] <- userinfo_allowed_algs
 
   discovery_problems <- character()
   if (!.oauth_only) {
@@ -344,80 +330,34 @@ provider_from_discovery <- function(
       discovery_problems[["id_token_signing_alg_values_supported"]] <- problem
     }
   }
-  # 11) Read authorization request and response capabilities
+
   request_metadata <- discovery_request_metadata(disc)
   jarm <- .discover_jarm_metadata(disc)
-  discovery_problems <- c(discovery_problems, jarm[["problems"]])
-  auth_algorithms <- discovery_algorithms(
-    disc,
-    "token_endpoint_auth_signing_alg_values_supported"
+  mtls <- discovery_mtls_metadata(disc, document[["allowed_hosts"]])
+  discovery_problems <- c(
+    discovery_problems,
+    jarm[["problems"]],
+    mtls[["problems"]]
   )
-  dpop_algorithms <- discovery_algorithms(
-    disc,
-    "dpop_signing_alg_values_supported"
-  )
-  iss_parameter_supported <-
-    .discover_parse_optional_boolean(
-      disc,
-      "authorization_response_iss_parameter_supported"
-    )
-  mtls_endpoint_aliases <- .discover_extract_mtls_endpoint_aliases(disc)
-  untrusted_aliases <- .discover_untrusted_mtls_aliases(
-    mtls_endpoint_aliases,
-    document[["allowed_hosts"]]
-  )
-  for (alias in untrusted_aliases) {
-    discovery_problems[[paste0("mtls_endpoint_aliases.", alias)]] <- paste0(
-      "Discovered mTLS endpoint alias ",
-      alias,
-      " is outside the allowed hosts"
-    )
-    mtls_endpoint_aliases[[alias]] <- NULL
-  }
-  certificate_bound_tokens <-
-    .discover_parse_optional_boolean(
-      disc,
-      "tls_client_certificate_bound_access_tokens"
-    )
 
-  # 11b) Forward caller ... args (e.g. userinfo_signed_jwt_required)
-  #      Note: userinfo_signing_alg_values_supported in discovery indicates
-  #      provider *capability*, not that every client receives signed JWTs.
-  #      Whether the userinfo response is application/jwt depends on per-client
-  #      configuration at the provider. Therefore we do NOT auto-enable
-  #      userinfo_signed_jwt_required from discovery; callers must opt in.
-  dots[["pkce_method"]] <- pkce_method
-
-  # 12) Default provider name from issuer when needed
-  name <- .discover_default_name(name, iss)
-
-  # 13) Construct provider. Allow explicit caller overrides in ... to replace
-  # discovered defaults without passing duplicate named formals through do.call().
+  # Discovery chooses the protocol. Explicit endpoint and capability
+  # overrides take precedence over their discovered values.
+  dots[["infer_oidc_from_issuer"]] <- NULL
   provider_args <- c(
-    list(
-      name = name,
-      auth_url = endpoints[["auth_url"]],
-      token_url = endpoints[["token_url"]],
-      userinfo_url = endpoints[["userinfo_url"]],
-      introspection_url = endpoints[["introspection_url"]],
-      revocation_url = endpoints[["revocation_url"]],
-      par_url = endpoints[["par_url"]],
-      jwks_uri = disc[["jwks_uri"]] %||% NA_character_
-    ),
+    list(name = .discover_default_name(name, iss)),
+    endpoints,
+    list(jwks_uri = disc[["jwks_uri"]] %||% NA_character_),
     request_metadata,
+    jarm[["values"]],
+    mtls[["values"]],
     list(
-      token_endpoint_auth_signing_alg_values_supported = auth_algorithms,
       endpoint_auth_metadata = discover_endpoint_auth_metadata(
         disc,
         .oauth_only,
         .revocation_default
       ),
-      dpop_signing_alg_values_supported = dpop_algorithms,
-      authorization_response_iss_parameter_supported = iss_parameter_supported,
-      mtls_endpoint_aliases = mtls_endpoint_aliases,
-      mtls_client_certificate_bound_access_tokens = certificate_bound_tokens,
       issuer = iss,
-      infer_oidc_from_issuer = TRUE,
+      infer_oidc_from_issuer = !.oauth_only,
       issuer_match = issuer_match,
       use_nonce = use_nonce,
       id_token_validation = id_token_validation,
@@ -426,18 +366,9 @@ provider_from_discovery <- function(
       allowed_algs = allowed_algs,
       allowed_token_types = allowed_token_types,
       jwks_host_issuer_match = jwks_host_issuer_match
-    ),
-    jarm[["values"]]
+    )
   )
-  duplicate_dot_names <- intersect(
-    names(provider_args),
-    names(dots) %||% character(0)
-  )
-  if (length(duplicate_dot_names) > 0) {
-    provider_args[duplicate_dot_names] <- NULL
-  }
-  provider_args[["infer_oidc_from_issuer"]] <- !.oauth_only
-  dots[["infer_oidc_from_issuer"]] <- NULL
+  provider_args <- provider_args[!names(provider_args) %in% names(dots)]
 
   provider <- do.call(oauth_provider, c(provider_args, dots))
   if (length(discovery_problems)) {
@@ -858,13 +789,13 @@ read_discovery_document <- function(
   invisible(TRUE)
 }
 
-#' Read authorization request capabilities
+#' Read authorization and token request capabilities
 #'
 #' Apply the discovery defaults for request objects and response modes. Keep the
 #' provider spelling of each response mode.
 #'
 #' @param disc Validated discovery document.
-#' @return Named provider arguments for authorization requests.
+#' @return Named provider arguments for authorization and token requests.
 #' @keywords internal
 #' @noRd
 discovery_request_metadata <- function(disc) {
@@ -907,7 +838,19 @@ discovery_request_metadata <- function(disc) {
     response_modes_supported = as.character(unlist(
       disc[["response_modes_supported"]] %||% c("query", "fragment"),
       use.names = FALSE
-    ))
+    )),
+    token_endpoint_auth_signing_alg_values_supported = discovery_algorithms(
+      disc,
+      "token_endpoint_auth_signing_alg_values_supported"
+    ),
+    dpop_signing_alg_values_supported = discovery_algorithms(
+      disc,
+      "dpop_signing_alg_values_supported"
+    ),
+    authorization_response_iss_parameter_supported = .discover_parse_optional_boolean(
+      disc,
+      "authorization_response_iss_parameter_supported"
+    )
   )
 }
 
@@ -924,6 +867,36 @@ discovery_request_metadata <- function(disc) {
 discovery_algorithms <- function(disc, field) {
   values <- disc[[field]]
   toupper(as.character(unlist(values %||% character(0), use.names = FALSE)))
+}
+
+#' Select supported algorithms for signed UserInfo responses
+#'
+#' Intersect the caller's policy with the supported asymmetric algorithms and
+#' any advertised UserInfo algorithms. Requiring a signed profile remains a
+#' separate choice for each registration.
+#'
+#' @param disc Validated discovery metadata.
+#' @param allowed Signing algorithms allowed for UserInfo by the caller.
+#' @return Permitted algorithms, possibly an empty character vector.
+#' @keywords internal
+#' @noRd
+discovery_userinfo_algorithms <- function(disc, allowed) {
+  supported <- c(
+    "RS256",
+    "RS384",
+    "RS512",
+    "ES256",
+    "ES384",
+    "ES512",
+    "ED25519",
+    "EDDSA"
+  )
+  allowed <- intersect(toupper(allowed), supported)
+  field <- "userinfo_signing_alg_values_supported"
+  if (is.null(disc[[field]])) {
+    return(allowed)
+  }
+  intersect(allowed, discovery_algorithms(disc, field))
 }
 
 # Record conflicts for the client that selects the affected JARM feature.
@@ -1536,8 +1509,20 @@ discovery_algorithms <- function(disc, field) {
   value
 }
 
-# An untrusted alias must block mTLS selection without exposing it as a URL.
-.discover_untrusted_mtls_aliases <- function(aliases, allowed_hosts) {
+#' Read certificate binding support and trusted mTLS endpoint aliases
+#'
+#' Reject malformed aliases immediately. Keep a diagnostic for each disallowed
+#' host so a client selecting mTLS can report the conflict without retaining the
+#' URL.
+#'
+#' @param disc Validated discovery metadata.
+#' @param allowed_hosts Allowed hosts for discovered endpoints.
+#' @return A list of provider values and named problems for later client
+#'   validation.
+#' @keywords internal
+#' @noRd
+discovery_mtls_metadata <- function(disc, allowed_hosts) {
+  aliases <- .discover_extract_mtls_endpoint_aliases(disc)
   trusted <- vapply(
     aliases,
     function(url) {
@@ -1547,7 +1532,24 @@ discovery_algorithms <- function(disc, field) {
     },
     logical(1)
   )
-  names(aliases)[!trusted]
+  problems <- character()
+  for (alias in names(aliases)[!trusted]) {
+    problems[[paste0("mtls_endpoint_aliases.", alias)]] <- paste0(
+      "Discovered mTLS endpoint alias ",
+      alias,
+      " is outside the allowed hosts"
+    )
+  }
+  list(
+    values = list(
+      mtls_endpoint_aliases = aliases[trusted],
+      mtls_client_certificate_bound_access_tokens = .discover_parse_optional_boolean(
+        disc,
+        "tls_client_certificate_bound_access_tokens"
+      )
+    ),
+    problems = problems
+  )
 }
 
 
