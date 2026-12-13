@@ -92,7 +92,10 @@ default paths must match the service you are using.</p>
 
 
 <dt id="arg-base-url">base_url<a class="anchor" aria-label="anchor" href="#arg-base-url"></a></dt>
-<dd><p>Base URL for OIDC endpoints</p></dd>
+<dd><p>Base URL for OIDC endpoints, without a query or fragment.
+Paths are appended with one slash, even if the base includes a tenant
+path. Each endpoint path may start with a slash. Set <code>userinfo_path</code>
+or <code>introspection_path</code> to <code>NULL</code> to omit that endpoint.</p></dd>
 
 
 <dt id="arg-auth-path">auth_path<a class="anchor" aria-label="anchor" href="#arg-auth-path"></a></dt>

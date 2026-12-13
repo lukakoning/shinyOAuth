@@ -6,6 +6,15 @@
   observer when it refreshes a token. This could send the same write
   twice.
 
+- Fixed a case where an HTTP 400 response from an API could cause the
+  same DPoP POST request to be sent twice. Duplicate `DPoP-Nonce`
+  headers no longer trigger a retry or replace the saved nonce.
+
+- [`oauth_provider_oidc()`](https://lukakoning.github.io/shinyOAuth/reference/oauth_provider_oidc.md)
+  now joins the base URL and endpoint paths with one slash. A missing
+  slash could send a request to the wrong host or tenant. Keep queries
+  and fragments out of `base_url`.
+
 - With `reauth_after_seconds`, OpenID Connect still requires a fresh
   login after a denied sign-in or a refresh failure at the login
   deadline.

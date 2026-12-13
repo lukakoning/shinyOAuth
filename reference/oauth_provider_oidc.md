@@ -37,7 +37,10 @@ oauth_provider_oidc(
 
 - base_url:
 
-  Base URL for OIDC endpoints
+  Base URL for OIDC endpoints, without a query or fragment. Paths are
+  appended with one slash, even if the base includes a tenant path. Each
+  endpoint path may start with a slash. Set `userinfo_path` or
+  `introspection_path` to `NULL` to omit that endpoint.
 
 - auth_path:
 
