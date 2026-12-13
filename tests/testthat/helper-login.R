@@ -184,3 +184,21 @@ make_test_client <- function(
     introspection_checks = introspect_elements
   )
 }
+
+#' Control completion of asynchronous login or refresh work
+#'
+#' Return the pending promise from a mocked dispatcher. Resolve or reject it
+#' after changing the module state to exercise a particular ordering.
+#'
+#' @return An environment containing the promise and its resolve and reject
+#'   functions.
+#' @keywords internal
+#' @noRd
+make_deferred_promise <- function() {
+  control <- new.env(parent = emptyenv())
+  control[["promise"]] <- promises::promise(function(resolve, reject) {
+    control[["resolve"]] <- resolve
+    control[["reject"]] <- reject
+  })
+  control
+}

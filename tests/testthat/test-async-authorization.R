@@ -1,19 +1,10 @@
-authorization_deferred_work <- function() {
-  work <- new.env(parent = emptyenv())
-  work[["promise"]] <- promises::promise(function(resolve, reject) {
-    work[["resolve"]] <- resolve
-    work[["reject"]] <- reject
-  })
-  work
-}
-
 test_that("async authorization retains main-process state and discards stale results", {
   skip_if_not_installed("promises")
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
   for (action in c("success", "logout", "failure", "replacement")) {
     cli <- make_test_client(use_nonce = FALSE)
     cli@provider@par_url <- "https://example.com/par"
-    work <- authorization_deferred_work()
+    work <- make_deferred_promise()
     local_mocked_bindings(
       async_dispatch = function(expr, args, ...) {
         work[["args"]] <- args
@@ -89,7 +80,7 @@ test_that("async Request Objects publish only after returning to the owning sess
       client_assertion_private_key = openssl::rsa_keygen(),
       scopes = "openid"
     )
-    work <- authorization_deferred_work()
+    work <- make_deferred_promise()
     published <- 0L
     local_mocked_bindings(
       async_dispatch = function(expr, args, ...) {
@@ -156,7 +147,7 @@ test_that("async JARM defers signatures and preserves state until valid completi
       jarm_signed_response_alg = "RS256",
       scopes = "openid"
     )
-    work <- authorization_deferred_work()
+    work <- make_deferred_promise()
     signatures <- 0L
     local_mocked_bindings(
       async_dispatch = function(expr, args, ...) {

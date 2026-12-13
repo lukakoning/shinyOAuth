@@ -94,10 +94,7 @@ for (action in c("request_login", "build_auth_url", "clear_browser_token")) {
       client <- make_deferred_lifecycle_client("query.jwt")
       browser <- valid_browser_token()
       key <- openssl::rsa_keygen()
-      worker <- new.env(parent = emptyenv())
-      worker[["promise"]] <- promises::promise(function(resolve, reject) {
-        worker[["resolve"]] <- resolve
-      })
+      worker <- make_deferred_promise()
       settled <- FALSE
       local_mocked_bindings(
         fetch_jwks = function(...) deferred_lifecycle_jwks(key),

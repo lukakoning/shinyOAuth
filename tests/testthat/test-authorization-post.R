@@ -300,11 +300,7 @@ test_that("async POST sends only the current authorization after worker completi
     client <- make_test_client()
     client@authorization_method <- "POST"
     client@provider@par_url <- "https://example.com/par"
-    work <- new.env(parent = emptyenv())
-    work[["promise"]] <- promises::promise(function(resolve, reject) {
-      work[["resolve"]] <- resolve
-      work[["reject"]] <- reject
-    })
+    work <- make_deferred_promise()
     sent <- list()
     local_mocked_bindings(
       async_dispatch = function(expr, args, ...) {
@@ -383,7 +379,11 @@ test_that("a POST URL request fails before browser acknowledgement", {
     args = list(id = "auth", client = client, auto_redirect = FALSE),
     {
       session[["flushReact"]]()
-      expect_error(values[["build_auth_url"]](), "request_login", class = "shinyOAuth_config_error")
+      expect_error(
+        values[["build_auth_url"]](),
+        "request_login",
+        class = "shinyOAuth_config_error"
+      )
       expect_null(browser_ack[["id"]])
       expect_null(values[["error"]])
     }

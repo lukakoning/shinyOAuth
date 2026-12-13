@@ -1,12 +1,3 @@
-make_deferred_promise <- function() {
-  control <- new.env(parent = emptyenv())
-  control[["promise"]] <- promises::promise(function(resolve, reject) {
-    control[["resolve"]] <- resolve
-    control[["reject"]] <- reject
-  })
-  control
-}
-
 test_that("logout invalidates a pending async login", {
   skip_if_not_installed("promises")
   skip_if_not_installed("later")
@@ -323,4 +314,32 @@ test_that("reauthentication invalidates a pending refresh", {
       expect_false(isTRUE(values[["refresh_in_progress"]]))
     }
   )
+})
+
+test_that("a late completion cannot release its replacement's refresh", {
+  shiny::isolate({
+    token <- OAuthToken(access_token = "current")
+    values <- shiny::reactiveValues(token = token)
+    owner <- module_authorization_lifecycle(
+      make_test_client(),
+      values,
+      NULL,
+      async = FALSE,
+      revoke_on_session_end = FALSE,
+      auto_redirect = FALSE
+    )
+    old <- owner[["begin"]]("refresh", token)
+    owner[["advance"]]()
+    current <- owner[["begin"]]("refresh", token)
+    expect_false(owner[["can_apply"]](old, "refresh"))
+    expect_false(owner[["finish"]](old, "refresh"))
+    expect_true(values[["refresh_in_progress"]])
+    expect_true(owner[["can_apply"]](current, "refresh"))
+
+    values[["token"]] <- OAuthToken(access_token = "replacement")
+    expect_false(owner[["can_apply"]](current, "refresh"))
+    expect_true(owner[["finish"]](current, "refresh"))
+    expect_false(values[["refresh_in_progress"]])
+    expect_identical(values[["token"]]@access_token, "replacement")
+  })
 })
