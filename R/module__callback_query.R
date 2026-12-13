@@ -41,6 +41,52 @@ oauth_shiny_session_callback_uri <- function(session) {
   paste0(protocol, "//", hostname, port_suffix, pathname, search)
 }
 
+#' Match a Shiny callback to the registered redirect
+#'
+#' Live sessions check the complete URI. Direct module tests can supply a path
+#' or just the query string.
+#'
+#' @param redirect_uri Registered redirect URI.
+#' @param current_uri Browser URI supplied by the session observer.
+#' @param current_path Optional path for direct calls to the test hook.
+#' @return Whether this module should process the callback.
+#' @keywords internal
+#' @noRd
+module_accepts_callback_location <- function(
+  redirect_uri,
+  current_uri,
+  current_path
+) {
+  if (!is.null(current_uri)) {
+    if (!is_valid_string(current_uri)) {
+      return(FALSE)
+    }
+    return(isTRUE(oauth_callback_route_matches(
+      current_uri,
+      redirect_uri
+    )))
+  }
+
+  callback_path <- tryCatch(
+    normalize_oauth_form_post_callback_path(
+      httr2::url_parse(redirect_uri)[["path"]] %||% "/"
+    ),
+    error = function(...) "/"
+  )
+  if (!is.null(current_path)) {
+    normalized_path <- tryCatch(
+      normalize_oauth_form_post_callback_path(as.character(current_path)),
+      error = function(...) NA_character_
+    )
+    return(identical(normalized_path, callback_path))
+  }
+
+  # Direct calls to the internal test hook historically supplied only the
+  # query string. Treat those as the configured route. The live observer
+  # never takes this fallback because it supplies `current_uri`.
+  TRUE
+}
+
 #' Check whether a query response value looks like compact JARM
 #'
 #' Used by callback-query helpers so ordinary app parameters named `response`

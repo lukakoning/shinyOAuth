@@ -63,99 +63,8 @@ module_callback_router <- function(
     TRUE
   }
 
-  # Internal helper: query-based JARM reserves `response` on the configured
-  # callback path, even when the value is not a compact JWT.
-  query_response_is_reserved_callback <- function(
-    query_string,
-    query_jarm_client = FALSE,
-    current_path = NULL,
-    current_uri = NULL
-  ) {
-    if (!isTRUE(query_jarm_client)) {
-      return(FALSE)
-    }
-
-    if (!length(oauth_module_query_raw_values(query_string, "response"))) {
-      return(FALSE)
-    }
-
-    callback_route_matches(
-      current_uri = current_uri,
-      current_path = current_path
-    )
-  }
-
-  # Internal helper: compare the browser-visible scheme, authority, and path
-  # to this client's configured redirect URI. The current path-only argument
-  # remains available for internal tests; live observers always pass the
-  # complete browser URI.
-  callback_route_matches <- function(
-    current_uri = NULL,
-    current_path = NULL
-  ) {
-    if (!is.null(current_uri)) {
-      if (!is_valid_string(current_uri)) {
-        return(FALSE)
-      }
-      return(isTRUE(oauth_callback_route_matches(
-        current_uri,
-        client@redirect_uri
-      )))
-    }
-
-    callback_path <- tryCatch(
-      normalize_oauth_form_post_callback_path(
-        httr2::url_parse(client@redirect_uri)[["path"]] %||% "/"
-      ),
-      error = function(...) "/"
-    )
-    if (!is.null(current_path)) {
-      normalized_path <- tryCatch(
-        normalize_oauth_form_post_callback_path(as.character(current_path)),
-        error = function(...) NA_character_
-      )
-      return(identical(normalized_path, callback_path))
-    }
-
-    # Direct calls to the internal test hook historically supplied only the
-    # query string. Treat those as the configured route. The live observer
-    # above never takes this fallback because it supplies `current_uri`.
-    TRUE
-  }
-
-  # Internal helper: decide whether an already-authenticated module should
-  # clear callback-like query params immediately. Foreign registered
-  # form_post handles must remain in the URL so the owning module can bridge
-  # or reject them.
-  # @param query_string Current browser query string.
-  # @return `TRUE` when this module should clear the callback query now.
-  should_clear_authenticated_callback_query <- function(
-    query_string,
-    current_path = NULL,
-    current_uri = NULL
-  ) {
-    configured_jarm_transport <- resolve_jarm_callback_transport(client)
-    query_jarm_client <- identical(
-      configured_jarm_transport[["transport"]] %||% NULL,
-      "query"
-    )
-    response_is_callback <- query_response_is_reserved_callback(
-      query_string,
-      query_jarm_client = query_jarm_client,
-      current_path = current_path,
-      current_uri = current_uri
-    )
-
-    if (
-      !isTRUE(oauth_module_query_has_callback_keys(
-        query_string,
-        query_jarm_client = query_jarm_client,
-        response_is_callback = response_is_callback
-      ))
-    ) {
-      return(FALSE)
-    }
-
+  # Leave another registered module's POST handle in the URL for its owner.
+  should_clear_authenticated_callback_query <- function(query_string) {
     parsed <- tryCatch(
       shiny::parseQueryString(query_string %||% ""),
       error = function(...) list()
@@ -166,14 +75,8 @@ module_callback_router <- function(
     }
 
     form_post_id <- parsed[[oauth_form_post_id_param]] %||% NULL
-    if (identical(form_post_id, callback_module_id)) {
-      return(TRUE)
-    }
-    if (!is_valid_string(form_post_id)) {
-      return(TRUE)
-    }
-
-    !isTRUE(form_post_module_registered(form_post_id))
+    identical(form_post_id, callback_module_id) ||
+      !form_post_module_registered(form_post_id)
   }
 
   # Internal helper: surface callback-query validation failures before any
@@ -487,11 +390,6 @@ module_callback_router <- function(
     current_path = NULL,
     current_uri = NULL
   ) {
-    # Defensive: cap untrusted callback query sizes to reduce DoS surface.
-    # Apply a pre-parse guard on the raw query string so that
-    # shiny::parseQueryString() doesn't have to process arbitrarily long
-    # input.  This MUST run before any code path that parses the query,
-    # including the "already authenticated" early-return branch.
     limits <- oauth_callback_limits()
     configured_jarm_transport <- resolve_jarm_callback_transport(client)
     jarm_client <- !is.null(configured_jarm_transport)
@@ -521,37 +419,25 @@ module_callback_router <- function(
     # touching sealed/single-use state. Every module observes the same Shiny
     # URL, so this boundary prevents a module for one authorization server
     # from consuming a response delivered to another server's redirect URI.
-    callback_keys_present <- oauth_module_query_has_callback_keys(
-      query_string,
-      query_jarm_client = query_jarm_client,
-      response_is_callback = isTRUE(query_jarm_client) &&
-        length(oauth_module_query_raw_values(query_string, "response")) > 0L
-    )
+    response_is_reserved_for_query_jarm <- query_jarm_client &&
+      length(oauth_module_query_raw_values(query_string, "response")) > 0L
+    callback_keys_present <- response_is_reserved_for_query_jarm ||
+      oauth_module_query_has_callback_keys(query_string)
     if (
-      isTRUE(callback_keys_present) &&
-        !isTRUE(callback_route_matches(
-          current_uri = current_uri,
-          current_path = current_path
-        ))
+      callback_keys_present &&
+        !module_accepts_callback_location(
+          client@redirect_uri,
+          current_uri,
+          current_path
+        )
     ) {
       return(invisible(NULL))
     }
 
-    response_is_reserved_for_query_jarm <-
-      query_response_is_reserved_callback(
-        query_string,
-        query_jarm_client = query_jarm_client,
-        current_path = current_path,
-        current_uri = current_uri
-      )
-
     if (!is.null(values[["token"]])) {
       if (
-        isTRUE(should_clear_authenticated_callback_query(
-          query_string,
-          current_path = current_path,
-          current_uri = current_uri
-        ))
+        callback_keys_present &&
+          should_clear_authenticated_callback_query(query_string)
       ) {
         clear_oauth_module_callback_query(
           session,
@@ -597,7 +483,6 @@ module_callback_router <- function(
       is.null,
       logical(1)
     ))
-    configured_jarm_transport <- resolve_jarm_callback_transport(client)
     response_looks_like_jarm <-
       isTRUE(oauth_module_query_has_jarm_response(response))
     response_is_jarm <-
