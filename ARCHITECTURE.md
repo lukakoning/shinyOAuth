@@ -17,15 +17,34 @@ current authorization. Use `shiny::testServer()` for those decisions.
 
 | Change | Entry point or implementation |
 | --- | --- |
+| Client settings before construction | [Issuer selection, binding flags and assertion profile](R/client__configuration.R) |
 | Client and provider policy | [Client validator](R/classes__OAuthClient.R), [provider validator](R/classes__OAuthProvider.R) and `validation__*.R` |
+| OAuth 2.1 assessment | [Report](R/check_oauth21.R) and [checks by topic](R/oauth21__checks.R) |
+| Module startup and disconnect | [Configuration checks](R/module__setup.R) and [session cleanup](R/module__session.R) |
 | Session setup and reactive observers | [Single login](R/oauth_module_server.R) and [multiple logins](R/oauth_connections_server.R) |
-| Login ownership, expiry and errors | [Authorization lifecycle](R/module__lifecycle.R), [expiry observer](R/module__expiry.R) and [error formatting](R/module__errors.R) |
+| Login ownership, expiry and errors | [Authorization lifecycle](R/module__lifecycle.R), [authentication and expiry](R/module__expiry.R) and [error formatting](R/module__errors.R) |
 | Browser binding and callback routing | [Browser controller](R/module__browser.R), [router](R/module__callback_router.R) and [query helpers](R/module__callback_query.R) |
+| Shared callback rules | [Registered routes](R/callback__route.R) and [state, browser and transaction checks](R/callback__state.R) |
 | Callback delivery | [Signed and error responses](R/module__callback_response.R), [code handler](R/module__callback_code.R) and [transaction validation](R/callback__validation.R) |
 | Authorization request | [Interactive login](R/module__login.R), [preparation](R/methods__login.R), [request parameters](R/authorization__request.R) and [pushed requests](R/authorization__par.R) |
-| Token protocol | [Public methods](R/methods__token.R), [exchange](R/token__exchange.R), [verification](R/token__verification.R), [introspection policy](R/token__introspection.R) and [refresh](R/token__refresh.R) |
+| Token protocol | [Public methods](R/methods__token.R), [exchange and token endpoint transport](R/token__exchange.R), [verification](R/token__verification.R), [introspection policy](R/token__introspection.R) and [refresh](R/token__refresh.R) |
+| Signing keys | [Selection and rotation](R/utils__jwks_keys.R) and [cache and retrieval](R/utils__jwks_fetch.R) |
 | Refresh permissions | [Shared request preparation](R/utils__refresh_scopes.R) and [target selection](R/connection_targets.R) |
 | Retained connections | [Session owner](R/oauth_connections.R), [reads](R/connection_manager__records.R), [refresh](R/connection_manager__refresh.R) and [cleanup](R/connection_manager__cleanup.R) |
+
+## Keeping protocol code independent of Shiny
+
+A registered callback route is a property of the client. Match its origin,
+path and fixed query values in the protocol layer. Only the Shiny adapter
+needs to read the current browser URL, defer a response, or clear a query.
+Pass captured session metadata into protocol functions for audit events.
+Keep reactive values and session callbacks in the adapter.
+
+The [dependency test](tests/testthat/test-architecture.R) parses the source
+and checks the protocol, configuration, assessment and key helpers for
+direct references to Shiny or the module and connection controllers. It
+checks names in the source files. Review dynamic lookups and dependencies
+through intermediate helpers separately.
 
 ## Following a login
 
@@ -42,6 +61,20 @@ current authorization. Use `shiny::testServer()` for those decisions.
    result. A late response cannot restore a session after logout or overwrite
    a replacement login. Failed exchanges clear only the binding they consumed.
 
+## Deciding when authentication ends
+
+Use `module_session_deadlines()` for the access token, interactive login and
+authentication deadlines. The redirect path needs the answer immediately,
+while the observer needs to schedule its next check. Both use the same
+deadlines. A target token can expire independently of the session. A pending
+refresh may delay cleanup without extending the interactive login.
+
+The lifecycle owns credential updates. Use its login, refresh, reauthorization,
+expiry and logout operations to change the current grant. A replacement login
+keeps the previous permission limits. Logout forgets those limits and cancels
+older work before revoking credentials. The [operation tests](tests/testthat/test-auth-operation-races.R)
+cover results that arrive after the owner has changed.
+
 ## Following a refresh
 
 The single-login controller in `connection_module.R` owns the session token,
@@ -50,6 +83,12 @@ owner, credential reservations and revision-checked store operations. Both
 controllers validate scope and target choices before claiming a refresh.
 Keep the caller's explicit request separate from permissions inferred for an
 automatic refresh. Forward only a validated request to `refresh_token_dispatch()`.
+
+Code exchange and refresh use `send_token_request()` for client authentication,
+headers, transport and the HTTP span. Each grant builds its own parameters
+and interprets the response. The refresh path records possible credential
+consumption at dispatch so preparation errors remain distinguishable from a
+lost response.
 
 A rejection can arrive after credentials have rotated. Preserve the outcome
 attached by the token layer. Each controller must decide whether to retain or
