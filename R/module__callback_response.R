@@ -267,38 +267,22 @@ module_callback_handlers <- function(
       )
       return(tryCatch(
         {
-          worker <- prepare_client_for_worker(client)
-          dispatch <- async_dispatch
-          if (is.null(worker)) {
-            warn_async_worker_fallback()
-            worker <- client
-            dispatch <- dispatch_in_current_process
-          }
-          dispatch(
+          dispatch_authorization_work(
+            client,
             quote({
-              .ns <- asNamespace("shinyOAuth")
-              .ns[["with_async_options"]](captured_options, {
-                .ns[["with_async_session_context"]](captured_session, {
-                  .ns[["verify_jarm_signature"]](
-                    worker,
-                    preflight[["jwt_str"]],
-                    preflight[["alg"]],
-                    preflight[["kid"]]
-                  )
-                  .ns[["validate_jarm_claims"]](
-                    worker,
-                    preflight[["claims"]],
-                    prechecked = preflight[["prechecked"]]
-                  )
-                })
-              })
+              .ns[["verify_jarm_signature"]](
+                worker,
+                preflight[["jwt_str"]],
+                preflight[["alg"]],
+                preflight[["kid"]]
+              )
+              .ns[["validate_jarm_claims"]](
+                worker,
+                preflight[["claims"]],
+                prechecked = preflight[["prechecked"]]
+              )
             }),
-            args = list(
-              worker = worker,
-              preflight = normalized,
-              captured_options = capture_async_options(),
-              captured_session = capture_shiny_session_context()
-            )
+            args = list(preflight = normalized)
           ) |>
             promises::then(function(raw) {
               if (

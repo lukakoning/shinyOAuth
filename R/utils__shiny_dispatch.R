@@ -391,9 +391,74 @@ prepare_client_for_worker <- function(client) {
   )
 }
 
-# Keep the promise API when work must remain with process-bound resources.
-dispatch_in_current_process <- function(expr, args, ...) {
-  promises::promise_resolve(eval(expr, list2env(args, parent = baseenv())))
+#' Run authorization preparation or signed response verification
+#'
+#' Login and signed response checks share the same worker setup. Keep
+#' process-bound clients local and run the same expression with the same
+#' captured context on either path.
+#'
+#' @param client OAuth client that owns the pending login.
+#' @param expr Quoted authorization work using the worker client and package
+#'   namespace.
+#' @param args Named inputs specific to this step.
+#' @param otel_context Optional worker tracing settings.
+#' @return A promise for the result of the authorization step.
+#' @keywords internal
+#' @noRd
+dispatch_authorization_work <- function(
+  client,
+  expr,
+  args,
+  otel_context = NULL
+) {
+  worker <- prepare_client_for_worker(client)
+  if (is.null(worker)) {
+    warn_async_worker_fallback()
+  }
+  session <- capture_shiny_session_context()
+  args <- c(
+    args,
+    list(
+      worker = worker %||% client,
+      captured_options = capture_async_options(),
+      captured_session = session
+    )
+  )
+  task <- bquote({
+    .ns <- asNamespace("shinyOAuth")
+    .ns[["with_async_options"]](captured_options, {
+      .ns[["with_async_session_context"]](captured_session, .(expr))
+    })
+  })
+  if (is.null(worker)) {
+    return(promises::promise_resolve(eval(
+      task,
+      list2env(args, parent = baseenv())
+    )))
+  }
+  if (!is.null(otel_context)) {
+    otel_context[["shiny_session"]] <- session
+  }
+  async_dispatch(task, args, otel_context = otel_context)
+}
+
+#' Run token work in the originating request context
+#'
+#' Carry the request trace, package options and Shiny session into a callback
+#' exchange or token operation. Restore the worker's previous context on exit.
+#'
+#' @param trace_id Trace ID captured by the caller.
+#' @param options Package options captured for the worker.
+#' @param session Shiny session metadata from the caller.
+#' @param code Token operation to evaluate.
+#' @return The result of the token operation.
+#' @keywords internal
+#' @noRd
+with_token_worker_context <- function(trace_id, options, session, code) {
+  with_trace_id(
+    trace_id,
+    with_async_options(options, with_async_session_context(session, code))
+  )
 }
 
 warn_async_worker_fallback <- function() {

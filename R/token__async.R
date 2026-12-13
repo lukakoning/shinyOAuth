@@ -81,22 +81,21 @@ dispatch_token_async <- function(
             "shinyOAuth.dpop_nonce"
           ) <- dpop_state
         }
-        .ns[["with_trace_id"]](captured_trace_id, {
-          .ns[["with_async_options"]](captured_async_options, {
-            .ns[["with_async_session_context"]](captured_shiny_session, {
-              do.call(
-                .fn,
-                c(
-                  call_args,
-                  list(
-                    async = FALSE,
-                    shiny_session = captured_shiny_session
-                  )
-                )
+        .ns[["with_token_worker_context"]](
+          captured_trace_id,
+          captured_async_options,
+          captured_shiny_session,
+          do.call(
+            .fn,
+            c(
+              call_args,
+              list(
+                async = FALSE,
+                shiny_session = captured_shiny_session
               )
-            })
-          })
-        })
+            )
+          )
+        )
       }),
       args = list(
         function_name = function_name,

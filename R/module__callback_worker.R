@@ -87,30 +87,21 @@ dispatch_module_callback <- function(
             "shinyOAuth.dpop_nonce"
           ) <- dpop_state
         }
-        # Restore shinyOAuth.* options in the async worker
-        .ns[["with_trace_id"]](captured_trace_id, {
-          .ns[["with_async_options"]](
-            captured_async_options,
-            {
-              # Set async context so errors include session info with is_async = TRUE
-              .ns[["with_async_session_context"]](
-                captured_shiny_session,
-                {
-                  .ns[["complete_authorization"]](
-                    oauth_client = client_for_worker,
-                    code = code,
-                    payload = state,
-                    browser_token = captured_browser_token,
-                    decrypted_payload = pre_payload,
-                    state_store_values = pre_state,
-                    shiny_session = captured_shiny_session,
-                    .transaction_context = captured_managed_context
-                  )
-                }
-              )
-            }
+        .ns[["with_token_worker_context"]](
+          captured_trace_id,
+          captured_async_options,
+          captured_shiny_session,
+          .ns[["complete_authorization"]](
+            oauth_client = client_for_worker,
+            code = code,
+            payload = state,
+            browser_token = captured_browser_token,
+            decrypted_payload = pre_payload,
+            state_store_values = pre_state,
+            shiny_session = captured_shiny_session,
+            .transaction_context = captured_managed_context
           )
-        })
+        )
       }),
       args = list(
         captured_trace_id = trace_id,

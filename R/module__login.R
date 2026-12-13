@@ -210,33 +210,13 @@ module_login_controller <- function(
             publisher
           ))
         }
-        worker <- prepare_client_for_worker(client)
-        dispatch <- async_dispatch
-        if (is.null(worker)) {
-          warn_async_worker_fallback()
-          worker <- client
-          dispatch <- dispatch_in_current_process
-        }
-        dispatch(
-          quote({
-            .ns <- asNamespace("shinyOAuth")
-            .ns[["with_async_options"]](captured_options, {
-              .ns[["with_async_session_context"]](
-                captured_session,
-                .ns[["build_prepared_authorization"]](worker, prepared)
-              )
-            })
-          }),
-          args = list(
-            worker = worker,
-            prepared = prepared,
-            captured_options = capture_async_options(),
-            captured_session = capture_shiny_session_context()
-          ),
+        dispatch_authorization_work(
+          client,
+          quote(.ns[["build_prepared_authorization"]](worker, prepared)),
+          args = list(prepared = prepared),
           otel_context = list(
             headers = prepared[["otel_headers"]],
             worker_span_name = "shinyOAuth.login.request.worker",
-            shiny_session = capture_shiny_session_context(),
             attributes = otel_client_attributes(
               client,
               module_id = id,
