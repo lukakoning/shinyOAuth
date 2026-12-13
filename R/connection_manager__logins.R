@@ -340,48 +340,18 @@ connection_manager_logins <- function(
     if (identical(record[["client"]]@smart[["launch"]], "ehr")) {
       err_config("Start a fresh EHR launch to reconnect this authorization")
     }
-    limits <- record[["targets"]][["limits"]] %||%
-      state[["authorization_metadata"]][[id]][["target_limits"]]
-    limits <- token_target_reauthorization_limits(record[["client"]], limits)
-    scopes <- if (token_targets_configured(record[["client"]])) {
-      token_target_authorization_scopes(record[["client"]], limits)
-    } else if (!is.null(record[["token"]])) {
-      record[["authorization_scopes"]]
-    } else {
-      state[["authorization_metadata"]][[id]][["scopes"]]
-    }
-    scopes <- authorization_replacement_scopes(record[["client"]], scopes)
-    extra_scopes <- authorization_extra_scope_limit(
-      record[["client"]],
-      if (!is.null(record[["token"]])) {
-        authorization_extra_scopes(record[["client"]], record[["token"]])
-      } else {
-        state[["authorization_metadata"]][[id]][["extra_scopes"]]
-      },
-      scopes
-    )
-    # Preserve an empty bound after narrowing, including an uncertain refresh.
-    # A client that has never retained scope evidence keeps ordinary login.
-    if (
-      !length(extra_scopes) &&
-        !isTRUE(state[["authorization_metadata"]][[id]][["scope_narrowed"]])
-    ) {
-      extra_scopes <- NULL
-    }
-    replacement <- list(
-      id = id,
-      scopes = scopes,
-      extra_scopes = extra_scopes,
-      target_limits = limits
+    replacement <- connection_replacement_limits(
+      record,
+      state[["authorization_metadata"]][[id]]
     )
     # Serialization must succeed before ending the current authorization.
     # prepare() uses this same constructor when the module starts the login.
     context <- make_context(client_name, guard(), replacement)
     preflight_reauthorization(
       record[["client"]],
-      scopes = scopes,
-      target_limits = limits,
-      extra_scopes = extra_scopes,
+      scopes = replacement[["scopes"]],
+      target_limits = replacement[["target_limits"]],
+      extra_scopes = replacement[["extra_scopes"]],
       context = context
     )
     # Hold both slots while waiting for the browser. The process-local store
@@ -486,5 +456,55 @@ connection_manager_logins <- function(
     reauthorize = reauthorize,
     cancel_owner_pending = cancel_owner_pending,
     release_queues = release_queues
+  )
+}
+
+#' Choose the scope limits for a replacement login
+#'
+#' Keep the limits established by a previous grant even when an uncertain
+#' refresh left the connection without a live token.
+#'
+#' @param record The retained connection and its current token, if present.
+#' @param metadata Last known authorization limits for this connection.
+#' @return Connection ID and scope limits shared by preflight and the
+#'   replacement login.
+#' @keywords internal
+#' @noRd
+connection_replacement_limits <- function(record, metadata) {
+  client <- record[["client"]]
+  token <- record[["token"]]
+  limits <- record[["targets"]][["limits"]] %||%
+    metadata[["target_limits"]]
+  limits <- token_target_reauthorization_limits(client, limits)
+  scopes <- if (token_targets_configured(client)) {
+    token_target_authorization_scopes(client, limits)
+  } else if (!is.null(token)) {
+    record[["authorization_scopes"]]
+  } else {
+    metadata[["scopes"]]
+  }
+  scopes <- authorization_replacement_scopes(client, scopes)
+  extra_scopes <- authorization_extra_scope_limit(
+    client,
+    if (!is.null(token)) {
+      authorization_extra_scopes(client, token)
+    } else {
+      metadata[["extra_scopes"]]
+    },
+    scopes
+  )
+  # Preserve an empty bound after narrowing, including an uncertain refresh.
+  # A client that has never retained scope evidence keeps ordinary login.
+  if (
+    !length(extra_scopes) &&
+      !isTRUE(metadata[["scope_narrowed"]])
+  ) {
+    extra_scopes <- NULL
+  }
+  list(
+    id = record[["stored"]][["id"]],
+    scopes = scopes,
+    extra_scopes = extra_scopes,
+    target_limits = limits
   )
 }
