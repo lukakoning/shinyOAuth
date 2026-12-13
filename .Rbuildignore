@@ -41,3 +41,4 @@ codex/*
 revdep/*
 ^ARCHITECTURE\.md$
 ^tools/function-sizes\.R$
+^tools/benchmark-connections\.R$
