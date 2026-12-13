@@ -3,12 +3,12 @@ module_authorization_expired <- function(
   indefinite_session,
   reauth_after_seconds
 ) {
-  started <- values[["auth_started_at"]]
-  !indefinite_session &&
-    !is.null(reauth_after_seconds) &&
-    length(started) == 1L &&
-    is.finite(started) &&
-    as.numeric(Sys.time()) >= started + reauth_after_seconds
+  as.numeric(Sys.time()) >=
+    module_reauth_deadline(
+      values[["auth_started_at"]],
+      indefinite_session,
+      reauth_after_seconds
+    )
 }
 
 module_connection_factory <- function(

@@ -36,26 +36,25 @@ observe_module_expiry <- function(
     }
 
     now <- as.numeric(Sys.time())
-    if (!indefinite_session && !is.null(reauth_after_seconds)) {
-      started <- tryCatch(values[["auth_started_at"]], error = function(...) {
-        NA_real_
-      })
-      if (is.finite(started)) {
-        until_reauth <- reauth_after_seconds - (now - started)
-        if (is.finite(until_reauth) && until_reauth > 0) {
-          wake_ms <- min(wake_ms, shiny_timer_delay_ms(until_reauth))
-        } else if ((now - started) >= reauth_after_seconds) {
-          expire(tok, reauth_after_seconds)
-          shiny::invalidateLater(250L, session)
-          return()
-        }
-      }
+    targeted <- token_targets_configured(client)
+    deadlines <- module_session_deadlines(
+      tok,
+      values[["auth_started_at"]],
+      indefinite_session,
+      reauth_after_seconds,
+      targeted
+    )
+    until_reauth <- deadlines[["reauth"]] - now
+    if (until_reauth <= 0) {
+      expire(tok, reauth_after_seconds)
+      shiny::invalidateLater(250L, session)
+      return()
+    }
+    if (is.finite(until_reauth)) {
+      wake_ms <- min(wake_ms, shiny_timer_delay_ms(until_reauth))
     }
 
-    # Target entries expire independently. Their shared authorization and an
-    # indefinite session can still acquire tokens after primary token expiry.
-    targeted <- token_targets_configured(client)
-    expires_at <- tryCatch(tok@expires_at, error = function(...) NA_real_)
+    expires_at <- deadlines[["token"]]
     if (is.finite(expires_at)) {
       remaining <- expires_at - now
       if (remaining > 0) {
@@ -92,4 +91,71 @@ observe_module_expiry <- function(
 #' @noRd
 module_refresh_deadline <- function(expires_at, refresh_lead_seconds) {
   expires_at + refresh_lead_seconds + 5
+}
+
+#' Determine when interactive login is required
+#'
+#' Use an unlimited lifetime when no age limit or start time is available.
+#'
+#' @param started Last interactive login time in Unix seconds.
+#' @param indefinite_session Whether the session can outlive interactive login.
+#' @param reauth_after_seconds Maximum login age or NULL.
+#' @return The deadline in Unix seconds, or Inf.
+#' @keywords internal
+#' @noRd
+module_reauth_deadline <- function(
+  started,
+  indefinite_session,
+  reauth_after_seconds
+) {
+  if (
+    indefinite_session ||
+      is.null(reauth_after_seconds) ||
+      length(started) != 1L ||
+      !is.finite(started)
+  ) {
+    return(Inf)
+  }
+  started + reauth_after_seconds
+}
+
+#' Separate session lifetime from access token lifetime
+#'
+#' The primary token may become stale while a targeted or indefinite session
+#' stays authenticated. Refresh grace delays cleanup only.
+#'
+#' @param token The current token, or NULL.
+#' @param started Interactive login time in Unix seconds.
+#' @param indefinite_session Whether to retain the session after expiry.
+#' @param reauth_after_seconds Maximum login age or NULL.
+#' @param targeted Whether the session has independently expiring target tokens.
+#' @return Token expiry, interactive login expiry and the authentication
+#'   deadline in Unix seconds.
+#' @keywords internal
+#' @noRd
+module_session_deadlines <- function(
+  token,
+  started,
+  indefinite_session,
+  reauth_after_seconds,
+  targeted
+) {
+  reauth <- module_reauth_deadline(
+    started,
+    indefinite_session,
+    reauth_after_seconds
+  )
+  expiry <- tryCatch(token@expires_at, error = function(...) NA_real_)
+  if (length(expiry) != 1L || !is.finite(expiry)) {
+    expiry <- Inf
+  }
+  list(
+    token = expiry,
+    reauth = reauth,
+    authenticated = if (indefinite_session || targeted) {
+      reauth
+    } else {
+      min(reauth, expiry)
+    }
+  )
 }

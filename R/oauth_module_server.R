@@ -872,62 +872,27 @@ oauth_module_server_impl <- function(
 
     ## 2.4 Authentication state ------------------------------------------------
 
-    # Internal helper: compute whether the current module state counts as
-    # authenticated. Used by `.is_authenticated_now()` and the authenticated
-    # observer.
-    # @return `TRUE` when the current token or session state should count as
-    #   authenticated.
-    .compute_authenticated <- function() {
-      # In indefinite_session mode we ignore module error flags when computing
-      # authenticated; otherwise, any error flips authenticated to FALSE
-      no_error <- if (isTRUE(indefinite_session)) {
-        TRUE
-      } else {
-        is.null(values[["error"]]) && is.null(values[["error_description"]])
-      }
+    # Redirect decisions must see a refresh failure before the observer flushes.
+    .authenticated_until <- function() {
       tok <- values[["token"]]
-      if (is.null(tok) || !no_error) {
-        return(FALSE)
+      if (
+        is.null(tok) ||
+          (!indefinite_session &&
+            (!is.null(values[["error"]]) ||
+              !is.null(values[["error_description"]])))
+      ) {
+        return(-Inf)
       }
-
-      now <- as.numeric(Sys.time())
-
-      # Optional maximum interactive-authentication age (reauth window).
-      # Ignored when indefinite_session = TRUE
-      if (!isTRUE(indefinite_session) && !is.null(reauth_after_seconds)) {
-        started <- tryCatch(values[["auth_started_at"]], error = function(...) {
-          NA_real_
-        })
-        if (is.finite(started) && !is.na(started)) {
-          if ((now - started) >= reauth_after_seconds) {
-            return(FALSE)
-          }
-        }
-      }
-
-      # Expiry-aware check that tolerates Inf or NA. Ignored when
-      # indefinite_session = TRUE. Target authorizations retain their session;
-      # each connection operation checks the selected token's own expiry.
-      if (!isTRUE(indefinite_session) && !token_targets_configured(client)) {
-        exp <- tryCatch(tok@expires_at, error = function(...) NA_real_)
-        if (is.finite(exp) && !is.na(exp)) {
-          if (now >= exp) {
-            return(FALSE)
-          }
-        }
-      }
-      # If exp is NA or Inf, treat as not expired here.
-      TRUE
+      module_session_deadlines(
+        tok,
+        values[["auth_started_at"]],
+        indefinite_session,
+        reauth_after_seconds,
+        token_targets_configured(client)
+      )[["authenticated"]]
     }
-
-    # Internal helper: read the latest authenticated state immediately.
-    # Used by login helpers during redirect decisions without waiting for the
-    # observer to flush `values[["authenticated"]]`.
-    # @return Latest authentication boolean computed from current module state.
     .is_authenticated_now <- function() {
-      # Refresh failures can clear token/error and immediately request reauth
-      # before the authenticated observer has flushed its cached flag.
-      isTRUE(.compute_authenticated())
+      as.numeric(Sys.time()) < .authenticated_until()
     }
 
     # Keep authenticated in sync like other values; store a plain logical
@@ -939,49 +904,14 @@ oauth_module_server_impl <- function(
       values[["error"]]
       values[["error_description"]]
       values[["browser_token"]]
-      new_authenticated <- .compute_authenticated()
-
-      # Schedule a timer to re-evaluate at the next relevant expiry boundary
-      # so that authenticated flips promptly even without other reactive changes.
-      # This addresses the gap where .compute_authenticated() uses Sys.time()
-      # but the observer only recalculates on reactive dependency changes.
-      if (isTRUE(new_authenticated) && !isTRUE(indefinite_session)) {
-        tok <- values[["token"]]
-        now <- as.numeric(Sys.time())
-        next_boundary <- Inf
-
-        # Check token expiry boundary
-        if (!is.null(tok) && !token_targets_configured(client)) {
-          exp <- tryCatch(tok@expires_at, error = function(...) NA_real_)
-          if (is.finite(exp) && !is.na(exp) && exp > now) {
-            next_boundary <- min(next_boundary, exp - now)
-          }
-        }
-
-        # Check reauth_after_seconds boundary
-        if (!is.null(reauth_after_seconds)) {
-          started <- tryCatch(
-            values[["auth_started_at"]],
-            error = function(...) {
-              NA_real_
-            }
-          )
-          if (is.finite(started) && !is.na(started)) {
-            reauth_at <- started + reauth_after_seconds
-            if (reauth_at > now) {
-              next_boundary <- min(next_boundary, reauth_at - now)
-            }
-          }
-        }
-
-        # Schedule wakeup at boundary + small buffer to ensure we're past it
-        if (is.finite(next_boundary) && next_boundary > 0) {
-          wake_ms <- shiny_timer_delay_ms(
-            next_boundary,
-            buffer_seconds = 0.05
-          )
-          shiny::invalidateLater(wake_ms, session)
-        }
+      deadline <- .authenticated_until()
+      now <- as.numeric(Sys.time())
+      new_authenticated <- now < deadline
+      if (new_authenticated && is.finite(deadline)) {
+        shiny::invalidateLater(
+          shiny_timer_delay_ms(deadline - now, buffer_seconds = 0.05),
+          session
+        )
       }
 
       # Emit audit event if authenticated state changed

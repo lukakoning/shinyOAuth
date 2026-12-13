@@ -10,7 +10,10 @@ test_that("SMART OIDC rejects unsupported reauthentication ages at startup", {
 
     expect_error(
       oauth_module_server(
-        "auth", client, auto_redirect = FALSE, reauth_after_seconds = 60
+        "auth",
+        client,
+        auto_redirect = FALSE,
+        reauth_after_seconds = 60
       ),
       "SMART clients with OIDC identity do not support remote freshness",
       class = "shinyOAuth_config_error"
@@ -37,7 +40,9 @@ test_that("SMART OIDC rejects unsupported reauthentication ages at startup", {
 test_that("SMART without identity can reauthorize after its local lifetime", {
   withr::local_options(list(shinyOAuth.skip_browser_token = TRUE))
   client <- smart_client(
-    smart_client_fixture(), "example", "https://app.example/callback",
+    smart_client_fixture(),
+    "example",
+    "https://app.example/callback",
     scopes = c("launch/patient", "patient/Patient.r")
   )
 
@@ -367,5 +372,23 @@ test_that("refresh failure across the login deadline still forces OIDC login", {
         "0"
       )
     }
+  )
+})
+
+test_that("session deadlines distinguish login age, token expiry and refresh grace", {
+  token <- OAuthToken(access_token = "test", expires_at = 110)
+  ordinary <- module_session_deadlines(token, 100, FALSE, 20, FALSE)
+  expect_equal(ordinary, list(token = 110, reauth = 120, authenticated = 110))
+  expect_equal(module_refresh_deadline(ordinary[["token"]], 2), 117)
+  targeted <- module_session_deadlines(token, 100, FALSE, 20, TRUE)
+  expect_equal(targeted, list(token = 110, reauth = 120, authenticated = 120))
+  indefinite <- module_session_deadlines(token, 100, TRUE, 20, FALSE)
+  expect_equal(indefinite, list(token = 110, reauth = Inf, authenticated = Inf))
+  expect_equal(module_reauth_deadline(NA_real_, FALSE, 20), Inf)
+  expect_equal(module_reauth_deadline(100, FALSE, NULL), Inf)
+  token@expires_at <- NA_real_
+  expect_equal(
+    module_session_deadlines(token, 100, FALSE, 20, FALSE)[["authenticated"]],
+    120
   )
 })
