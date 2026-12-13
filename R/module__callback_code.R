@@ -382,153 +382,14 @@ module_code_callback <- function(
 
                       pre_state <- state_store_values
                       if (is.null(pre_state)) {
-                        pre_state <- tryCatch(
-                          with_otel_span(
-                            "shinyOAuth.callback.validate",
-                            {
-                              state_store_get(
-                                client,
-                                pre_payload[["state"]],
-                                shiny_session = captured_shiny_session
-                              )
-                            },
-                            attributes = otel_client_attributes(
-                              client = client,
-                              module_id = id,
-                              shiny_session = captured_shiny_session,
-                              async = TRUE,
-                              phase = "callback.state_store_lookup"
-                            )
-                          ),
-                          error = function(e) {
-                            hooks[["set_error"]](
-                              oauth_module_callback_failure_error_code(e),
-                              e,
-                              phase = "async_state_store_lookup"
-                            )
-                            rethrow_with_context(
-                              e,
-                              phase = "async_state_store_lookup"
-                            )
-                          }
-                        )
-
-                        tryCatch(
-                          with_otel_span(
-                            "shinyOAuth.callback.validate",
-                            {
-                              tryCatch(
-                                validate_browser_token(
-                                  captured_browser_token
-                                ),
-                                error = function(e) {
-                                  err_invalid_state(
-                                    "Invalid browser token",
-                                    context = list(
-                                      original_error_class = paste(
-                                        class(e),
-                                        collapse = ", "
-                                      )
-                                    )
-                                  )
-                                }
-                              )
-                              if (
-                                !constant_time_compare(
-                                  pre_state[["browser_token"]],
-                                  captured_browser_token
-                                )
-                              ) {
-                                err_invalid_state("Browser token mismatch")
-                              }
-                            },
-                            attributes = otel_client_attributes(
-                              client = client,
-                              module_id = id,
-                              shiny_session = captured_shiny_session,
-                              async = TRUE,
-                              phase = "callback.browser_token_validation"
-                            )
-                          ),
-                          error = function(e) {
-                            try(
-                              audit_event(
-                                "callback_validation_failed",
-                                context = list(
-                                  provider = client@provider@name %||%
-                                    NA_character_,
-                                  issuer = client@provider@issuer %||%
-                                    NA_character_,
-                                  client_id_digest = string_digest(
-                                    client@client_id
-                                  ),
-                                  state_digest = string_digest(
-                                    pre_payload[["state"]] %||%
-                                      NA_character_
-                                  ),
-                                  browser_token_digest = string_digest(
-                                    captured_browser_token %||%
-                                      NA_character_
-                                  ),
-                                  error_class = paste(
-                                    class(e),
-                                    collapse = ", "
-                                  ),
-                                  phase = "browser_token_validation"
-                                ),
-                                shiny_session = captured_shiny_session
-                              ),
-                              silent = TRUE
-                            )
-                            hooks[["set_error"]](
-                              oauth_module_callback_failure_error_code(e),
-                              e,
-                              phase = "browser_token_validation"
-                            )
-                            rethrow_with_context(
-                              e,
-                              phase = "browser_token_validation"
-                            )
-                          }
-                        )
-
-                        pre_state <- tryCatch(
-                          with_otel_span(
-                            "shinyOAuth.callback.validate",
-                            {
-                              state_store_consume_checked(
-                                client,
-                                pre_payload[["state"]],
-                                expected_record = pre_state,
-                                shiny_session = captured_shiny_session,
-                                .transaction_context = managed_context[[
-                                  "json"
-                                ]],
-                                .transaction_context_digest = pre_payload[[
-                                  "transaction_context_digest"
-                                ]],
-                                .state_payload = pre_payload
-                              )
-                            },
-                            attributes = otel_client_attributes(
-                              client = client,
-                              module_id = id,
-                              shiny_session = captured_shiny_session,
-                              async = TRUE,
-                              phase = "callback.state_store_consume"
-                            )
-                          ),
-                          error = function(e) {
-                            hooks[["set_error"]](
-                              oauth_module_callback_failure_error_code(e),
-                              e,
-                              phase = "async_state_store_lookup"
-                            )
-                            rethrow_with_context(
-                              e,
-                              phase = "async_state_store_lookup"
-                            )
-                          }
+                        pre_state <- prepare_module_callback_record(
+                          client,
+                          pre_payload,
+                          captured_shiny_session,
+                          id,
+                          captured_browser_token,
+                          managed_context[["json"]],
+                          hooks[["set_error"]]
                         )
                       }
                       on_state_validated(pre_payload)
@@ -706,4 +567,61 @@ module_code_callback <- function(
   }
 
   .handle_callback
+}
+
+
+# 2 Prepare a callback for worker dispatch -------------------------------------
+
+#' Prepare state on the main process
+#'
+#' Resolve the binding and consume state before dispatching a worker. Preserve
+#' the module error phase for both store operations.
+#'
+#' @param client Client that initiated the login.
+#' @param payload Decrypted state payload.
+#' @param shiny_session Captured Shiny session context.
+#' @param id Module identifier.
+#' @param browser_token Binding presented by the browser.
+#' @param transaction_context Verified managed context or NULL.
+#' @param set_error Record the module error before propagating it.
+#' @return The consumed record for the worker or local fallback.
+#' @keywords internal
+#' @noRd
+prepare_module_callback_record <- function(
+  client,
+  payload,
+  shiny_session,
+  id,
+  browser_token,
+  transaction_context,
+  set_error
+) {
+  fail <- function(e, phase = "async_state_store_lookup") {
+    set_error(oauth_module_callback_failure_error_code(e), e, phase = phase)
+    rethrow_with_context(e, phase = phase)
+  }
+  record <- tryCatch(
+    lookup_callback_record(client, payload, shiny_session, id),
+    error = fail
+  )
+  verify_callback_browser(
+    client,
+    payload,
+    shiny_session,
+    id,
+    record,
+    browser_token,
+    function(e) fail(e, "browser_token_validation")
+  )
+  tryCatch(
+    consume_callback_record(
+      client,
+      payload,
+      shiny_session,
+      id,
+      record,
+      transaction_context
+    ),
+    error = fail
+  )
 }

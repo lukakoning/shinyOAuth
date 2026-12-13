@@ -152,20 +152,11 @@ handle_callback_internal <- function(
       # State is the key; value is a list with browser_token, pkce_code_verifier, nonce
       state_store_preconsumed <- !is.null(state_store_values)
       if (is.null(state_store_values)) {
-        state_store_values <- with_otel_span(
-          "shinyOAuth.callback.validate",
-          {
-            state_store_get(
-              oauth_client,
-              payload[["state"]],
-              shiny_session = shiny_session
-            )
-          },
-          attributes = otel_client_attributes(
-            client = oauth_client,
-            shiny_session = shiny_session,
-            phase = "callback.state_store_lookup"
-          )
+        state_store_values <- lookup_callback_record(
+          oauth_client,
+          payload,
+          shiny_session,
+          NULL
         )
       }
 
@@ -185,92 +176,23 @@ handle_callback_internal <- function(
         )
       }
 
-      # Verify browser token -------------------------------------------------------
-
-      # Verify browser_token matches
-      tryCatch(
-        with_otel_span(
-          "shinyOAuth.callback.validate",
-          {
-            # First validate the format of the provided browser_token. If validation
-            # fails, reclassify to a state error so downstream handling/auditing
-            # consistently treats it as a state mismatch rather than PKCE.
-            tryCatch(
-              validate_browser_token(browser_token),
-              error = function(e) {
-                err_invalid_state(
-                  "Invalid browser token",
-                  context = list(
-                    original_error_class = paste(class(e), collapse = ", ")
-                  )
-                )
-              }
-            )
-
-            # Then verify the browser_token matches what was stored for this state.
-            # Use a timing-safe comparison to avoid leaking information via
-            # early-exit string comparisons.
-            if (
-              !constant_time_compare(
-                state_store_values[["browser_token"]],
-                browser_token
-              )
-            ) {
-              err_invalid_state("Browser token mismatch")
-            }
-          },
-          attributes = otel_client_attributes(
-            client = oauth_client,
-            shiny_session = shiny_session,
-            phase = "callback.browser_token_validation"
-          )
-        ),
-        error = function(e) {
-          try(
-            audit_event(
-              "callback_validation_failed",
-              context = list(
-                provider = oauth_client@provider@name %||% NA_character_,
-                issuer = oauth_client@provider@issuer %||% NA_character_,
-                client_id_digest = string_digest(oauth_client@client_id),
-                state_digest = string_digest(
-                  payload[["state"]] %||% NA_character_
-                ),
-                browser_token_digest = string_digest(browser_token),
-                error_class = paste(class(e), collapse = ", "),
-                phase = "browser_token_validation"
-              ),
-              shiny_session = shiny_session
-            ),
-            silent = TRUE
-          )
-          rethrow_with_context(e)
-        }
+      verify_callback_browser(
+        oauth_client,
+        payload,
+        shiny_session,
+        NULL,
+        state_store_values,
+        browser_token,
+        rethrow_with_context
       )
-
       if (!isTRUE(state_store_preconsumed)) {
-        state_store_values <- with_otel_span(
-          "shinyOAuth.callback.validate",
-          {
-            # Centralized auditing for state store consumption occurs in
-            # state_store_get_remove().
-            state_store_consume_checked(
-              oauth_client,
-              payload[["state"]],
-              expected_record = state_store_values,
-              shiny_session = shiny_session,
-              .transaction_context = .transaction_context,
-              .transaction_context_digest = payload[[
-                "transaction_context_digest"
-              ]],
-              .state_payload = payload
-            )
-          },
-          attributes = otel_client_attributes(
-            client = oauth_client,
-            shiny_session = shiny_session,
-            phase = "callback.state_store_consume"
-          )
+        state_store_values <- consume_callback_record(
+          oauth_client,
+          payload,
+          shiny_session,
+          NULL,
+          state_store_values,
+          .transaction_context
         )
       }
       audit_callback_validation_success(oauth_client, payload, shiny_session)
