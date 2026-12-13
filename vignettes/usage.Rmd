@@ -14,9 +14,16 @@ permission to call its API, without collecting their password. OAuth controls
 API access; OpenID Connect (OIDC) adds identity checks so the app can verify
 who signed in.
 
-In R, configure the service and your app registration, then add the Shiny UI
-wrapper and server module. The module manages login and tokens; `oauth_ui()`
-handles the browser's return to the app.
+This guide uses one login per Shiny session. Configure the service
+and your app registration, then add `oauth_ui()` and `oauth_module_server()`.
+The module manages login and tokens. The UI wrapper handles the browser's
+return to the app.
+
+If users need to keep several accounts or services connected, start with
+[Multiple authorizations](multiple-authorizations.html). That example builds
+one manager with `oauth_connections()` outside `server()` and uses
+`oauth_connections_ui()` and `oauth_connections_server()` to let each user
+select an account.
 
 The examples use a GitHub OAuth App. Install shinyOAuth with
 `install.packages("shinyOAuth")`.
@@ -188,6 +195,32 @@ This example loads one page; further pages depend on the API. For another comple
 [Spotify example](example-spotify.html). The
 [request-helper reference](https://lukakoning.github.io/shinyOAuth/reference/perform_resource_req.html) covers prepared requests and transport settings.
 
+### Reusing a login across requests
+
+Use the module's connection when another function needs to make requests
+on behalf of the signed-in user. For example, add
+`resource_bases = c(github = "https://api.github.com/")` to the
+`oauth_client()` call above. Inside a reactive expression, request a path
+relative to that base.
+
+```{r, eval = FALSE}
+connection <- req(auth[["connection"]]())
+response <- connection[["request"]](
+  "github", "user/repos", query = list(per_page = 10)
+)
+```
+
+The connection belongs to this login and can refresh the token. Use it for
+[SMART on FHIR](smart-on-fhir.html) and for [token targets](token-targets.html),
+where one login can supply separate tokens for different APIs. To pass an
+access token to a database driver or SDK, see
+[Use your Shiny login with other R packages](external-integrations.html).
+
+Use [`oauth_connection()`](https://lukakoning.github.io/shinyOAuth/reference/oauth_connection.html)
+only to adapt an existing reactive token to the request interface. That
+wrapper reads the current token each time and leaves refresh to the code
+that owns the token.
+
 ## Asynchronous execution
 
 By default, the module's network requests run in the app's R process, so a slow
@@ -252,8 +285,18 @@ refresh failure, and disables the `reauth_after_seconds` limit.
 
 Use a built-in helper when available, such as `oauth_provider_google()`,
 `oauth_provider_microsoft()`, or `oauth_provider_keycloak()`. Each helper's
-help page describes its setup. For an OpenID Connect service,
-discovery reads its published settings:
+help page describes its setup. If you have an issuer URL, choose the helper
+that matches the metadata your service publishes.
+
+- [`oauth_provider_oidc_discover()`](https://lukakoning.github.io/shinyOAuth/reference/oauth_provider_oidc_discover.html)
+  reads OpenID Connect settings for sign-in and identity validation.
+- [`oauth_provider_oauth_discover()`](https://lukakoning.github.io/shinyOAuth/reference/oauth_provider_oauth_discover.html)
+  reads OAuth authorization server metadata (RFC 8414) for API access.
+
+If you already know the endpoints, use `oauth_provider_oidc()` for an OIDC
+base URL and paths, or `oauth_provider()` for full endpoint URLs.
+
+For example, configure OpenID Connect discovery once at app startup.
 
 ```{r, eval = FALSE}
 provider <- oauth_provider_oidc_discover(
@@ -293,6 +336,14 @@ application UI, with no-store and no-referrer response headers. The server
 module manages credentials and browser binding automatically. The
 [advanced security guide](advanced-security.html#browser-binding-and-deployment-boundary)
 describes the browser and hosting boundaries in more detail.
+
+### Handling redirects yourself
+
+In the module, call `auth[["request_login"]]()` to start login. If your app
+manages browser navigation itself, choose `prepare_call()` for a GET URL or
+`prepare_authorization_request()` for a request that may need a browser POST
+form. Both create one-use state. Call only one of them per login attempt,
+preserve the browser binding and pass the response to `handle_callback()`.
 
 ## Advanced deployment
 

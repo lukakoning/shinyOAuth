@@ -38,13 +38,15 @@ reference:
   - OAuthConnection
 
 - title: Provider configuration
-- subtitle: Generic
-- contents:
-  - oauth_provider
-  - oauth_provider_oidc
-  - oauth_provider_oauth_discover
+- subtitle: Discover settings from an issuer
+  contents:
   - oauth_provider_oidc_discover
-- subtitle: Preconfigured
+  - oauth_provider_oauth_discover
+- subtitle: Configure known endpoints
+  contents:
+  - oauth_provider_oidc
+  - oauth_provider
+- subtitle: Use a named provider
 - contents:
   - starts_with("oauth_provider_")
   - -oauth_provider_oidc
