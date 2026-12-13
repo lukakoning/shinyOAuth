@@ -303,6 +303,7 @@ if (!exists("keycloak_follow_callback_rejection", mode = "function")) {
   )
 
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     published_auth_urls <- shiny::reactiveValues()
     session_browser_tokens <- shiny::reactiveValues()
 
