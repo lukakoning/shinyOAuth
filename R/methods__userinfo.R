@@ -92,7 +92,6 @@ get_userinfo <- function(
     token = token,
     token_type = token_type
   )
-  access_token <- token_info[["access_token"]]
   effective_token_type <- token_info[["token_type"]]
 
   userinfo_url <- resolve_provider_endpoint_url(
@@ -106,63 +105,12 @@ get_userinfo <- function(
     with_otel_span(
       "shinyOAuth.userinfo",
       {
-        # Main logic ---------------------------------------------------------------
-
-        # Define request; disable redirects to prevent leaking the access token.
-        req <- resource_req(
-          token = token,
-          url = userinfo_url,
-          follow_redirect = NULL,
-          client = oauth_client,
-          token_type = effective_token_type
+        resp <- send_userinfo_request(
+          oauth_client,
+          token,
+          token_info,
+          userinfo_url
         )
-
-        # Execute request. Let transport failures propagate as
-        # shinyOAuth_transport_error so callers can distinguish network issues
-        # from HTTP responses returned by the provider.
-        resp <- with_otel_span(
-          "shinyOAuth.userinfo.http",
-          {
-            if (is_dpop_token_type(effective_token_type %||% NA_character_)) {
-              resp <- req_with_dpop_retry(
-                req,
-                oauth_client,
-                access_token = access_token,
-                idempotent = TRUE
-              )
-            } else {
-              resp <- req_with_retry(req, idempotent = TRUE)
-            }
-            otel_record_http_result(resp)
-            resp
-          },
-          attributes = otel_http_attributes(
-            method = "GET",
-            url = userinfo_url,
-            extra = c(
-              list(oauth.phase = "userinfo"),
-              otel_mtls_endpoint_alias_attributes(
-                provider = oauth_client@provider,
-                endpoint = "userinfo_endpoint",
-                url = userinfo_url
-              )
-            )
-          ),
-          options = list(kind = "client"),
-          mark_ok = FALSE
-        )
-
-        # Security: reject redirect responses to prevent leaking Bearer token
-        reject_redirect_response(resp, context = "userinfo")
-
-        # HTTP status errors are userinfo endpoint failures, not transport failures.
-        if (httr2::resp_status(resp) != 200L) {
-          err_http(
-            c("x" = "Failed to get user info"),
-            resp,
-            context = list(phase = "userinfo")
-          )
-        }
 
         # Detect Content-Type to handle JWT-encoded userinfo (OIDC Core §5.3.2)
         resp_ct <- otel_http_content_type(resp = resp)
@@ -408,7 +356,77 @@ get_userinfo <- function(
   )
 }
 
-# 2 Audit and validate UserInfo responses --------------------------------------
+# 2 Request a profile and record the result ------------------------------------
+
+#' Request a profile from the UserInfo endpoint
+#'
+#' Use the same sender binding as the access token. Disable redirects and report
+#' HTTP status failures separately from transport errors.
+#'
+#' @param oauth_client Client configured for the UserInfo endpoint.
+#' @param token Access token string or OAuth token.
+#' @param token_info Resolved access token and effective token type.
+#' @param userinfo_url Endpoint selected for this client and token.
+#' @return A successful HTTP response ready for content validation.
+#' @keywords internal
+#' @noRd
+send_userinfo_request <- function(
+  oauth_client,
+  token,
+  token_info,
+  userinfo_url
+) {
+  effective_token_type <- token_info[["token_type"]]
+  req <- resource_req(
+    token = token,
+    url = userinfo_url,
+    follow_redirect = NULL,
+    client = oauth_client,
+    token_type = effective_token_type
+  )
+
+  resp <- with_otel_span(
+    "shinyOAuth.userinfo.http",
+    {
+      if (is_dpop_token_type(effective_token_type %||% NA_character_)) {
+        resp <- req_with_dpop_retry(
+          req,
+          oauth_client,
+          access_token = token_info[["access_token"]],
+          idempotent = TRUE
+        )
+      } else {
+        resp <- req_with_retry(req, idempotent = TRUE)
+      }
+      otel_record_http_result(resp)
+      resp
+    },
+    attributes = otel_http_attributes(
+      method = "GET",
+      url = userinfo_url,
+      extra = c(
+        list(oauth.phase = "userinfo"),
+        otel_mtls_endpoint_alias_attributes(
+          provider = oauth_client@provider,
+          endpoint = "userinfo_endpoint",
+          url = userinfo_url
+        )
+      )
+    ),
+    options = list(kind = "client"),
+    mark_ok = FALSE
+  )
+
+  reject_redirect_response(resp, context = "userinfo")
+  if (httr2::resp_status(resp) != 200L) {
+    err_http(
+      c("x" = "Failed to get user info"),
+      resp,
+      context = list(phase = "userinfo")
+    )
+  }
+  resp
+}
 
 #' Emit a UserInfo audit event
 #'
