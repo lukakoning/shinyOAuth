@@ -478,6 +478,13 @@ test_that("OIDC endpoint paths stay under the configured host and tenant", {
   }
 
   base <- "https://auth.example.com/"
+  for (suffix in c("?tenant=example", "#fragment")) {
+    expect_error(
+      oauth_provider_oidc("example", paste0(base, suffix)),
+      "base_url",
+      class = "shinyOAuth_input_error"
+    )
+  }
   for (path in list(
     "",
     NA_character_,

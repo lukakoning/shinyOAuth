@@ -365,9 +365,18 @@ effective_client_scopes <- function(client, warn = TRUE) {
   ensure_openid_scope(client@scopes, client@provider, warn = warn)
 }
 
-# Query constraints can contain patient identifiers. Redact before any
-# provider-specific splitting, since a query value can contain commas.
+#' Hide scope query values in printed output and traces
+#'
+#' SMART filters can contain patient identifiers. Redact them before
+#' splitting provider-specific scope lists because filters can contain commas.
+#'
+#' @param scopes Character vector of scopes or `NULL`.
+#' @return The scopes with query values redacted, or `NULL` for `NULL` input.
+#' @keywords internal
+#' @noRd
 display_scopes <- function(scopes) {
-  if (is.null(scopes)) return(NULL)
+  if (is.null(scopes)) {
+    return(NULL)
+  }
   gsub("[?][^[:space:]]*", "?[redacted]", scopes)
 }

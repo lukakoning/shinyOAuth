@@ -164,6 +164,7 @@
     the same write twice.
   - `oauth_provider_oidc()` now joins endpoint paths with one slash.
     A missing slash could send a request to the wrong host or tenant.
+    `base_url` can no longer include a query or fragment.
   - When a client requires tokens tied to a key (DPoP) or certificate (mTLS),
     `$access_token()` now fails before fetching a token it cannot export.
     Previously, a failed call could replace the refresh token shared by
@@ -179,10 +180,12 @@
     override your choice and request a token for the wrong API.
   - `oauth_client()` now supports `client_assertion_profile = "rfc10070"`
     for providers that require the issuer as the audience for JWT client
-    authentication. Existing defaults are unchanged.
+    authentication. Existing defaults are unchanged. `check_oauth21()` and
+    the advanced security guide now point to RFC 10070 for this use.
   - shinyOAuth now requires httr2 1.2.0 or later and supports redacted headers
     in httr2 1.4.0. Printed requests hide tokens and DPoP proofs to keep
-    credentials out of logs.
+    credentials out of logs. If a header secret is no longer available,
+    the error tells you to re-create the request.
   - Form-encoded token responses and SMART launch queries now preserve
     literal quotes across supported httr2 versions.
 
