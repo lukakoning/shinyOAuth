@@ -732,126 +732,15 @@ oauth_module_server_impl <- function(
 
     ## 2.2 Session-end hooks ---------------------------------------------------
 
-    # Capture session context now while we still have it (it won't be
-    # available in onSessionEnded callback). Keep separate sync/async variants
-    # so main-thread lifecycle events are not mislabeled as async workers.
-    captured_session_end_context <- capture_shiny_session_context(
-      is_async = FALSE
+    register_module_session_end(
+      client,
+      session,
+      values,
+      lifecycle,
+      id,
+      async,
+      revoke_on_session_end
     )
-    captured_session_end_async_context <- capture_shiny_session_context(
-      is_async = TRUE
-    )
-
-    ended_targets <- NULL
-    ended_token <- NULL
-    # Always log session end, regardless of revoke_on_session_end setting
-    session[["onSessionEnded"]](function() {
-      ended_targets <<- shiny::isolate(values[["targets"]][["tokens"]])
-      ended_token <<- shiny::isolate(values[["token"]])
-      auth_operations[["session_active"]] <- FALSE
-      .advance_auth_epoch()
-
-      # Capture authentication state at session end
-      was_authenticated <- tryCatch(
-        isTRUE(shiny::isolate(values[["authenticated"]])),
-        error = function(...) FALSE
-      )
-      values[["token"]] <- NULL
-
-      # Audit: session ended (always emitted)
-      try(
-        audit_event(
-          "session_ended",
-          context = list(
-            provider = client@provider@name %||% NA_character_,
-            issuer = client@provider@issuer %||% NA_character_,
-            client_id_digest = string_digest(client@client_id),
-            was_authenticated = was_authenticated
-          ),
-          shiny_session = captured_session_end_context
-        ),
-        silent = TRUE
-      )
-    })
-
-    # Session-end revocation: revoke tokens if configured
-    if (isTRUE(revoke_on_session_end)) {
-      session[["onSessionEnded"]](function() {
-        # Capture token at session end; may be NULL if never authenticated
-        tok <- ended_token
-        if (!is.null(tok)) {
-          with_trace_id(
-            NULL,
-            with_otel_span(
-              "shinyOAuth.session.end.revoke",
-              {
-                # Audit: session ending with revocation attempt
-                try(
-                  audit_event(
-                    "session_ended_revoke",
-                    context = list(
-                      provider = client@provider@name %||% NA_character_,
-                      issuer = client@provider@issuer %||% NA_character_,
-                      client_id_digest = string_digest(client@client_id)
-                    ),
-                    shiny_session = captured_session_end_context
-                  ),
-                  silent = TRUE
-                )
-                # Best-effort revocation: async only when module async = TRUE
-                use_async_revocation <- isTRUE(async)
-                if (token_targets_configured(client)) {
-                  try(
-                    module_revoke_targets(
-                      client,
-                      tok,
-                      ended_targets,
-                      async = use_async_revocation,
-                      shiny_session = if (use_async_revocation) {
-                        captured_session_end_async_context
-                      } else {
-                        captured_session_end_context
-                      }
-                    ),
-                    silent = TRUE
-                  )
-                } else {
-                  try(revoke_token(
-                    client,
-                    tok,
-                    token_kind = "refresh",
-                    async = use_async_revocation,
-                    shiny_session = if (isTRUE(use_async_revocation)) {
-                      captured_session_end_async_context
-                    } else {
-                      captured_session_end_context
-                    }
-                  ))
-                  try(revoke_token(
-                    client,
-                    tok,
-                    token_kind = "access",
-                    async = use_async_revocation,
-                    shiny_session = if (isTRUE(use_async_revocation)) {
-                      captured_session_end_async_context
-                    } else {
-                      captured_session_end_context
-                    }
-                  ))
-                }
-              },
-              attributes = otel_client_attributes(
-                client = client,
-                module_id = id,
-                shiny_session = captured_session_end_context,
-                phase = "session.end.revoke"
-              ),
-              parent = NA
-            )
-          )
-        }
-      })
-    }
 
     ## 2.3 Browser token cookie ------------------------------------------------
 
@@ -872,111 +761,13 @@ oauth_module_server_impl <- function(
 
     ## 2.4 Authentication state ------------------------------------------------
 
-    # Redirect decisions must see a refresh failure before the observer flushes.
-    .authenticated_until <- function() {
-      tok <- values[["token"]]
-      if (
-        is.null(tok) ||
-          (!indefinite_session &&
-            (!is.null(values[["error"]]) ||
-              !is.null(values[["error_description"]])))
-      ) {
-        return(-Inf)
-      }
-      module_session_deadlines(
-        tok,
-        values[["auth_started_at"]],
-        indefinite_session,
-        reauth_after_seconds,
-        token_targets_configured(client)
-      )[["authenticated"]]
-    }
-    .is_authenticated_now <- function() {
-      as.numeric(Sys.time()) < .authenticated_until()
-    }
-
-    # Keep authenticated in sync like other values; store a plain logical
-    # Also emit audit event when authenticated state changes
-    .previous_authenticated <- FALSE
-    shiny::observe({
-      # depend on these so we recalc when any changes
-      values[["token"]]
-      values[["error"]]
-      values[["error_description"]]
-      values[["browser_token"]]
-      deadline <- .authenticated_until()
-      now <- as.numeric(Sys.time())
-      new_authenticated <- now < deadline
-      if (new_authenticated && is.finite(deadline)) {
-        shiny::invalidateLater(
-          shiny_timer_delay_ms(deadline - now, buffer_seconds = 0.05),
-          session
-        )
-      }
-
-      # Emit audit event if authenticated state changed
-      if (!identical(new_authenticated, .previous_authenticated)) {
-        # Derive reason from current state
-        reason <- if (isTRUE(new_authenticated)) {
-          "login"
-        } else if (!is.null(values[["error"]])) {
-          values[["error"]]
-        } else if (is.null(values[["token"]])) {
-          "token_cleared"
-        } else {
-          "unknown"
-        }
-
-        try(
-          audit_event(
-            "authenticated_changed",
-            context = list(
-              provider = client@provider@name %||% NA_character_,
-              issuer = client@provider@issuer %||% NA_character_,
-              client_id_digest = string_digest(client@client_id),
-              authenticated = new_authenticated,
-              previous_authenticated = .previous_authenticated,
-              reason = reason
-            )
-          ),
-          silent = TRUE
-        )
-        .previous_authenticated <<- new_authenticated
-      }
-
-      values[["authenticated"]] <- new_authenticated
-    })
-
-    # Keep token_stale consistent when the token changes directly
-    # If a fresh (non-expired) token is set, or the token is cleared,
-    # reset the stale flag to FALSE. This covers unit tests and manual
-    # flows that assign values[["token"]] without going through login/refresh
-    # helpers where we also reset the flag.
-    shiny::observeEvent(
-      values[["token"]],
-      {
-        tok <- values[["token"]]
-        # Retiring renewal alone does not make a failed refresh fresh again.
-        if (
-          !is.null(tok) &&
-            identical(tok, auth_operations[["retired_refresh_snapshot"]])
-        ) {
-          return(invisible(NULL))
-        }
-        auth_operations[["retired_refresh_snapshot"]] <- NULL
-        if (is.null(tok)) {
-          values[["token_stale"]] <- FALSE
-        } else {
-          exp <- tryCatch(tok@expires_at, error = function(...) NA_real_)
-          now <- as.numeric(Sys.time())
-          # If expiry is unknown (NA/Inf) or in the future, this token isn't stale
-          if (!is.finite(exp) || is.na(exp) || now < exp) {
-            values[["token_stale"]] <- FALSE
-          }
-        }
-      },
-      ignoreNULL = FALSE,
-      ignoreInit = FALSE
+    .is_authenticated_now <- observe_module_authentication(
+      client,
+      session,
+      values,
+      auth_operations,
+      indefinite_session,
+      reauth_after_seconds
     )
 
     ## 2.5 Authorization URL and redirection helpers ---------------------------
@@ -1080,47 +871,17 @@ oauth_module_server_impl <- function(
             # A later manual login still needs a fresh browser binding.
             browser_controller[["set"]]()
             if (!is.null(tok)) {
-              # Async revocation follows module async setting
-              use_async_revocation <- isTRUE(async)
-              if (token_targets_configured(client)) {
-                try(
-                  module_revoke_targets(
-                    client,
-                    tok,
-                    secondary,
-                    async = use_async_revocation,
-                    shiny_session = if (use_async_revocation) {
-                      logout_async_shiny_session
-                    } else {
-                      logout_shiny_session
-                    }
-                  ),
-                  silent = TRUE
-                )
-              } else {
-                try(revoke_token(
-                  client,
-                  tok,
-                  token_kind = "refresh",
-                  async = use_async_revocation,
-                  shiny_session = if (isTRUE(use_async_revocation)) {
-                    logout_async_shiny_session
-                  } else {
-                    NULL
-                  }
-                ))
-                try(revoke_token(
-                  client,
-                  tok,
-                  token_kind = "access",
-                  async = use_async_revocation,
-                  shiny_session = if (isTRUE(use_async_revocation)) {
-                    logout_async_shiny_session
-                  } else {
-                    NULL
-                  }
-                ))
-              }
+              revoke_module_session(
+                client,
+                tok,
+                secondary,
+                async,
+                if (async) {
+                  logout_async_shiny_session
+                } else if (token_targets_configured(client)) {
+                  logout_shiny_session
+                }
+              )
             }
 
             # Clear token and browser cookie, emit audit trail

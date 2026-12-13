@@ -159,3 +159,134 @@ module_session_deadlines <- function(
     }
   )
 }
+
+
+# 2 Publishing authentication state --------------------------------------------
+
+#' Publish authentication status and track stale tokens
+#'
+#' Keep the reactive status up to date at expiry boundaries. A redirect needs an
+#' immediate check even before the next reactive flush.
+#'
+#' @param client Client for the session.
+#' @param session Shiny session.
+#' @param values Reactive session state.
+#' @param auth_operations Session operation and ownership records.
+#' @param indefinite_session Whether the session can outlive token expiry.
+#' @param reauth_after_seconds Maximum login age or NULL.
+#' @return A function that checks authentication immediately.
+#' @keywords internal
+#' @noRd
+observe_module_authentication <- function(
+  client,
+  session,
+  values,
+  auth_operations,
+  indefinite_session,
+  reauth_after_seconds
+) {
+  # Redirect decisions must see a refresh failure before the observer flushes.
+  .authenticated_until <- function() {
+    tok <- values[["token"]]
+    if (
+      is.null(tok) ||
+        (!indefinite_session &&
+          (!is.null(values[["error"]]) ||
+            !is.null(values[["error_description"]])))
+    ) {
+      return(-Inf)
+    }
+    module_session_deadlines(
+      tok,
+      values[["auth_started_at"]],
+      indefinite_session,
+      reauth_after_seconds,
+      token_targets_configured(client)
+    )[["authenticated"]]
+  }
+
+  # Publish a plain logical and report changes only.
+  .previous_authenticated <- FALSE
+  shiny::observe({
+    # Retain dependencies even when a missing token short-circuits the check.
+    values[["token"]]
+    values[["error"]]
+    values[["error_description"]]
+    values[["browser_token"]]
+    deadline <- .authenticated_until()
+    now <- as.numeric(Sys.time())
+    new_authenticated <- now < deadline
+    if (new_authenticated && is.finite(deadline)) {
+      shiny::invalidateLater(
+        shiny_timer_delay_ms(deadline - now, buffer_seconds = 0.05),
+        session
+      )
+    }
+
+    # Emit audit event if authenticated state changed
+    if (!identical(new_authenticated, .previous_authenticated)) {
+      # Derive reason from current state
+      reason <- if (isTRUE(new_authenticated)) {
+        "login"
+      } else if (!is.null(values[["error"]])) {
+        values[["error"]]
+      } else if (is.null(values[["token"]])) {
+        "token_cleared"
+      } else {
+        "unknown"
+      }
+
+      try(
+        audit_event(
+          "authenticated_changed",
+          context = list(
+            provider = client@provider@name %||% NA_character_,
+            issuer = client@provider@issuer %||% NA_character_,
+            client_id_digest = string_digest(client@client_id),
+            authenticated = new_authenticated,
+            previous_authenticated = .previous_authenticated,
+            reason = reason
+          )
+        ),
+        silent = TRUE
+      )
+      .previous_authenticated <<- new_authenticated
+    }
+
+    values[["authenticated"]] <- new_authenticated
+  })
+
+  # Keep token_stale consistent when the token changes directly
+  # If a fresh (non-expired) token is set, or the token is cleared,
+  # reset the stale flag to FALSE. This covers unit tests and manual
+  # flows that assign values[["token"]] without going through login/refresh
+  # helpers where we also reset the flag.
+  shiny::observeEvent(
+    values[["token"]],
+    {
+      tok <- values[["token"]]
+      # Retiring renewal alone does not make a failed refresh fresh again.
+      if (
+        !is.null(tok) &&
+          identical(tok, auth_operations[["retired_refresh_snapshot"]])
+      ) {
+        return(invisible(NULL))
+      }
+      auth_operations[["retired_refresh_snapshot"]] <- NULL
+      if (is.null(tok)) {
+        values[["token_stale"]] <- FALSE
+      } else {
+        exp <- tryCatch(tok@expires_at, error = function(...) NA_real_)
+        now <- as.numeric(Sys.time())
+        # If expiry is unknown (NA/Inf) or in the future, this token isn't stale
+        if (!is.finite(exp) || is.na(exp) || now < exp) {
+          values[["token_stale"]] <- FALSE
+        }
+      }
+    },
+    ignoreNULL = FALSE,
+    ignoreInit = FALSE
+  )
+
+  function() as.numeric(Sys.time()) < .authenticated_until()
+}
