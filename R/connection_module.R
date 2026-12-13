@@ -11,17 +11,33 @@ module_authorization_expired <- function(
     )
 }
 
+#' Create connection references for a session
+#'
+#' Reuse a connection only while it belongs to the current login. Reads recheck
+#' the session and login lifetime.
+#'
+#' @param client Client for this login.
+#' @param values Reactive session state.
+#' @param session Shiny session that owns this login.
+#' @param lifecycle Session operations and credential transitions.
+#' @param refresh Shared refresh operation.
+#' @param async Whether to dispatch refresh work to a worker.
+#' @param session_policy Validated session lifetime and refresh settings.
+#' @return A function returning the current connection or NULL.
+#' @keywords internal
+#' @noRd
 module_connection_factory <- function(
   client,
   values,
   session,
-  operations,
-  epoch,
+  lifecycle,
   refresh,
   async,
-  indefinite_session,
-  reauth_after_seconds
+  session_policy
 ) {
+  operations <- lifecycle[["operations"]]
+  indefinite_session <- session_policy[["indefinite_session"]]
+  reauth_after_seconds <- session_policy[["reauth_after_seconds"]]
   root <- connection_session_root(session)
   present <- shiny::reactiveVal(shiny::isolate(!is.null(values[["token"]])))
   shiny::observe(
@@ -33,7 +49,7 @@ module_connection_factory <- function(
   reference <- NULL
   reference_epoch <- NULL
   function() {
-    epoch()
+    lifecycle[["epoch"]]()
     present()
     if (
       !isTRUE(operations[["session_active"]]) ||
@@ -54,7 +70,7 @@ module_connection_factory <- function(
     }
     id <- random_urlsafe(32L)
     resolve <- function() {
-      epoch()
+      lifecycle[["epoch"]]()
       if (
         !isTRUE(operations[["session_active"]]) ||
           !identical(operations[["epoch"]], generation) ||
@@ -91,7 +107,7 @@ module_connection_factory <- function(
       client,
       resolve,
       is_current = function() {
-        epoch()
+        lifecycle[["epoch"]]()
         isTRUE(operations[["session_active"]]) &&
           identical(operations[["epoch"]], generation)
       },
@@ -146,18 +162,29 @@ module_connection_factory <- function(
   }
 }
 
-# The proactive observer and connection methods share this owner/commit path.
-# HTTP executes once; only the originating Shiny session can install its result.
+#' Coordinate refreshes for one login
+#'
+#' The proactive timer and connection methods share a pending request. Only the
+#' originating session may install the result.
+#'
+#' @param client Client for this login.
+#' @param values Reactive session state.
+#' @param lifecycle Session operations and credential transitions.
+#' @param session_policy Validated session lifetime and refresh settings.
+#' @return A function that refreshes the current credentials.
+#' @keywords internal
+#' @noRd
 module_refresh_controller <- function(
   client,
   values,
-  operations,
-  hooks,
-  indefinite_session,
-  auto_redirect,
-  refresh_lead_seconds,
-  reauth_after_seconds = NULL
+  lifecycle,
+  session_policy
 ) {
+  operations <- lifecycle[["operations"]]
+  indefinite_session <- session_policy[["indefinite_session"]]
+  auto_redirect <- session_policy[["auto_redirect"]]
+  refresh_lead_seconds <- session_policy[["refresh_lead_seconds"]]
+  reauth_after_seconds <- session_policy[["reauth_after_seconds"]]
   pending <- NULL
   pending_target <- NULL
   pending_scopes <- NULL
@@ -288,7 +315,7 @@ module_refresh_controller <- function(
     } else {
       Inf
     }
-    operation <- hooks[["begin"]]("refresh", source_token = primary)
+    operation <- lifecycle[["begin"]]("refresh", source_token = primary)
     if (is.null(target)) {
       operations[["last_authorized_scope_narrowed"]] <- narrowed
       operations[["last_authorized_scopes"]] <- authorization_retained_scopes(
@@ -312,8 +339,8 @@ module_refresh_controller <- function(
       NULL
     }
     fail <- function(error) {
-      if (!isTRUE(hooks[["can_apply"]](operation, "refresh"))) {
-        hooks[["finish"]](operation, "refresh")
+      if (!isTRUE(lifecycle[["can_apply"]](operation, "refresh"))) {
+        lifecycle[["finish"]](operation, "refresh")
         connection_access_error("authorization_unavailable")
       }
       failure_count <- 1L +
@@ -335,14 +362,14 @@ module_refresh_controller <- function(
         now + proactive_refresh_failure_delay(failure_count, retry_after),
         failure_count
       )
-      keep_targets <- hooks[["fail_refresh"]](
+      keep_targets <- lifecycle[["fail_refresh"]](
         error,
         target,
         async,
         indefinite_session,
         reauth_after_seconds
       )
-      hooks[["finish"]](operation, "refresh")
+      lifecycle[["finish"]](operation, "refresh")
       try(
         audit_event(
           if (indefinite_session || keep_targets) {
@@ -398,14 +425,14 @@ module_refresh_controller <- function(
         indefinite_session,
         reauth_after_seconds
       )
-      current <- isTRUE(hooks[["can_apply"]](operation, "refresh"))
+      current <- isTRUE(lifecycle[["can_apply"]](operation, "refresh"))
       late <- as.numeric(Sys.time()) >= deadline
       if (!current || expired || late) {
-        hooks[["finish"]](operation, "refresh")
+        lifecycle[["finish"]](operation, "refresh")
         if (current && !expired && late) {
-          hooks[["expire"]](primary)
+          lifecycle[["expire"]](primary)
         }
-        hooks[["discard"]](
+        lifecycle[["discard"]](
           fresh,
           shiny_session = captured,
           operation_epoch = operation[["epoch"]],
@@ -422,7 +449,7 @@ module_refresh_controller <- function(
           # the provider has already issued new credentials. Retained indefinite
           # sessions must not revoke their shared grant through this cleanup.
           if (!accepted && is.null(values[["token"]])) {
-            hooks[["discard"]](
+            lifecycle[["discard"]](
               fresh,
               shiny_session = captured,
               operation_epoch = operation[["epoch"]],
@@ -457,7 +484,7 @@ module_refresh_controller <- function(
           error = fail
         )
       }
-      hooks[["accept_refresh"]](
+      lifecycle[["accept_refresh"]](
         fresh,
         committed,
         target,
@@ -478,7 +505,7 @@ module_refresh_controller <- function(
       )
       narrowed <<- !is.null(scope_request)
       narrowed_epoch <<- operation[["epoch"]]
-      hooks[["finish"]](operation, "refresh")
+      lifecycle[["finish"]](operation, "refresh")
       TRUE
     }
     result <- tryCatch(
@@ -503,15 +530,29 @@ module_refresh_controller <- function(
   refresh
 }
 
+#' Schedule proactive refreshes
+#'
+#' Wake before the access token expires and respect the current retry deadline.
+#'
+#' @param values Reactive session state.
+#' @param session Shiny session that owns this login.
+#' @param refresh Shared refresh operation.
+#' @param operations Current session operations and pacing state.
+#' @param async Whether to dispatch refresh work to a worker.
+#' @param session_policy Validated session lifetime and refresh settings.
+#' @return A Shiny observer.
+#' @keywords internal
+#' @noRd
 module_proactive_refresh <- function(
   values,
   session,
   refresh,
   operations,
   async,
-  lead,
-  interval
+  session_policy
 ) {
+  lead <- session_policy[["refresh_lead_seconds"]]
+  interval <- session_policy[["refresh_check_interval"]]
   shiny::observe({
     token <- values[["token"]]
     wake <- interval

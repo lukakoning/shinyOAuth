@@ -9,11 +9,7 @@
 #' @param session The Shiny module session.
 #' @param values Reactive login state.
 #' @param expire Retire a token or require a new interactive login.
-#' @param indefinite_session Whether to retain an expired authorization.
-#' @param reauth_after_seconds Maximum authentication age or NULL.
-#' @param refresh_lead_seconds Lead time for a pending refresh.
-#' @param refresh_check_interval Maximum interval between checks in
-#'   milliseconds.
+#' @param session_policy Validated session lifetime and refresh settings.
 #' @return The Shiny observer.
 #' @keywords internal
 #' @noRd
@@ -22,11 +18,12 @@ observe_module_expiry <- function(
   session,
   values,
   expire,
-  indefinite_session,
-  reauth_after_seconds,
-  refresh_lead_seconds,
-  refresh_check_interval
+  session_policy
 ) {
+  indefinite_session <- session_policy[["indefinite_session"]]
+  reauth_after_seconds <- session_policy[["reauth_after_seconds"]]
+  refresh_lead_seconds <- session_policy[["refresh_lead_seconds"]]
+  refresh_check_interval <- session_policy[["refresh_check_interval"]]
   shiny::observe({
     tok <- values[["token"]]
     wake_ms <- refresh_check_interval
@@ -172,8 +169,7 @@ module_session_deadlines <- function(
 #' @param session Shiny session.
 #' @param values Reactive session state.
 #' @param auth_operations Session operation and ownership records.
-#' @param indefinite_session Whether the session can outlive token expiry.
-#' @param reauth_after_seconds Maximum login age or NULL.
+#' @param session_policy Validated session lifetime and refresh settings.
 #' @return A function that checks authentication immediately.
 #' @keywords internal
 #' @noRd
@@ -182,9 +178,10 @@ observe_module_authentication <- function(
   session,
   values,
   auth_operations,
-  indefinite_session,
-  reauth_after_seconds
+  session_policy
 ) {
+  indefinite_session <- session_policy[["indefinite_session"]]
+  reauth_after_seconds <- session_policy[["reauth_after_seconds"]]
   # Redirect decisions must see a refresh failure before the observer flushes.
   authenticated_until <- function() {
     tok <- values[["token"]]

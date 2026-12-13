@@ -520,8 +520,7 @@ start_login_module <- function(
       session,
       values,
       auth_operations,
-      session_policy[["indefinite_session"]],
-      session_policy[["reauth_after_seconds"]]
+      session_policy
     )
 
     ## 2.5 Authorization URL and redirection helpers ---------------------------
@@ -777,24 +776,18 @@ start_login_module <- function(
     refresh_current_token <- module_refresh_controller(
       client,
       values,
-      auth_operations,
-      hooks = lifecycle,
-      indefinite_session = session_policy[["indefinite_session"]],
-      auto_redirect = session_policy[["auto_redirect"]],
-      refresh_lead_seconds = session_policy[["refresh_lead_seconds"]],
-      reauth_after_seconds = session_policy[["reauth_after_seconds"]]
+      lifecycle,
+      session_policy
     )
     if (is.null(manager_hooks)) {
       values[["connection"]] <- module_connection_factory(
         client,
         values,
         session,
-        auth_operations,
-        lifecycle[["epoch"]],
+        lifecycle,
         refresh_current_token,
         async,
-        session_policy[["indefinite_session"]],
-        session_policy[["reauth_after_seconds"]]
+        session_policy
       )
     }
     if (isTRUE(session_policy[["refresh_proactively"]])) {
@@ -804,8 +797,7 @@ start_login_module <- function(
         refresh_current_token,
         auth_operations,
         async,
-        session_policy[["refresh_lead_seconds"]],
-        session_policy[["refresh_check_interval"]]
+        session_policy
       )
     }
 
@@ -816,10 +808,7 @@ start_login_module <- function(
       session,
       values,
       lifecycle[["expire"]],
-      session_policy[["indefinite_session"]],
-      session_policy[["reauth_after_seconds"]],
-      session_policy[["refresh_lead_seconds"]],
-      session_policy[["refresh_check_interval"]]
+      session_policy
     )
 
     ## 2.9 Return reactive values ----------------------------------------------
