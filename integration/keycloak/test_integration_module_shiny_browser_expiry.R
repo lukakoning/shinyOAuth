@@ -114,9 +114,9 @@ testthat::test_that("authenticated flips FALSE after reauth_after_seconds in rea
     ))
   }
 
-  provider <- shinyOAuth::oauth_provider_keycloak(
-    base_url = "http://localhost:8080",
-    realm = "shinyoauth"
+  provider <- make_provider_for_issuer(
+    name = "keycloak-shinyoauth",
+    use_par = TRUE
   )
 
   admin_token <- keycloak_admin_token()
@@ -311,9 +311,9 @@ testthat::test_that("authenticated flips FALSE after actual token expiry (short-
     ))
   }
 
-  provider <- shinyOAuth::oauth_provider_keycloak(
-    base_url = "http://localhost:8080",
-    realm = "shinyoauth"
+  provider <- make_provider_for_issuer(
+    name = "keycloak-shinyoauth",
+    use_par = TRUE
   )
 
   # Use the short-lived token client (5-second access tokens)

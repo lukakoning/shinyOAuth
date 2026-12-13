@@ -214,9 +214,9 @@ testthat::test_that("separate app deployments reject swapped callbacks and retai
     ))
   }
 
-  provider <- shinyOAuth::oauth_provider_keycloak(
-    base_url = "http://localhost:8080",
-    realm = "shinyoauth"
+  provider <- make_provider_for_issuer(
+    name = "keycloak-shinyoauth",
+    use_par = TRUE
   )
   client_a <- shinyOAuth::oauth_client(
     provider = provider,

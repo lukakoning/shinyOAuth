@@ -3,11 +3,7 @@
 testthat::test_that("Keycloak binds codes to clients independently of PKCE", {
   skip_common()
   local_test_options()
-  provider <- shinyOAuth::oauth_provider_keycloak(
-    base_url = "http://localhost:8080",
-    realm = "shinyoauth"
-  )
-  provider@par_url <- NA_character_
+  provider <- make_provider_for_issuer(name = "keycloak-shinyoauth")
   client <- make_public_client(provider)
   admin <- keycloak_admin_token()
   peer_id <- keycloak_temp_client_id("shiny-cross-client")

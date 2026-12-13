@@ -81,9 +81,9 @@ testthat::test_that("browser callback with tampered cookie is rejected", {
     ))
   }
 
-  provider <- shinyOAuth::oauth_provider_keycloak(
-    base_url = "http://localhost:8080",
-    realm = "shinyoauth"
+  provider <- make_provider_for_issuer(
+    name = "keycloak-shinyoauth",
+    use_par = TRUE
   )
   client <- shinyOAuth::oauth_client(
     provider = provider,
