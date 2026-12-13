@@ -326,62 +326,7 @@ enforce_token_introspection_subject <- function(
 }
 
 
-# 2 Resolve the UserInfo subject -----------------------------------------------
-
-#' Resolve the authenticated subject from a userinfo payload
-#'
-#' Uses the provider's `userinfo_id_selector` when configured, falling back to
-#' `userinfo[["sub"]]` only when no selector is configured. Used by login auditing
-#' and token-introspection subject checks.
-#'
-#' @param oauth_client [OAuthClient] carrying the provider selector.
-#' @param userinfo Userinfo payload list.
-#' @return Scalar character subject, or `NA_character_` when unavailable.
-#' @keywords internal
-#' @noRd
-resolve_userinfo_subject <- function(oauth_client, userinfo) {
-  S7::check_is_S7(oauth_client, class = OAuthClient)
-
-  if (!is.list(userinfo) || length(userinfo) == 0L) {
-    return(NA_character_)
-  }
-
-  selector <- oauth_client@provider@userinfo_id_selector
-  if (is.function(selector)) {
-    subject <- try(selector(userinfo), silent = TRUE)
-    if (
-      inherits(subject, "try-error") ||
-        is.null(subject) ||
-        length(subject) != 1L
-    ) {
-      return(NA_character_)
-    }
-
-    if (!is.character(subject)) {
-      subject <- try(as.character(subject), silent = TRUE)
-      if (inherits(subject, "try-error") || length(subject) != 1L) {
-        return(NA_character_)
-      }
-    }
-
-    subject <- subject[[1]]
-    if (is_valid_string(subject)) {
-      return(subject)
-    }
-
-    return(NA_character_)
-  }
-
-  subject <- userinfo[["sub"]] %||% NA_character_
-  if (!is_valid_string(subject)) {
-    return(NA_character_)
-  }
-
-  as.character(subject)[[1]]
-}
-
-
-# 3 Normalize the active flag --------------------------------------------------
+# 2 Normalize the active flag --------------------------------------------------
 
 #' Internal: normalize an RFC 7662 active field
 #'
@@ -399,7 +344,7 @@ coerce_introspection_active <- function(x) {
 }
 
 
-# 4 Validate a refresh against introspection -----------------------------------
+# 3 Validate a refresh against introspection -----------------------------------
 
 #' Apply introspection to a candidate refresh
 #'

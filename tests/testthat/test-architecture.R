@@ -3,7 +3,7 @@ test_that("protocol and validation code stay independent of Shiny controllers", 
   skip_if_not(dir.exists(root), "Package R sources are unavailable")
   layers <- list.files(
     root,
-    pattern = "^(authorization|callback|client|oauth21|token|validation)__|^utils__(jwt|jwks)",
+    pattern = "^(authorization|callback|client|oauth21|token|userinfo|validation)__|^utils__(jwt|jwks)",
     full.names = TRUE
   )
   controllers <- list.files(
