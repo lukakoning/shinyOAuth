@@ -77,8 +77,8 @@ dispatch_module_callback <- function(
         .transaction_context = transaction_context
       ))
     }
-    # Use namespace-qualified calls to avoid passing function closures to mirai
-    # (functions carry their enclosing environments, causing serialization overhead)
+    # Resolve package functions in the worker to avoid serializing closures.
+    # Convert the mirai handle to the same promise type returned by future.
     async_dispatch(
       expr = quote({
         .ns <- asNamespace("shinyOAuth")
@@ -138,7 +138,8 @@ dispatch_module_callback <- function(
           phase = "callback.worker"
         )
       )
-    )
+    ) |>
+      promises::as.promise()
   })
 }
 

@@ -165,6 +165,7 @@ test_that("async login failure surfaces error and keeps authenticated FALSE", {
         timeout = 15
       )
 
+      expect_true(values[["last_login_async_used"]])
       expect_identical(values[["error"]], "token_exchange_error")
       expect_match(
         values[["error_description"]] %||% "",
