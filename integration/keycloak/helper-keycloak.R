@@ -1300,6 +1300,14 @@ make_provider_for_issuer <- function(
     jarm_tolerate_duplicate_top_level_iss = jarm_tolerate_duplicate_top_level_iss,
     ...
   )
+  # The test realm registers public PKCE clients in realm-shinyoauth.json.
+  # Keycloak omits their "none" method from its discovery document. Add only
+  # that known registration to the local fixture, preserving the other methods.
+  if (identical(issuer, get_issuer())) {
+    auth <- prov@endpoint_auth_metadata
+    auth[["token"]][["methods"]] <- union(auth[["token"]][["methods"]], "none")
+    prov@endpoint_auth_metadata <- auth
+  }
   if (!isTRUE(use_par)) {
     prov@par_url <- NA_character_
   }
