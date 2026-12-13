@@ -40,20 +40,23 @@ otel_e2e("issuer URLs share the privacy policy across hooks, logs, and spans", {
       events[[length(events) + 1L]] <<- event
     }
   )
-  record <- otelsdk::with_otel_record({
-    with_otel_span(
-      "issuer-privacy",
-      {
-        audit_event("userinfo", context = list(issuer = cli@provider@issuer))
-        otel_set_span_attributes(
-          attributes = list(
-            oauth.callback.issuer = cli@provider@issuer
+  record <- otelsdk::with_otel_record(
+    {
+      with_otel_span(
+        "issuer-privacy",
+        {
+          audit_event("userinfo", context = list(issuer = cli@provider@issuer))
+          otel_set_span_attributes(
+            attributes = list(
+              oauth.callback.issuer = cli@provider@issuer
+            )
           )
-        )
-      },
-      attributes = otel_client_attributes(cli)
-    )
-  }, what = "traces")
+        },
+        attributes = otel_client_attributes(cli)
+      )
+    },
+    what = "traces"
+  )
   attrs <- record[["traces"]][["issuer-privacy"]][["attributes"]]
   expect_identical(attrs[["oauth.provider.issuer"]], "https://example.com/")
   expect_identical(attrs[["oauth.callback.issuer"]], "https://example.com/")
@@ -1011,22 +1014,25 @@ otel_e2e("get_userinfo sync exports filtered audit logs correlated with span", {
   get("otel_clean_cache", envir = asNamespace("otel"))()
   withr::defer(reset_test_otel_cache())
 
-  r <- otelsdk::with_otel_record({
-    with_mocked_bindings(
-      req_with_retry = function(req, ...) {
-        httr2::response(
-          url = "https://example.com/userinfo",
-          status = 200,
-          headers = list("content-type" = "application/json"),
-          body = charToRaw('{"sub":"user-123","name":"Ada"}')
-        )
-      },
-      .package = "shinyOAuth",
-      {
-        shinyOAuth::get_userinfo(cli, token = "access-secret-token")
-      }
-    )
-  }, what = "traces")
+  r <- otelsdk::with_otel_record(
+    {
+      with_mocked_bindings(
+        req_with_retry = function(req, ...) {
+          httr2::response(
+            url = "https://example.com/userinfo",
+            status = 200,
+            headers = list("content-type" = "application/json"),
+            body = charToRaw('{"sub":"user-123","name":"Ada"}')
+          )
+        },
+        .package = "shinyOAuth",
+        {
+          shinyOAuth::get_userinfo(cli, token = "access-secret-token")
+        }
+      )
+    },
+    what = "traces"
+  )
 
   userinfo_span <- r[["traces"]][["shinyOAuth.userinfo"]]
   expect_false(is.null(userinfo_span))
