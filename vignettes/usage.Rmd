@@ -324,6 +324,12 @@ not provide that guarantee. Use [custom_cache()](https://lukakoning.github.io/sh
 backend. Both GET and POST callback bridges need atomic `take` and
 `set_if_absent` with expiry. See the same contract for hosted Request Objects.
 
+For shared callback storage, also consider `take_if_equal`. This operation
+removes a response only if its encrypted value still matches the one the
+worker read. If a slot is reused between those steps, the new response stays
+available to its owner. Without this operation, the worker can only try to
+restore the new response while the slot is empty.
+
 ## Local Keycloak development
 
 For a local Keycloak server using HTTP, opt in before creating the provider:

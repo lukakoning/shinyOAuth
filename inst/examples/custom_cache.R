@@ -27,6 +27,15 @@ my_cache <- custom_cache(
     backing[["remove"]](key)
     entry[["value"]]
   },
+  # For multiple workers, use one conditional delete in the shared backend.
+  take_if_equal = function(key, expected, missing = NULL) {
+    entry <- read_entry(key)
+    if (is.null(entry) || !identical(entry[["value"]], expected)) {
+      return(missing)
+    }
+    backing[["remove"]](key)
+    entry[["value"]]
+  },
   set_if_absent = function(key, value, ttl = NULL) {
     if (!is.null(read_entry(key))) return(FALSE)
     write_entry(key, value, ttl)
