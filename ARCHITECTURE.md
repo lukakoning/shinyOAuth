@@ -48,15 +48,25 @@ through intermediate helpers separately.
 
 ## Following a login
 
-1. The module prepares an authorization request for a browser binding. The
-   connection manager can attach a bounded snapshot of the owner and grant
-   being replaced. The state store owns the single-use transaction.
-2. On return, the HTTP bridge or module routes the response. A signed response
-   needs verification before the code or error is trusted. The direct callback
-   API also checks its inputs because it can run without the module.
-3. Before dispatching work, the main process checks the browser binding,
-   validates managed ownership and consumes state. A worker gets only the
-   prepared data and a worker-safe client. A local fallback reuses that data.
+`oauth_module_server()` collects the app's session policy.
+`oauth_connections_server()` supplies the manager's hooks instead. Both call
+[`start_login_module()`](R/oauth_module_server.R). Within the session, use
+the lifecycle and login controllers directly. For example, the module and
+its tests both call `lifecycle[["begin"]]` to start an operation.
+
+1. `prepare_call()`, `prepare_authorization_request()` and the Shiny login
+   controller use [`start_authorization()`](R/methods__login.R). It binds
+   single-use state to the browser. A manager can attach a bounded snapshot
+   of the owner and grant being replaced, then register the transaction
+   before a worker builds the request.
+2. [`handle_callback()`](R/methods__login.R) checks direct inputs and the
+   issuer. Shiny routes callbacks through the HTTP bridge or module and
+   verifies signed responses before trusting the code or error.
+3. Both paths use [`complete_authorization()`](R/callback__validation.R).
+   Before dispatching work, the main process checks the browser binding,
+   validates managed ownership and consumes state. A worker or local fallback
+   can reuse that record. The public function accepts only the callback
+   inputs, so callers cannot supply a previously consumed record.
 4. The owner checks that the operation still applies before installing a
    result. A late response cannot restore a session after logout or overwrite
    a replacement login. Failed exchanges clear only the binding they consumed.
@@ -82,7 +92,13 @@ expiry deadlines and retry timing. Retained connections use the manager's
 owner, credential reservations and revision-checked store operations. Both
 controllers validate scope and target choices before claiming a refresh.
 Keep the caller's explicit request separate from permissions inferred for an
-automatic refresh. Forward only a validated request to `coordinate_refresh()`.
+automatic refresh.
+
+[`coordinate_refresh()`](R/methods__token.R) reserves a refresh credential.
+Concurrent callers can share a pending promise only when the token, client
+and policy match. [`exchange_refresh_token()`](R/token__refresh.R) handles
+the grant and validates the result. A worker runs the exchange directly so
+it can finish the operation without acquiring a second reservation.
 
 Code exchange and refresh use `send_token_request()` for client authentication,
 headers, transport and the HTTP span. Each grant builds its own parameters
