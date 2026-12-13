@@ -276,16 +276,7 @@ test_that("introspect_elements can require sub match from a validated id_token",
         id_token = idt
       )
     },
-    validate_id_token = function(
-      client,
-      id_token,
-      expected_nonce = NULL,
-      expected_sub = NULL,
-      expected_access_token = NULL,
-      max_age = NULL
-    ) {
-      invisible(list(sub = "u1", iss = client@provider@issuer))
-    },
+    validate_id_token = mock_verified_id_token,
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),
@@ -318,16 +309,7 @@ test_that("introspect_elements can require sub match from a validated id_token",
         id_token = idt
       )
     },
-    validate_id_token = function(
-      client,
-      id_token,
-      expected_nonce = NULL,
-      expected_sub = NULL,
-      expected_access_token = NULL,
-      max_age = NULL
-    ) {
-      invisible(list(sub = "u1", iss = client@provider@issuer))
-    },
+    validate_id_token = mock_verified_id_token,
     req_with_retry = function(req, ...) {
       httr2::response(
         url = as.character(req[["url"]]),

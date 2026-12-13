@@ -704,9 +704,7 @@ test_that("claims_validation = 'strict' errors during handle_callback for missin
 
   expect_error(
     with_mocked_bindings(
-      validate_id_token = function(...) {
-        invisible(TRUE)
-      },
+      validate_id_token = mock_verified_id_token,
       swap_code_for_token_set = function(client, code, code_verifier, ...) {
         list(
           access_token = "t",
@@ -770,9 +768,7 @@ test_that("claims_validation = 'strict' errors during handle_callback for mismat
 
   expect_error(
     with_mocked_bindings(
-      validate_id_token = function(...) {
-        invisible(TRUE)
-      },
+      validate_id_token = mock_verified_id_token,
       swap_code_for_token_set = function(client, code, code_verifier, ...) {
         list(
           access_token = "t",

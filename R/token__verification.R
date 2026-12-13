@@ -338,7 +338,7 @@ verify_token_set <- function(
         } else {
           requested_max_age
         }
-        id_token_validation_result <- validate_id_token(
+        id_payload <- validate_id_token(
           client,
           id_token,
           expected_nonce = nonce,
@@ -347,32 +347,15 @@ verify_token_set <- function(
           max_age = validation_max_age
         )
 
-        # If validate_id_token() returned explicit metadata that signature
-        # verification was skipped (for example via skip_id_sig in test mode),
-        # do not mark the token as cryptographically validated.
-        id_token_validated <- !identical(
-          attr(id_token_validation_result, "signature_verified", exact = TRUE),
-          FALSE
+        id_token_validated <- isTRUE(
+          attr(id_payload, "signature_verified", exact = TRUE)
         )
 
-        # OIDC Core 12.2: during refresh, verify iss and aud match the original
-        # ID token's actual values (not just the provider config). validate_id_token()
-        # already checks iss == provider@issuer and client_id %in% aud, but 12.2
-        # additionally requires exact match against the original token's claims.
-        # Parse the new token payload directly (rather than depending on the return
-        # value of validate_id_token) so the check is robust regardless of mocking.
+        # OIDC Core 12.2 also requires the refreshed claims to match
+        # the original login, even if both tokens pass provider checks.
         if (isTRUE(is_refresh) && !is.null(original_payload)) {
-          new_payload_for_refresh <- tryCatch(
-            parse_jwt_payload(id_token),
-            error = function(e) NULL
-          )
-          if (is.null(new_payload_for_refresh)) {
-            err_id_token(
-              "Cannot parse refreshed ID token to verify continuity claims (OIDC 12.2)"
-            )
-          }
           compare_refresh_id_token_continuity(
-            new_payload_for_refresh,
+            id_payload,
             original_payload,
             request_started_at = refresh_request_started_at,
             leeway = client@provider@leeway
@@ -396,13 +379,6 @@ verify_token_set <- function(
         )
       }
       if (isTRUE(id_token_present) && isTRUE(id_token_validated)) {
-        # Keep authenticated provider normalization for claim-value policy.
-        # The fallback supports legacy validators returning only a success flag.
-        id_payload <- if (is.list(id_token_validation_result)) {
-          id_token_validation_result
-        } else {
-          parse_jwt_payload(token_set[["id_token"]])
-        }
         if (
           !isTRUE(is_refresh) &&
             !is_valid_string(nonce) &&
@@ -413,9 +389,7 @@ verify_token_set <- function(
             context = list(claim = "nonce")
           )
         }
-        if (!is.null(id_payload)) {
-          validate_essential_claims(client, id_payload, "id_token")
-        }
+        validate_essential_claims(client, id_payload, "id_token")
       }
 
       # Validate acr claim against required_acr_values (OIDC Core Sections 2 and 3.1.2.1) ----
@@ -437,16 +411,7 @@ verify_token_set <- function(
           isTRUE(id_token_present) &&
           isTRUE(id_token_validated)
       ) {
-        acr_payload <- tryCatch(
-          parse_jwt_payload(token_set[["id_token"]]),
-          error = function(e) NULL
-        )
-        if (is.null(acr_payload)) {
-          err_id_token(
-            "Cannot parse ID token to verify acr claim"
-          )
-        }
-        acr_value <- acr_payload[["acr"]]
+        acr_value <- id_payload[["acr"]]
         if (is.null(acr_value) || !is_valid_string(acr_value)) {
           err_claim_validation(
             "ID token missing required acr claim (OIDC Core Section 2)",

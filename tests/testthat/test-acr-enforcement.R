@@ -281,16 +281,7 @@ test_that("verify_token_set: passes when acr matches allowlist", {
   )
 
   result <- with_mocked_bindings(
-    validate_id_token = function(
-      client,
-      id_token,
-      expected_nonce = NULL,
-      expected_sub = NULL,
-      expected_access_token = NULL,
-      max_age = NULL
-    ) {
-      invisible(list(sub = "user123"))
-    },
+    validate_id_token = mock_verified_id_token,
     .package = "shinyOAuth",
     {
       shinyOAuth:::verify_token_set(
@@ -329,16 +320,7 @@ test_that("verify_token_set: errors when acr claim is missing", {
 
   err <- tryCatch(
     with_mocked_bindings(
-      validate_id_token = function(
-        client,
-        id_token,
-        expected_nonce = NULL,
-        expected_sub = NULL,
-        expected_access_token = NULL,
-        max_age = NULL
-      ) {
-        invisible(list(sub = "user123"))
-      },
+      validate_id_token = mock_verified_id_token,
       .package = "shinyOAuth",
       {
         shinyOAuth:::verify_token_set(
@@ -384,16 +366,7 @@ test_that("verify_token_set: errors when acr claim not in allowlist", {
 
   err <- tryCatch(
     with_mocked_bindings(
-      validate_id_token = function(
-        client,
-        id_token,
-        expected_nonce = NULL,
-        expected_sub = NULL,
-        expected_access_token = NULL,
-        max_age = NULL
-      ) {
-        invisible(list(sub = "user123"))
-      },
+      validate_id_token = mock_verified_id_token,
       .package = "shinyOAuth",
       {
         shinyOAuth:::verify_token_set(
@@ -434,16 +407,7 @@ test_that("verify_token_set: no acr enforcement when required_acr_values is empt
   )
 
   result <- with_mocked_bindings(
-    validate_id_token = function(
-      client,
-      id_token,
-      expected_nonce = NULL,
-      expected_sub = NULL,
-      expected_access_token = NULL,
-      max_age = NULL
-    ) {
-      invisible(list(sub = "user123"))
-    },
+    validate_id_token = mock_verified_id_token,
     .package = "shinyOAuth",
     {
       shinyOAuth:::verify_token_set(
@@ -493,16 +457,7 @@ test_that("verify_token_set: acr enforcement on refresh with new ID token", {
 
   err <- tryCatch(
     with_mocked_bindings(
-      validate_id_token = function(
-        client,
-        id_token,
-        expected_nonce = NULL,
-        expected_sub = NULL,
-        expected_access_token = NULL,
-        max_age = NULL
-      ) {
-        invisible(list(sub = "user123"))
-      },
+      validate_id_token = mock_verified_id_token,
       .package = "shinyOAuth",
       {
         shinyOAuth:::verify_token_set(
@@ -538,7 +493,7 @@ test_that("verify_token_set: acr enforcement skipped on refresh without new ID t
   )
 
   result <- with_mocked_bindings(
-    validate_id_token = function(...) invisible(NULL),
+    validate_id_token = function(...) fail("No ID token was returned"),
     .package = "shinyOAuth",
     {
       shinyOAuth:::verify_token_set(
@@ -579,16 +534,7 @@ test_that("verify_token_set: acr with single value works", {
   )
 
   result <- with_mocked_bindings(
-    validate_id_token = function(
-      client,
-      id_token,
-      expected_nonce = NULL,
-      expected_sub = NULL,
-      expected_access_token = NULL,
-      max_age = NULL
-    ) {
-      invisible(list(sub = "user123"))
-    },
+    validate_id_token = mock_verified_id_token,
     .package = "shinyOAuth",
     {
       shinyOAuth:::verify_token_set(

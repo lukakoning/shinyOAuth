@@ -27,7 +27,8 @@
 #'   contains an `auth_time` claim and that the elapsed time since authentication
 #'   does not exceed `max_age + leeway` (OIDC Core section 3.1.2.1 / section 2).
 #'
-#' @return Invisibly returns the validated ID-token claims list.
+#' @return The claims list, invisibly. Its logical `signature_verified`
+#'   attribute records whether the signature was checked.
 #' @keywords internal
 #' @noRd
 validate_id_token <- function(

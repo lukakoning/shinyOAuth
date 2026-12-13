@@ -68,7 +68,7 @@ test_that("login retrieves UserInfo after validating the ID token", {
       max_age = NULL
     ) {
       call_order <<- c(call_order, "validate_id_token")
-      invisible(list(sub = "user123", iss = "https://test.example.com"))
+      mock_verified_id_token(client, id_token)
     },
     get_userinfo = function(...) {
       call_order <<- c(call_order, "get_userinfo")
@@ -152,16 +152,7 @@ test_that("handle_callback binds userinfo to a nonce-validated id_token even whe
         scope = "openid profile"
       )
     },
-    validate_id_token = function(
-      client,
-      id_token,
-      expected_nonce = NULL,
-      expected_sub = NULL,
-      expected_access_token = NULL,
-      max_age = NULL
-    ) {
-      invisible(list(sub = "user123", iss = "https://test.example.com"))
-    },
+    validate_id_token = mock_verified_id_token,
     get_userinfo = function(...) {
       list(sub = "user123", name = "Test User")
     },
@@ -380,16 +371,7 @@ test_that("verify_token_set: initial login does not call userinfo match (no user
 
   # Mock validate_id_token to avoid JWKS fetch, and verify match is not called
   result <- with_mocked_bindings(
-    validate_id_token = function(
-      client,
-      id_token,
-      expected_nonce = NULL,
-      expected_sub = NULL,
-      expected_access_token = NULL,
-      max_age = NULL
-    ) {
-      invisible(list(sub = "user123"))
-    },
+    validate_id_token = mock_verified_id_token,
     verify_userinfo_id_token_subject_match = function(
       client,
       userinfo,
@@ -471,16 +453,7 @@ test_that("verify_token_set: refresh with both userinfo and id_token calls match
   match_called <- FALSE
 
   result <- with_mocked_bindings(
-    validate_id_token = function(
-      client,
-      id_token,
-      expected_nonce = NULL,
-      expected_sub = NULL,
-      expected_access_token = NULL,
-      max_age = NULL
-    ) {
-      invisible(list(sub = "user123"))
-    },
+    validate_id_token = mock_verified_id_token,
     verify_userinfo_id_token_subject_match = function(
       client,
       userinfo,
@@ -561,16 +534,7 @@ test_that("verify_token_set: refresh without userinfo skips match", {
   match_called <- FALSE
 
   result <- with_mocked_bindings(
-    validate_id_token = function(
-      client,
-      id_token,
-      expected_nonce = NULL,
-      expected_sub = NULL,
-      expected_access_token = NULL,
-      max_age = NULL
-    ) {
-      invisible(list(sub = "user123"))
-    },
+    validate_id_token = mock_verified_id_token,
     verify_userinfo_id_token_subject_match = function(
       client,
       userinfo,
@@ -711,16 +675,7 @@ test_that("handle_callback: userinfo/id_token match IS performed after userinfo 
         scope = "openid profile"
       )
     },
-    validate_id_token = function(
-      client,
-      id_token,
-      expected_nonce = NULL,
-      expected_sub = NULL,
-      expected_access_token = NULL,
-      max_age = NULL
-    ) {
-      invisible(list(sub = "user123", iss = "https://test.example.com"))
-    },
+    validate_id_token = mock_verified_id_token,
     get_userinfo = function(...) {
       list(sub = "user123", name = "Test User")
     },
@@ -815,17 +770,7 @@ test_that("handle_callback: userinfo/id_token mismatch aborts login", {
           scope = "openid profile"
         )
       },
-      validate_id_token = function(
-        client,
-        id_token,
-        expected_nonce = NULL,
-        expected_sub = NULL,
-        expected_access_token = NULL,
-        max_age = NULL
-      ) {
-        # ID token says sub = "user123"
-        invisible(list(sub = "user123", iss = "https://test.example.com"))
-      },
+      validate_id_token = mock_verified_id_token,
       get_userinfo = function(...) {
         # Userinfo says sub = "different-user" - MISMATCH!
         list(sub = "different-user", name = "Imposter")

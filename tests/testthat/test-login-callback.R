@@ -313,7 +313,7 @@ test_that("handle_callback validates browser token, PKCE verifier, and nonce", {
           is.character(expected_nonce) && nzchar(expected_nonce)
         )
       }
-      invisible(list(sub = "u", iss = client@provider@issuer %||% ""))
+      mock_verified_id_token(client, id_token)
     },
     .package = "shinyOAuth",
     {

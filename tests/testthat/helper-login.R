@@ -94,6 +94,14 @@ build_dummy_jwt <- function(payload = list(sub = "user1")) {
   paste0(encoded_header, ".", encoded_payload, ".")
 }
 
+# Return the same claims and verification marker as validate_id_token().
+# Only use this for tests that exercise what happens after verification.
+mock_verified_id_token <- function(client, id_token, ...) {
+  claims <- shinyOAuth:::parse_jwt_payload(id_token)
+  attr(claims, "signature_verified") <- TRUE
+  invisible(claims)
+}
+
 # Centralized polling helper for async test assertions.
 # Polls `condition_fn` until it returns TRUE, flushing the Shiny reactive loop
 # and `later` callbacks each iteration.

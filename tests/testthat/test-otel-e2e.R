@@ -1211,8 +1211,7 @@ otel_e2e("token.verify span captures validation decision attributes", {
 
   r <- otelsdk::with_otel_record({
     with_mocked_bindings(
-      validate_id_token = function(...) invisible(TRUE),
-      parse_jwt_payload = function(...) list(sub = "user-1", acr = "loa2"),
+      validate_id_token = mock_verified_id_token,
       .package = "shinyOAuth",
       {
         shinyOAuth:::verify_token_set(
@@ -1220,7 +1219,7 @@ otel_e2e("token.verify span captures validation decision attributes", {
           token_set = list(
             access_token = "at",
             refresh_token = "rt",
-            id_token = "jwt",
+            id_token = build_dummy_jwt(list(sub = "user-1", acr = "loa2")),
             token_type = "Bearer",
             scope = "openid profile"
           ),
@@ -1305,8 +1304,7 @@ otel_e2e("token.verify exports final decision attributes once", {
   )
 
   with_mocked_bindings(
-    validate_id_token = function(...) invisible(TRUE),
-    parse_jwt_payload = function(...) list(sub = "user-1", acr = "loa2"),
+    validate_id_token = mock_verified_id_token,
     .package = "shinyOAuth",
     {
       shinyOAuth:::verify_token_set(
@@ -1314,7 +1312,7 @@ otel_e2e("token.verify exports final decision attributes once", {
         token_set = list(
           access_token = "at",
           refresh_token = "rt",
-          id_token = "jwt",
+          id_token = build_dummy_jwt(list(sub = "user-1", acr = "loa2")),
           token_type = "Bearer",
           scope = "openid profile"
         ),
