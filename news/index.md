@@ -1,12 +1,11 @@
 # Changelog
 
-## shinyOAuth (development version)
+## shinyOAuth 0.9.1
 
 - API requests
 
-  - shinyOAuth now requires httr2 1.2.0 or later and supports redacted
-    headers in httr2 1.4.0. If a header secret is no longer available,
-    the error tells you to re-create the request.
+  - shinyOAuth now requires httr2 1.2.0 or later. If a redacted header
+    is no longer available, re-create the request before sending it.
   - Printed httr2 requests now hide access tokens and DPoP proofs.
   - API requests now reject
     [`httr2::obfuscated()`](https://httr2.r-lib.org/reference/obfuscate.html)

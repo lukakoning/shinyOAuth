@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">shinyOAuth</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,10 +45,10 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="shinyoauth-development-version">shinyOAuth (development version)<a class="anchor" aria-label="anchor" href="#shinyoauth-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.9.1" id="shinyoauth-091">shinyOAuth 0.9.1<a class="anchor" aria-label="anchor" href="#shinyoauth-091"></a></h2>
 <ul><li>
 <p>API requests</p>
-<ul><li>shinyOAuth now requires httr2 1.2.0 or later and supports redacted headers in httr2 1.4.0. If a header secret is no longer available, the error tells you to re-create the request.</li>
+<ul><li>shinyOAuth now requires httr2 1.2.0 or later. If a redacted header is no longer available, re-create the request before sending it.</li>
 <li>Printed httr2 requests now hide access tokens and DPoP proofs.</li>
 <li>API requests now reject <code><a href="https://httr2.r-lib.org/reference/obfuscate.html" class="external-link">httr2::obfuscated()</a></code> headers on older httr2 versions that would send the encoded text unchanged.</li>
 <li>Refreshing a token during a managed <code>$request(refresh = TRUE)</code> no longer reruns the calling Shiny observer. Previously, the observer could send the same write twice.</li>
