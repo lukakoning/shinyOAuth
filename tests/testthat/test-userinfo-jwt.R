@@ -1,17 +1,5 @@
 # Tests for JWT-encoded UserInfo response support (OIDC Core §5.3.2)
 
-# Helper: build a minimal unsigned JWT (header.payload.signature)
-make_unsigned_jwt <- function(payload_list, alg = "none") {
-  header <- jsonlite::toJSON(list(alg = alg, typ = "JWT"), auto_unbox = TRUE)
-  payload <- jsonlite::toJSON(payload_list, auto_unbox = TRUE)
-  paste0(
-    shinyOAuth:::base64url_encode(charToRaw(as.character(header))),
-    ".",
-    shinyOAuth:::base64url_encode(charToRaw(as.character(payload))),
-    "."
-  )
-}
-
 # Helper: build an RSA-signed JWT using jose
 make_signed_jwt <- function(
   payload_list,
@@ -128,7 +116,7 @@ test_that("JSON and signed JWT UserInfo preserve types through claim policy", {
         make_signed_userinfo_json(json, key, "type-parity")
       }
       cli@claims <- list(userinfo = list(role = list(value = value)))
-      ui <- shinyOAuth:::fetch_userinfo(cli, "synthetic-token")
+      ui <- shinyOAuth::get_userinfo(cli, "synthetic-token")
       expected <- jsonlite::fromJSON(
         json,
         simplifyVector = content_type == "application/json"
@@ -138,7 +126,7 @@ test_that("JSON and signed JWT UserInfo preserve types through claim policy", {
       cli@claims <- list(userinfo = list(role = list(value = "staff")))
       if (is.list(value)) {
         expect_error(
-          shinyOAuth:::fetch_userinfo(cli, "synthetic-token"),
+          shinyOAuth::get_userinfo(cli, "synthetic-token"),
           class = "shinyOAuth_userinfo_error"
         )
       }
@@ -155,7 +143,7 @@ test_that("get_userinfo rejects unsigned JWT response (alg=none) by default", {
     name = "Test User",
     email = "test@example.com"
   )
-  jwt_body <- make_unsigned_jwt(claims)
+  jwt_body <- build_dummy_jwt(claims)
 
   local_mocked_bindings(
     req_with_retry = function(req, ...) {
@@ -1227,7 +1215,7 @@ test_that("decode_userinfo_jwt rejects JWT without issuer configured", {
 
   # Even a signed JWT (RS256 header) must be rejected when issuer is missing
   claims <- list(sub = "user-no-issuer", name = "No Issuer User")
-  jwt_body <- make_unsigned_jwt(claims, alg = "RS256")
+  jwt_body <- build_dummy_jwt(claims, alg = "RS256")
 
   resp <- httr2::response(
     url = "https://example.com/userinfo",
@@ -1310,7 +1298,7 @@ test_that("signed JWT required: alg=none JWT fails with clear error + audit", {
   on.exit(options(shinyOAuth.audit_hook = old_hook), add = TRUE)
 
   claims <- list(sub = "user-none-alg", name = "None Alg User")
-  jwt_body <- make_unsigned_jwt(claims, alg = "none")
+  jwt_body <- build_dummy_jwt(claims, alg = "none")
 
   local_mocked_bindings(
     req_with_retry = function(req, ...) {
@@ -1361,7 +1349,7 @@ test_that("signed JWT required: alg not in allowed_algs fails + audit", {
 
   # Build JWT with HS256 (not in allowed_algs asymmetric subset)
   claims <- list(sub = "user-hs256", name = "HS256 User")
-  jwt_body <- make_unsigned_jwt(claims, alg = "HS256")
+  jwt_body <- build_dummy_jwt(claims, alg = "HS256")
 
   local_mocked_bindings(
     req_with_retry = function(req, ...) {
@@ -1475,7 +1463,7 @@ test_that("unsigned JWT is now rejected even without required flag (fail-closed)
   cli@provider@userinfo_url <- "https://example.com/userinfo"
 
   claims <- list(sub = "user-compat", name = "Compat User")
-  jwt_body <- make_unsigned_jwt(claims)
+  jwt_body <- build_dummy_jwt(claims)
 
   local_mocked_bindings(
     req_with_retry = function(req, ...) {
@@ -1849,7 +1837,7 @@ test_that("alg=none is always rejected even WITHOUT required flag (fix for fail-
   cli@provider@issuer <- "https://issuer.example.com"
 
   claims <- list(sub = "attacker-none", name = "Attacker None Alg")
-  jwt_body <- make_unsigned_jwt(claims, alg = "none")
+  jwt_body <- build_dummy_jwt(claims, alg = "none")
 
   local_mocked_bindings(
     req_with_retry = function(req, ...) {
@@ -1959,7 +1947,7 @@ test_that("alg=none with unsafe opt-in allows unverified JWT (testing only)", {
   cli@provider@userinfo_url <- "https://example.com/userinfo"
 
   claims <- list(sub = "test-unsafe", name = "Unsafe Opt-in User")
-  jwt_body <- make_unsigned_jwt(claims, alg = "none")
+  jwt_body <- build_dummy_jwt(claims, alg = "none")
 
   local_mocked_bindings(
     req_with_retry = function(req, ...) {

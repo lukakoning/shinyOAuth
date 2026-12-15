@@ -1,7 +1,7 @@
 test_that("a delayed authorization cannot reinstall a retired sole refresh credential", {
   f <- manager_test_fixture()
   calls <- 0L
-  local_mocked_bindings(refresh_token_dispatch = function(...) {
+  local_mocked_bindings(coordinate_refresh = function(...) {
     calls <<- calls + 1L
     manager_test_token("new-access", "new-refresh")
   })
@@ -51,7 +51,7 @@ test_that("retirement capacity is reserved before dispatch and never evicts evid
   calls <- 0L
   local_mocked_bindings(
     connection_credential_retirement_limit = function() 1L,
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       calls <<- calls + 1L
       manager_test_token("new-access", "new-refresh")
     },
@@ -69,7 +69,12 @@ test_that("retirement capacity is reserved before dispatch and never evicts evid
         token = manager_test_token("other", "separate")
       )
       expect_true(ctl[["refresh"]](a))
+      state <- f[["manager"]][["state"]]
+      expect_length(state[["cleanup"]], 0L)
+      expect_length(state[["credential_flights"]], 0L)
       expect_error(ctl[["refresh"]](b), "retirement capacity")
+      expect_length(state[["cleanup"]], 0L)
+      expect_length(state[["credential_flights"]], 0L)
       expect_identical(calls, 1L)
       expect_identical(ctl[["read"]](b)[["status"]], "active")
       expect_identical(ctl[["read"]](b)[["token"]]@access_token, "other")
@@ -118,7 +123,7 @@ test_that("retirements outlive pending authorizations and overlapping reservatio
 test_that("rotation disposes of known refresh aliases without merging authorizations", {
   f <- manager_test_fixture()
   seen <- character()
-  local_mocked_bindings(refresh_token_dispatch = function(client, token, ...) {
+  local_mocked_bindings(coordinate_refresh = function(client, token, ...) {
     seen <<- c(seen, token@refresh_token)
     manager_test_token("new-access", "rotated-refresh")
   })
@@ -184,7 +189,7 @@ for (rotate in c(FALSE, TRUE)) {
       f <- manager_test_fixture()
       finish <- NULL
       seen <- character()
-      local_mocked_bindings(refresh_token_impl = function(
+      local_mocked_bindings(exchange_refresh_token = function(
         oauth_client,
         token,
         ...
@@ -260,12 +265,17 @@ for (rotate in c(FALSE, TRUE)) {
   )
 }
 
-for (outcome in c("not_consumed", "possibly_consumed", "consumed")) {
+for (outcome in c(
+  "not_consumed",
+  "possibly_consumed",
+  "consumed",
+  "rejected"
+)) {
   test_that(
     paste("shared refresh failures honor credential outcome", outcome),
     {
       f <- manager_test_fixture()
-      local_mocked_bindings(refresh_token_dispatch = function(...) {
+      local_mocked_bindings(coordinate_refresh = function(...) {
         stop(refresh_outcome_error(simpleError("fixture failure"), outcome))
       })
       shiny::testServer(
@@ -346,7 +356,7 @@ test_that("successful revocation retires byte-identical credentials across owner
 test_that("abandoned shared refreshes invalidate aliases before another dispatch", {
   f <- manager_test_fixture()
   finish <- NULL
-  local_mocked_bindings(refresh_token_dispatch = function(...) {
+  local_mocked_bindings(coordinate_refresh = function(...) {
     promises::promise(function(resolve, reject) {
       finish <<- resolve
     })
@@ -376,6 +386,73 @@ test_that("abandoned shared refreshes invalidate aliases before another dispatch
   )
 })
 
+test_that("named selection and disconnect preserve rotation and revocation intent", {
+  f <- manager_test_fixture()
+  finish <- NULL
+  revocations <- 0L
+  local_mocked_bindings(
+    coordinate_refresh = function(...) {
+      promises::promise(function(resolve, reject) {
+        finish <<- resolve
+      })
+    },
+    revoke_token = function(...) {
+      revocations <<- revocations + 1L
+      list(supported = TRUE, revoked = TRUE)
+    }
+  )
+  shiny::testServer(
+    oauth_connections_server,
+    args = list(id = "health", manager = f[["manager"]], async = TRUE),
+    session = manager_test_session(manager_test_cookie(f)),
+    {
+      for (named in c(TRUE, FALSE)) {
+        id <- manager_test_accept(
+          controller,
+          token = manager_test_token(
+            paste0("access-", named),
+            paste0("refresh-", named)
+          )
+        )
+        selected <- connection(if (named) c(label = id) else id)
+        completed <- NULL
+        promises::then(
+          selected[["refresh"]](),
+          function(value) {
+            completed <<- value
+          },
+          function(error) {
+            completed <<- error
+          }
+        )
+        if (!named) {
+          removed <- controller[["disconnect"]](c(label = id), revoke = FALSE)
+          expect_identical(removed[["remote"]], "not_requested")
+        }
+        finish(manager_test_token(
+          paste0("rotated-access-", named),
+          paste0("rotated-refresh-", named)
+        ))
+        poll_for_async(function() !is.null(completed), session)
+        if (named) {
+          expect_true(completed)
+          expect_identical(selected[["summary"]]()[["status"]], "active")
+          completed <- NULL
+          promises::then(selected[["refresh"]](), function(value) {
+            completed <<- value
+          })
+          finish(manager_test_token("next-access", "next-refresh"))
+          poll_for_async(function() !is.null(completed), session)
+          expect_true(completed)
+        } else {
+          expect_identical(controller[["read"]](id)[["status"]], "disconnected")
+        }
+        expect_identical(revocations, 0L)
+      }
+    }
+  )
+})
+
 for (revoke in c(FALSE, TRUE)) {
   test_that(
     paste("alias removal and pending refresh preserve removal intent", revoke),
@@ -383,7 +460,7 @@ for (revoke in c(FALSE, TRUE)) {
       f <- manager_test_fixture()
       finish <- NULL
       local_mocked_bindings(
-        refresh_token_impl = function(...) {
+        exchange_refresh_token = function(...) {
           promises::promise(function(resolve, reject) {
             finish <<- resolve
           })

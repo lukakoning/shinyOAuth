@@ -20,7 +20,7 @@ preflight_reauthorization <- function(
   # The replacement must still be able to select its code-redemption target.
   # Check before ending the current authorization or preparing browser state.
   token_target_request(client, limits = target_limits)
-  prepare_call_internal(
+  start_authorization(
     client,
     raw_to_hex_lower(openssl::rand_bytes(64L)),
     .requested_max_age = max_age,
@@ -151,7 +151,7 @@ prepare_authorization <- function(
   transaction_context = NULL,
   request_uri_publisher = NULL
 ) {
-  prepared <- prepare_call_internal(
+  prepared <- start_authorization(
     client,
     browser_token,
     .defer_build = TRUE,

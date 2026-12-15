@@ -1,7 +1,7 @@
 ## Helpers for login/callback tests
 
 # NOTE: decode = FALSE by default because most usages extract `state` which
-# is then passed back to .process_query(). Keeping the value URL-encoded
+# is then passed back to route_callback_query(). Keeping the value URL-encoded
 # ensures shiny::parseQueryString correctly parses special characters.
 # For other parameters like redirect_uri or code, pass decode = TRUE.
 parse_query_param <- function(url, name, decode = FALSE) {
@@ -35,8 +35,68 @@ parse_query_param <- function(url, name, decode = FALSE) {
 
 valid_browser_token <- function() paste(rep("ab", 64), collapse = "")
 
-build_dummy_jwt <- function(payload = list(sub = "user1")) {
-  header <- list(alg = "none", typ = "JWT")
+#' Confirm the current browser cookie in a module test
+#'
+#' Send the browser token and its matching request ID in a single input update.
+#'
+#' @param session Mock Shiny session.
+#' @param browser_ack Pending cookie request from the login module.
+#' @return The result of the mock session input update.
+#' @keywords internal
+#' @noRd
+acknowledge_browser_cookie <- function(session, browser_ack) {
+  session[["setInputs"]](
+    shinyOAuth_sid = browser_ack[["token"]],
+    shinyOAuth_cookie_ack = list(requestId = browser_ack[["id"]])
+  )
+}
+
+#' Stub a successful bearer token exchange
+#'
+#' Use this for fixed responses when a test only needs a successful code
+#' exchange. Keep custom exchange functions for assertions about the request.
+#'
+#' @param access_token Token string returned to the caller.
+#' @param expires_in Token lifetime in seconds.
+#' @param scope Optional space-separated scopes in the response.
+#' @param id_token Optional ID token returned with the access token.
+#' @return A test double for `swap_code_for_token_set()`.
+#' @keywords internal
+#' @noRd
+mock_bearer_exchange <- function(
+  access_token,
+  expires_in = 3600,
+  scope = NULL,
+  id_token = NULL
+) {
+  function(...) {
+    response <- list(
+      access_token = access_token,
+      token_type = "Bearer",
+      expires_in = expires_in
+    )
+    if (!is.null(scope)) {
+      response[["scope"]] <- scope
+    }
+    if (!is.null(id_token)) {
+      response[["id_token"]] <- id_token
+    }
+    response
+  }
+}
+
+#' Build a JWT with an empty signature
+#'
+#' Use this when only the payload matters or a test expects an unsigned token to
+#' be rejected.
+#'
+#' @param payload Claims to encode.
+#' @param alg Algorithm declared in the header. The signature is always empty.
+#' @return Compact JWT string.
+#' @keywords internal
+#' @noRd
+build_dummy_jwt <- function(payload = list(sub = "user1"), alg = "none") {
+  header <- list(alg = alg, typ = "JWT")
   encoded_header <- shinyOAuth:::base64url_encode(charToRaw(jsonlite::toJSON(
     header,
     auto_unbox = TRUE
@@ -47,6 +107,23 @@ build_dummy_jwt <- function(payload = list(sub = "user1")) {
   )))
 
   paste0(encoded_header, ".", encoded_payload, ".")
+}
+
+#' Return claims for tests that assume successful verification
+#'
+#' Use this in place of validate_id_token() only when testing behavior after
+#' signature verification.
+#'
+#' @param client Client passed by the caller.
+#' @param id_token JWT containing the claims needed for the test.
+#' @param ... Other validation arguments accepted by the test double.
+#' @return Decoded claims with the signature verification marker.
+#' @keywords internal
+#' @noRd
+mock_verified_id_token <- function(client, id_token, ...) {
+  claims <- shinyOAuth:::parse_jwt_payload(id_token)
+  attr(claims, "signature_verified") <- TRUE
+  invisible(claims)
 }
 
 # Centralized polling helper for async test assertions.
@@ -183,4 +260,22 @@ make_test_client <- function(
     introspect = introspect,
     introspection_checks = introspect_elements
   )
+}
+
+#' Control completion of asynchronous login or refresh work
+#'
+#' Return the pending promise from a mocked dispatcher. Resolve or reject it
+#' after changing the module state to exercise a particular ordering.
+#'
+#' @return An environment containing the promise and its resolve and reject
+#'   functions.
+#' @keywords internal
+#' @noRd
+make_deferred_promise <- function() {
+  control <- new.env(parent = emptyenv())
+  control[["promise"]] <- promises::promise(function(resolve, reject) {
+    control[["resolve"]] <- resolve
+    control[["reject"]] <- reject
+  })
+  control
 }

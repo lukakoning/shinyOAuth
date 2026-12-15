@@ -46,12 +46,12 @@ test_that("same-session replacements do not restrict later ordinary login", {
           session[["flushReact"]]()
           token <- manager_test_token()
           token@granted_scopes <- "read"
-          .accept_login_token(token, NULL)
+          lifecycle[["accept"]](token, NULL)
           previous <- values[["connection"]]()
           values[["reauthorize"]]()
           callback <- function() {
             values[["browser_token"]] <- valid_browser_token()
-            url <- .build_auth_url()
+            url <- login_controller[["build"]]()
             expect_identical(
               parse_query_param(url, "scope", decode = TRUE),
               "read"
@@ -61,7 +61,7 @@ test_that("same-session replacements do not restrict later ordinary login", {
               parse_query_param(url, "state")
             ))
             poll_for_async(
-              function() is.null(auth_operations[["active_login_id"]]),
+              function() is.null(auth_operations[["active"]][["login"]]),
               session
             )
           }
@@ -85,7 +85,7 @@ test_that("same-session replacements do not restrict later ordinary login", {
           expect_null(values[["token"]])
           values[["request_login"]]()
           values[["browser_token"]] <- valid_browser_token()
-          url <- .build_auth_url()
+          url <- login_controller[["build"]]()
           expect_setequal(
             normalize_scope_tokens(parse_query_param(
               url,
@@ -176,10 +176,10 @@ test_that("fresh ordinary callbacks retain restrictions through later refreshes"
           session[["flushReact"]]()
           token <- manager_test_token()
           token@granted_scopes <- "read"
-          .accept_login_token(token, NULL)
+          lifecycle[["accept"]](token, NULL)
           values[["reauthorize"]]()
           values[["browser_token"]] <- browser
-          url <<- .build_auth_url()
+          url <<- login_controller[["build"]]()
           expect_identical(
             parse_query_param(url, "scope", decode = TRUE),
             "read"

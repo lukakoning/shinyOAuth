@@ -13,13 +13,6 @@
 ## `test_integration_keycloak_par_unhappy.R` because that behavior is distinct
 ## from duplicate-parameter precedence.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 attacker_outer_redirect_uri <- "http://localhost:3000/attacker"
 attacker_outer_scope <- "openid email admin"
 attacker_outer_state <- "attacker-state"

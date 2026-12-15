@@ -24,9 +24,7 @@ test_that("manual login flow yields authenticated TRUE on success", {
 
       # Mock token exchange to avoid real HTTP
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t"),
         .package = "shinyOAuth",
         {
           # Simulate provider callback
@@ -333,12 +331,7 @@ test_that("manual sync login succeeds with browser-token protection enabled", {
       promises::then(values[["build_auth_url"]](), function(value) {
         url <<- value
       })
-      session[["setInputs"]](
-        shinyOAuth_sid = browser_ack[["token"]],
-        shinyOAuth_cookie_ack = list(
-          requestId = browser_ack[["id"]]
-        )
-      )
+      acknowledge_browser_cookie(session, browser_ack)
       for (i in seq_len(8)) {
         later::run_now()
         session[["flushReact"]]()
@@ -348,13 +341,7 @@ test_that("manual sync login succeeds with browser-token protection enabled", {
       expect_true(is.character(enc) && nzchar(enc))
 
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(
-            access_token = "t-sync-cookie",
-            token_type = "Bearer",
-            expires_in = 3600
-          )
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t-sync-cookie"),
         .package = "shinyOAuth",
         {
           values[[".process_query"]](paste0("?code=ok&state=", enc))
@@ -395,9 +382,7 @@ test_that("login fails when introspection validation fails", {
       enc <- parse_query_param(url, "state")
 
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t"),
         req_with_retry = function(req, ...) {
           httr2::response(
             url = as.character(req[["url"]]),
@@ -448,7 +433,7 @@ test_that("sync callback state failures surface invalid_state", {
       values[["browser_token"]] <- paste(rep("cd", 64), collapse = "")
 
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           fail("token exchange should not run after invalid_state")
         },
         .package = "shinyOAuth",
@@ -1188,7 +1173,7 @@ test_that("oversized callback query params are rejected", {
       # Oversized code should short-circuit before token exchange
       called <- FALSE
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           called <<- TRUE
           list(access_token = "t", expires_in = 3600)
         },
@@ -1263,7 +1248,7 @@ test_that("oversized raw callback query string is rejected", {
 
       called <- FALSE
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           called <<- TRUE
           list(access_token = "t", expires_in = 3600)
         },
@@ -1329,7 +1314,12 @@ test_that("callback_max_query_bytes option is enforced", {
         list(shinyOAuth.callback_max_query_bytes = query_bytes + 1),
         {
           with_mocked_bindings(
-            swap_code_for_token_set = function(client, code, code_verifier) {
+            swap_code_for_token_set = function(
+              client,
+              code,
+              code_verifier,
+              ...
+            ) {
               called <<- TRUE
               list(access_token = "t", token_type = "Bearer", expires_in = 3600)
             },
@@ -1394,7 +1384,7 @@ test_that("callback code/state clears query even when token exchange fails", {
       )
 
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           rlang::abort("exchange_failed")
         },
         .package = "shinyOAuth",
@@ -1810,7 +1800,7 @@ test_that("oauth_module_server clears token and sets error when proactive refres
 
       # Force refresh_token() to error as if ID token validation failed.
       with_mocked_bindings(
-        refresh_token_dispatch = function(
+        coordinate_refresh = function(
           oauth_client,
           token,
           async = FALSE,
@@ -1880,7 +1870,7 @@ test_that("oauth_module_server refresh failure with auto_redirect queues reauth"
       session[["flushReact"]]()
 
       with_mocked_bindings(
-        refresh_token_dispatch = function(
+        coordinate_refresh = function(
           oauth_client,
           token,
           async = FALSE,

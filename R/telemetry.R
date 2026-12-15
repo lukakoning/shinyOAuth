@@ -626,7 +626,7 @@ otel_client_auth_style <- function(client) {
     return(NULL)
   }
 
-  normalize_token_auth_style(client@provider@token_auth_style %||% "header")
+  effective_client_auth_style(client)
 }
 
 #' Check whether the browser cookie path is rooted

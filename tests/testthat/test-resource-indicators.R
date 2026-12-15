@@ -179,3 +179,15 @@ test_that("refresh_token sends resource indicators in refresh body", {
   expect_match(body_text, "resource=https%3A%2F%2Fapi\\.example\\.com")
   expect_match(body_text, "resource=urn%3Aexample%3Aledger")
 })
+
+test_that("provider extras cannot override explicit resources at any endpoint", {
+  client <- make_test_client(resource = c("urn:example:one", "urn:example:two"))
+  client@provider@extra_auth_params <- list(resource = "urn:example:other")
+  expect_error(prepare_call(client, valid_browser_token()), "explicit resource")
+  client@provider@extra_auth_params <- list()
+  client@provider@extra_token_params <- list(resource = "urn:example:other")
+  expect_error(swap_code_for_token_set(client, "code", strrep("A", 64)), "explicit resource")
+  token <- OAuthToken(access_token = "example", refresh_token = "refresh")
+  expect_error(refresh_token(client, token), "explicit resource")
+  expect_null(oauth_extra_params_resolution(list(), list(resource = "urn:example:other"))[["problem"]])
+})

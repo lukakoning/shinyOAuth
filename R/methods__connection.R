@@ -6,14 +6,15 @@
 #' refresh or logout and restricts requests to the configured APIs.
 #' This optional wrapper expires with its Shiny session; it does not implement
 #' refresh itself or retain credentials across redirects.
-#' Clients with `token_targets` must use the module's `connection()` factory,
-#' which retains the authorization's permission limits alongside its tokens.
+#' SMART clients and clients with `token_targets` must use the module's `connection()` factory,
+#' which binds the reference to one login and retains its permission limits.
+#' A reactive token alone cannot distinguish a fresh SMART launch from refresh.
 #'
 #' The module's `auth$connection()` factory also supports token acquisition and
 #' refresh for external packages. This wrapper adapts an existing reactive token.
 #'
 #' @param client An [OAuthClient] with non-empty `resource_bases`, created by
-#'   [oauth_client()] or [smart_client()].
+#'   [oauth_client()].
 #' @param token_reactive A Shiny reactive expression returning the current [OAuthToken]
 #'   or `NULL`, usually `shiny::reactive(auth[["token"]])`. It must come from the
 #'   module using `client`. This association is supplied by the caller;
@@ -62,6 +63,11 @@ oauth_connection <- function(
   session = shiny::getDefaultReactiveDomain()
 ) {
   S7::check_is_S7(client, OAuthClient)
+  if (client_uses_smart(client)) {
+    err_config(
+      "SMART clients require the module's connection() factory to distinguish login contexts"
+    )
+  }
   if (token_targets_configured(client)) {
     err_config(
       "Clients with token_targets require the module's connection() factory to retain permission limits"
@@ -123,17 +129,18 @@ connection_session_root <- function(session) {
   session[["rootScope"]]()
 }
 
-connection_record_summary <- function(record, id) {
+connection_record_summary <- function(record, id, observe_expiry = TRUE) {
   result <- list(
     connection_id = id,
     client_label = record[["client"]]@label,
     status = if (
-      !is.null(record[["target"]]) && is.null(record[["token"]]) &&
+      !is.null(record[["target"]]) &&
+        is.null(record[["token"]]) &&
         identical(record[["status"]], "active")
     ) {
       "not_acquired"
     } else {
-      connection_record_status(record)
+      connection_record_status(record, observe_expiry = observe_expiry)
     },
     expires_at = if (is.null(record[["token"]])) {
       NA_real_
@@ -148,7 +155,7 @@ connection_record_summary <- function(record, id) {
   result
 }
 
-connection_record_status <- function(record) {
+connection_record_status <- function(record, observe_expiry = FALSE) {
   if (
     is.null(record[["target"]]) && token_targets_configured(record[["client"]])
   ) {
@@ -173,8 +180,20 @@ connection_record_status <- function(record) {
   if (is.na(expires)) {
     return("expiry_unknown")
   }
-  if (expires <= as.numeric(Sys.time())) {
+  remaining <- expires - as.numeric(Sys.time())
+  if (remaining <= 0) {
     return("expired")
+  }
+  # A login can outlive any access token, including the primary token.
+  # Only reactive status readers need this timer. It never dispatches a refresh.
+  if (observe_expiry && is.finite(remaining)) {
+    domain <- shiny::getDefaultReactiveDomain()
+    if (!is.null(domain)) {
+      shiny::invalidateLater(
+        shiny_timer_delay_ms(remaining, minimum_ms = 1),
+        domain
+      )
+    }
   }
   granted <- token@granted_scopes
   if (!is.null(record[["target"]])) {

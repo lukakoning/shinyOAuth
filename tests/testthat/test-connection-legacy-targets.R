@@ -69,7 +69,7 @@ test_that("broader Microsoft refresh cannot escape the factory permission limit"
     {
       initial <- manager_test_token()
       initial@granted_scopes <- read
-      .accept_login_token(initial, NULL)
+      lifecycle[["accept"]](initial, NULL)
       current <- values[["connection"]]()
       expect_true(current[["refresh"]]())
       expect_true(write %in% values[["token"]]@granted_scopes)

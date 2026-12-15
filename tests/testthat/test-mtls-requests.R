@@ -341,13 +341,7 @@ test_that("requested certificate-bound login can backfill cnf from introspection
   captured_userinfo_req <- NULL
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(
-        access_token = "opaque-access-token",
-        expires_in = 3600,
-        token_type = "Bearer"
-      )
-    },
+    swap_code_for_token_set = mock_bearer_exchange("opaque-access-token"),
     req_with_retry = function(req, ...) {
       req_url <- as.character(req[["url"]])
       if (identical(req_url, "https://example.com/mtls/introspect")) {
@@ -668,6 +662,7 @@ test_that("refresh token uses mTLS alias and preserves confirmation claims", {
 })
 
 test_that("refresh token derives confirmation claims from JWT access tokens", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   files <- list(
     cert_file = mtls_pem_fixture("client-cert.pem"),
     key_file = mtls_pem_fixture("client-key.pem"),
@@ -1341,6 +1336,7 @@ test_that("client bearer requests still enforce certificate thumbprint binding",
 })
 
 test_that("client bearer requests honor cnf in raw JWT access tokens", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   files <- make_mtls_test_files()
   on.exit(unlink(unlist(files), force = TRUE), add = TRUE)
 
@@ -1503,6 +1499,7 @@ test_that("userinfo ignores mTLS alias when only provider metadata is present", 
 })
 
 test_that("handle_callback preserves certificate-bound context for automatic userinfo", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   files <- list(
     cert_file = mtls_pem_fixture("client-cert.pem"),
     key_file = mtls_pem_fixture("client-key.pem"),
@@ -1546,7 +1543,7 @@ test_that("handle_callback preserves certificate-bound context for automatic use
 
   captured_req <- NULL
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = jwt_access_token,
         expires_in = 3600,
@@ -1594,6 +1591,7 @@ test_that("handle_callback preserves certificate-bound context for automatic use
 })
 
 test_that("refresh_token preserves certificate-bound context for automatic userinfo", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   files <- make_mtls_test_files()
   on.exit(unlink(unlist(files), force = TRUE), add = TRUE)
 
@@ -1720,6 +1718,7 @@ test_that("resource_req rejects certificate-bound tokens when thumbprint mismatc
 })
 
 test_that("resource_req enforces certificate binding from JWT cnf", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   files <- make_mtls_test_files()
   on.exit(unlink(unlist(files), force = TRUE), add = TRUE)
 

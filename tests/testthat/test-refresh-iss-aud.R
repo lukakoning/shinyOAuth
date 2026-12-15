@@ -2,19 +2,6 @@
 # verify_token_set() should reject refreshed ID tokens that do not preserve
 # the original token's identity and authentication context.
 
-# Helper: build a fake JWT from a named-list payload
-make_fake_jwt <- function(payload) {
-  paste(
-    shinyOAuth:::base64url_encode(charToRaw('{"alg":"none"}')),
-    shinyOAuth:::base64url_encode(charToRaw(jsonlite::toJSON(
-      payload,
-      auto_unbox = TRUE
-    ))),
-    "",
-    sep = "."
-  )
-}
-
 # Helper: build a standard provider+client pair for refresh tests
 make_refresh_client <- function(
   id_token_validation = TRUE,
@@ -117,13 +104,13 @@ test_that("successive refreshes retain login continuity after omitted claims", {
     nonce = "login-nonce",
     auth_time = now - 120
   )
-  original_jwt <- make_fake_jwt(original)
+  original_jwt <- build_dummy_jwt(original)
   for (async in c(FALSE, TRUE)) {
     cli <- make_refresh_client()
     token <- make_existing_refresh_token(original_jwt)
     refresh_with <- function(claims, token, use_async = async) {
       claims[["iat"]] <- as.numeric(Sys.time())
-      mock_refresh_response(make_fake_jwt(claims), function() {
+      mock_refresh_response(build_dummy_jwt(claims), function() {
         resolve(refresh_token(
           cli,
           token,
@@ -244,8 +231,8 @@ test_that("refresh requires a newly issued ID token with clock tolerance", {
   )
   for (validate in c(TRUE, FALSE)) {
     cli <- make_refresh_client(id_token_validation = validate)
-    token <- make_existing_refresh_token(make_fake_jwt(original))
-    mock_refresh_response(make_fake_jwt(original), function() {
+    token <- make_existing_refresh_token(build_dummy_jwt(original))
+    mock_refresh_response(build_dummy_jwt(original), function() {
       expect_error(
         refresh_token(cli, token),
         "issued before the refresh request"
@@ -253,7 +240,7 @@ test_that("refresh requires a newly issued ID token with clock tolerance", {
     })
     fresh <- original
     fresh[["iat"]] <- now
-    mock_refresh_response(make_fake_jwt(fresh), function() {
+    mock_refresh_response(build_dummy_jwt(fresh), function() {
       expect_no_error(refresh_token(cli, token))
     })
   }
@@ -283,7 +270,7 @@ test_that("refresh rejects new id_token with mismatched iss (validated path)", {
   withr::local_options(shinyOAuth.skip_id_sig = TRUE)
   cli <- make_refresh_client(id_token_validation = TRUE)
 
-  original <- make_fake_jwt(list(
+  original <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -292,7 +279,7 @@ test_that("refresh rejects new id_token with mismatched iss (validated path)", {
   ))
 
   # New token has a different issuer
-  new_jwt <- make_fake_jwt(list(
+  new_jwt <- build_dummy_jwt(list(
     iss = "https://other-issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -337,7 +324,7 @@ test_that("refresh rejects new id_token with mismatched iss (non-validated path)
   # but OIDC 12.2 iss comparison against original must still fire.
   cli <- make_refresh_client(id_token_validation = FALSE)
 
-  original <- make_fake_jwt(list(
+  original <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -345,7 +332,7 @@ test_that("refresh rejects new id_token with mismatched iss (non-validated path)
     iat = as.numeric(Sys.time()) - 60
   ))
 
-  new_jwt <- make_fake_jwt(list(
+  new_jwt <- build_dummy_jwt(list(
     iss = "https://other-issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -390,7 +377,7 @@ test_that("refresh rejects new id_token with mismatched aud (validated path)", {
   cli <- make_refresh_client(id_token_validation = TRUE)
 
   # Original has aud = ["abc", "resource-api"]
-  original <- make_fake_jwt(list(
+  original <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = c("abc", "resource-api"),
@@ -400,7 +387,7 @@ test_that("refresh rejects new id_token with mismatched aud (validated path)", {
   ))
 
   # New token has aud = ["abc"] only (dropped resource-api)
-  new_jwt <- make_fake_jwt(list(
+  new_jwt <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -441,7 +428,7 @@ test_that("refresh rejects new id_token with mismatched aud (validated path)", {
 test_that("refresh rejects new id_token with mismatched aud (non-validated path)", {
   cli <- make_refresh_client(id_token_validation = FALSE)
 
-  original <- make_fake_jwt(list(
+  original <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = c("abc", "resource-api"),
@@ -450,7 +437,7 @@ test_that("refresh rejects new id_token with mismatched aud (non-validated path)
     iat = as.numeric(Sys.time()) - 60
   ))
 
-  new_jwt <- make_fake_jwt(list(
+  new_jwt <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -494,7 +481,7 @@ test_that("refresh accepts new id_token with matching iss and aud (validated pat
   withr::local_options(shinyOAuth.skip_id_sig = TRUE)
   cli <- make_refresh_client(id_token_validation = TRUE)
 
-  original <- make_fake_jwt(list(
+  original <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -502,7 +489,7 @@ test_that("refresh accepts new id_token with matching iss and aud (validated pat
     iat = as.numeric(Sys.time()) - 60
   ))
 
-  new_jwt <- make_fake_jwt(list(
+  new_jwt <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -544,7 +531,7 @@ test_that("refresh rejects untrusted extra audiences on validated path", {
   cli <- make_refresh_client(id_token_validation = TRUE)
 
   # Both original and new have same multi-audience set
-  original <- make_fake_jwt(list(
+  original <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = c("abc", "resource-api"),
@@ -553,7 +540,7 @@ test_that("refresh rejects untrusted extra audiences on validated path", {
     iat = as.numeric(Sys.time()) - 60
   ))
 
-  new_jwt <- make_fake_jwt(list(
+  new_jwt <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = c("resource-api", "abc"), # Same set, different order
@@ -595,7 +582,7 @@ test_that("refresh rejects untrusted extra audiences on validated path", {
 test_that("refresh accepts matching iss/aud (non-validated path)", {
   cli <- make_refresh_client(id_token_validation = FALSE)
 
-  original <- make_fake_jwt(list(
+  original <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -603,7 +590,7 @@ test_that("refresh accepts matching iss/aud (non-validated path)", {
     iat = as.numeric(Sys.time()) - 60
   ))
 
-  new_jwt <- make_fake_jwt(list(
+  new_jwt <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -646,7 +633,7 @@ test_that("refresh iss comparison rejects trailing slash difference", {
   cli <- make_refresh_client(id_token_validation = TRUE)
 
   # Original has trailing slash, new does not — strict equality rejects this.
-  original <- make_fake_jwt(list(
+  original <- build_dummy_jwt(list(
     iss = "https://issuer.example.com/",
     sub = "user-1",
     aud = "abc",
@@ -654,7 +641,7 @@ test_that("refresh iss comparison rejects trailing slash difference", {
     iat = as.numeric(Sys.time()) - 60
   ))
 
-  new_jwt <- make_fake_jwt(list(
+  new_jwt <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -699,7 +686,7 @@ test_that("refresh rejects new id_token with mismatched auth_time", {
   withr::local_options(shinyOAuth.skip_id_sig = TRUE)
   cli <- make_refresh_client(id_token_validation = TRUE)
 
-  original <- make_fake_jwt(list(
+  original <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -708,7 +695,7 @@ test_that("refresh rejects new id_token with mismatched auth_time", {
     iat = as.numeric(Sys.time()) - 60
   ))
 
-  new_jwt <- make_fake_jwt(list(
+  new_jwt <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -735,7 +722,7 @@ test_that("refreshed ID token may omit the original auth_time", {
   withr::local_options(shinyOAuth.skip_id_sig = TRUE)
   cli <- make_refresh_client(id_token_validation = TRUE)
 
-  original <- make_fake_jwt(list(
+  original <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -743,7 +730,7 @@ test_that("refreshed ID token may omit the original auth_time", {
     exp = as.numeric(Sys.time()) + 3600,
     iat = as.numeric(Sys.time()) - 60
   ))
-  new_jwt <- make_fake_jwt(list(
+  new_jwt <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -767,7 +754,7 @@ test_that("refresh rejects refreshed nonce that does not match original", {
   withr::local_options(shinyOAuth.skip_id_sig = TRUE)
   cli <- make_refresh_client(id_token_validation = TRUE)
 
-  original <- make_fake_jwt(list(
+  original <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -776,7 +763,7 @@ test_that("refresh rejects refreshed nonce that does not match original", {
     iat = as.numeric(Sys.time()) - 60
   ))
 
-  new_jwt <- make_fake_jwt(list(
+  new_jwt <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -802,7 +789,7 @@ test_that("refresh rejects refreshed nonce that does not match original", {
 test_that("base OIDC refresh does not impose azp continuity", {
   cli <- make_refresh_client(id_token_validation = FALSE)
 
-  original <- make_fake_jwt(list(
+  original <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = c("abc", "resource-api"),
@@ -811,7 +798,7 @@ test_that("base OIDC refresh does not impose azp continuity", {
     iat = as.numeric(Sys.time()) - 60
   ))
 
-  new_jwt <- make_fake_jwt(list(
+  new_jwt <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = c("abc", "resource-api"),
@@ -836,7 +823,7 @@ test_that("refresh accepts matching auth_time when nonce is omitted", {
   withr::local_options(shinyOAuth.skip_id_sig = TRUE)
   cli <- make_refresh_client(id_token_validation = TRUE)
 
-  original <- make_fake_jwt(list(
+  original <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -846,7 +833,7 @@ test_that("refresh accepts matching auth_time when nonce is omitted", {
     iat = as.numeric(Sys.time()) - 60
   ))
 
-  new_jwt <- make_fake_jwt(list(
+  new_jwt <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -873,7 +860,7 @@ test_that("refresh accepts matching auth_time when nonce is omitted", {
 test_that("verify_token_set rejects mismatched iss on refresh (direct call)", {
   cli <- make_refresh_client(id_token_validation = FALSE)
 
-  original <- make_fake_jwt(list(
+  original <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -881,7 +868,7 @@ test_that("verify_token_set rejects mismatched iss on refresh (direct call)", {
     iat = as.numeric(Sys.time()) - 60
   ))
 
-  new_jwt <- make_fake_jwt(list(
+  new_jwt <- build_dummy_jwt(list(
     iss = "https://evil.example.com",
     sub = "user-1",
     aud = "abc",
@@ -912,7 +899,7 @@ test_that("verify_token_set rejects mismatched iss on refresh (direct call)", {
 test_that("verify_token_set rejects mismatched aud on refresh (direct call)", {
   cli <- make_refresh_client(id_token_validation = FALSE)
 
-  original <- make_fake_jwt(list(
+  original <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = c("abc", "other-api"),
@@ -921,7 +908,7 @@ test_that("verify_token_set rejects mismatched aud on refresh (direct call)", {
     iat = as.numeric(Sys.time()) - 60
   ))
 
-  new_jwt <- make_fake_jwt(list(
+  new_jwt <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = c("abc", "different-api"), # changed additional audience
@@ -953,7 +940,7 @@ test_that("verify_token_set rejects mismatched aud on refresh (direct call)", {
 test_that("verify_token_set accepts matching iss/aud on refresh (direct call)", {
   cli <- make_refresh_client(id_token_validation = FALSE)
 
-  original <- make_fake_jwt(list(
+  original <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -961,7 +948,7 @@ test_that("verify_token_set accepts matching iss/aud on refresh (direct call)", 
     iat = as.numeric(Sys.time()) - 60
   ))
 
-  new_jwt <- make_fake_jwt(list(
+  new_jwt <- build_dummy_jwt(list(
     iss = "https://issuer.example.com",
     sub = "user-1",
     aud = "abc",
@@ -984,4 +971,38 @@ test_that("verify_token_set accepts matching iss/aud on refresh (direct call)", 
     original_id_token = original
   )
   expect_identical(result[["access_token"]], "new_at")
+})
+
+test_that("a newly supplied auth_time is bounded by the login ID token", {
+  original <- list(aud = "abc", iat = 1000)
+  check <- function(time) {
+    compare_refresh_id_token_continuity(
+      list(aud = "abc", iat = 2000, auth_time = time),
+      original,
+      leeway = 30
+    )
+  }
+  expect_no_error(check(900))
+  expect_no_error(check(1030))
+  expect_error(check(1031), "auth_time.*original")
+  local_options(shinyOAuth.skip_id_sig = TRUE)
+  cli <- make_refresh_client(id_token_validation = TRUE)
+  now <- as.numeric(Sys.time())
+  claims <- list(
+    iss = "https://issuer.example.com",
+    sub = "user-1",
+    aud = "abc",
+    exp = now + 3600,
+    iat = now - 1800
+  )
+  token <- make_existing_refresh_token(build_dummy_jwt(claims))
+  claims[["iat"]] <- now
+  renew <- function(previous, jwt) {
+    mock_refresh_response(jwt, function() {
+      refresh_token(cli, previous, async = FALSE, introspect = FALSE)
+    })
+  }
+  first <- renew(token, build_dummy_jwt(claims))
+  claims[["auth_time"]] <- now
+  expect_error(renew(first, build_dummy_jwt(claims)), "auth_time.*original")
 })

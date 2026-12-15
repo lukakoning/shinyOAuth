@@ -13,7 +13,7 @@ test_that("module refresh failure audits preserve async classification and redac
     }
   )
   local_mocked_bindings(
-    refresh_token_dispatch = function(..., async = FALSE) {
+    coordinate_refresh = function(..., async = FALSE) {
       if (!async) {
         observed_error <<- simpleError("private-provider-detail")
         stop(observed_error)
@@ -43,7 +43,7 @@ test_that("module refresh failure audits preserve async classification and redac
           indefinite_session = keep
         ),
         {
-          .accept_login_token(manager_test_token(), NULL)
+          lifecycle[["accept"]](manager_test_token(), NULL)
           current <- values[["connection"]]()
           if (async) {
             failure <- NULL

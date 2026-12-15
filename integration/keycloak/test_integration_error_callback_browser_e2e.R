@@ -4,13 +4,6 @@
 ## including issuer checks, browser-token enforcement, replay blocking, URL
 ## cleanup, and cookie metadata inspection via Chromote.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 make_error_callback_browser_app <- function(
   client,
   title,
@@ -34,6 +27,7 @@ make_error_callback_browser_app <- function(
   )
 
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     auth <- shinyOAuth::oauth_module_server(
       module_id,
       client,
@@ -152,20 +146,6 @@ read_error_callback_browser_state <- function(drv) {
   state
 }
 
-wait_for_error_callback_auth_url <- function(drv, timeout = 15000) {
-  drv[["wait_for_js"]](
-    "
-    (function () {
-      var el = document.querySelector('#auth_url');
-      return !!(el && el.innerText && el.innerText !== '<none>');
-    })();
-  ",
-    timeout = timeout
-  )
-
-  read_error_callback_browser_state(drv)
-}
-
 wait_for_error_state_transition <- function(
   drv,
   previous_state = "",
@@ -268,17 +248,8 @@ build_error_callback_url <- function(
 }
 
 make_browser_error_provider <- function() {
-  provider <- shinyOAuth::oauth_provider_keycloak(
-    base_url = "http://localhost:8080",
-    realm = "shinyoauth"
-  )
-  provider@par_url <- NA_character_
+  provider <- make_provider_for_issuer(name = "keycloak-shinyoauth")
   provider
-}
-
-navigate_browser_to_url <- function(drv, url) {
-  url_json <- jsonlite::toJSON(url, auto_unbox = TRUE)
-  drv[["run_js"]](paste0("window.location.href = ", url_json, ";"))
 }
 
 clear_browser_cookie <- function(drv, cookie_name, path = "/") {
@@ -498,7 +469,10 @@ testthat::test_that("browser authorization error callbacks preserve state on iss
   )
 
   drv[["set_inputs"]](prepare_login_btn = "click")
-  initial_state <- wait_for_error_callback_auth_url(drv)
+  initial_state <- keycloak_wait_for_auth_url(
+    drv,
+    read_error_callback_browser_state
+  )
   callback_state <- parse_query_param(
     initial_state[["auth_url"]],
     "state",
@@ -521,7 +495,7 @@ testthat::test_that("browser authorization error callbacks preserve state on iss
     iss = provider@issuer
   )
 
-  navigate_browser_to_url(drv, issuer_mismatch_url)
+  keycloak_navigate(drv, issuer_mismatch_url)
   mismatch_auth_state <- wait_for_error_state_transition(
     drv,
     previous_state = initial_state[["auth_state"]],
@@ -538,7 +512,7 @@ testthat::test_that("browser authorization error callbacks preserve state on iss
     "authenticated"
   ]]))
 
-  navigate_browser_to_url(drv, valid_error_url)
+  keycloak_navigate(drv, valid_error_url)
   valid_auth_state <- wait_for_error_state_transition(
     drv,
     previous_state = mismatch_auth_state,
@@ -576,7 +550,7 @@ testthat::test_that("browser authorization error callbacks preserve state on iss
     testthat::expect_false(grepl(key, cleaned[["title"]], fixed = TRUE))
   }
 
-  navigate_browser_to_url(drv, valid_error_url)
+  keycloak_navigate(drv, valid_error_url)
   replay_auth_state <- wait_for_error_state_transition(
     drv,
     previous_state = valid_auth_state,
@@ -657,7 +631,7 @@ testthat::test_that("browser authorization error callback rejects unbound state"
     iss = provider@issuer
   )
 
-  navigate_browser_to_url(drv, unsolicited_url)
+  keycloak_navigate(drv, unsolicited_url)
   auth_state <- wait_for_error_state_transition(
     drv,
     previous_state = initial_state[["auth_state"]],
@@ -731,7 +705,10 @@ testthat::test_that("browser authorization error callback fails closed when the 
   )
 
   drv[["set_inputs"]](prepare_login_btn = "click")
-  initial_state <- wait_for_error_callback_auth_url(drv)
+  initial_state <- keycloak_wait_for_auth_url(
+    drv,
+    read_error_callback_browser_state
+  )
   cookie <- find_browser_token_cookie(drv, "auth", client@redirect_uri)
 
   testthat::expect_false(is.null(cookie))
@@ -753,7 +730,7 @@ testthat::test_that("browser authorization error callback fails closed when the 
     iss = provider@issuer
   )
 
-  navigate_browser_to_url(drv, error_url)
+  keycloak_navigate(drv, error_url)
   auth_state <- wait_for_error_state_transition(
     drv,
     previous_state = initial_state[["auth_state"]],

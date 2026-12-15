@@ -531,7 +531,7 @@ test_that("owner rotation and disconnect-all invalidate pending managed commits"
 test_that("refresh preserves grant identity and original retention time", {
   f <- manager_test_fixture()
   cookie <- manager_test_cookie(f)
-  local_mocked_bindings(refresh_token_dispatch = function(client, token, ...) {
+  local_mocked_bindings(coordinate_refresh = function(client, token, ...) {
     manager_test_token("refreshed", "rotated")
   })
   shiny::testServer(
@@ -571,7 +571,7 @@ for (outcome in c("not_consumed", "possibly_consumed", "consumed")) {
     f <- manager_test_fixture()
     cookie <- manager_test_cookie(f)
     calls <- 0L
-    local_mocked_bindings(refresh_token_dispatch = function(...) {
+    local_mocked_bindings(coordinate_refresh = function(...) {
       calls <<- calls + 1L
       stop(refresh_outcome_error(
         simpleError("sensitive provider response"),
@@ -624,7 +624,7 @@ for (revoke in c(FALSE, TRUE)) {
         calls <- 0L
         revoked <- 0L
         local_mocked_bindings(
-          refresh_token_dispatch = function(...) {
+          coordinate_refresh = function(...) {
             calls <<- calls + 1L
             promises::promise(function(resolve, reject) {
               finish <<- resolve
@@ -790,7 +790,7 @@ test_that("public manager references use latest credentials and redact summaries
       )
     },
     req_with_retry = function(req, ...) req,
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       manager_test_token("public-rotated", "refresh-rotated")
     }
   )
@@ -946,7 +946,7 @@ test_that("owner expiry rejects a completed refresh and polling cannot extend id
   finish <- NULL
   revoked <- 0L
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       promises::promise(function(resolve, reject) {
         finish <<- resolve
       })
@@ -992,7 +992,7 @@ test_that("automatic refresh retry cooldown survives new sessions", {
   f <- manager_test_fixture()
   cookie <- manager_test_cookie(f)
   calls <- 0L
-  local_mocked_bindings(refresh_token_dispatch = function(...) {
+  local_mocked_bindings(coordinate_refresh = function(...) {
     calls <<- calls + 1L
     stop(refresh_outcome_error(
       simpleError("offline before send"),
@@ -1209,7 +1209,7 @@ test_that("a retained refresh notifies a replacement session after its initiator
   finish <- NULL
   completed <- FALSE
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       promises::promise(function(resolve, reject) {
         finish <<- resolve
       })
@@ -1291,7 +1291,7 @@ for (retention in c("browser", "account")) {
       refreshes <- 0L
       requests <- 0L
       local_mocked_bindings(
-        refresh_token_dispatch = function(...) {
+        coordinate_refresh = function(...) {
           refreshes <<- refreshes + 1L
           manager_test_token("current-access", "current-refresh")
         },
@@ -1549,7 +1549,7 @@ test_that("document base insertion invalidates old HTML length and validators", 
       "X-Frame-Options" = "DENY"
     )
   )
-  updated <- connection_manager_document_base(response, "https://app.example/")
+  updated <- oauth_document_base(response, "https://app.example/")
   expect_null(updated[["headers"]][["Content-Length"]])
   expect_null(updated[["headers"]][["ETag"]])
   expect_null(updated[["headers"]][["Content-MD5"]])
@@ -1617,11 +1617,73 @@ test_that("shared upstream grants can cascade revocation beyond one local connec
   }
 })
 
+test_that("disconnect all cancels managed logins waiting for a browser cookie", {
+  local_options(shinyOAuth.skip_browser_token = FALSE)
+  redirects <- list()
+  ack <- new.env(parent = emptyenv())
+  local_mocked_bindings(
+    send_oauth_module_set_browser_token = function(
+      ...,
+      request_id = NULL,
+      token = NULL
+    ) {
+      ack[["id"]] <- request_id
+      ack[["token"]] <- token
+    },
+    send_oauth_module_redirect = function(session, url) {
+      redirects[[length(redirects) + 1L]] <<- url
+    }
+  )
+  f <- manager_test_fixture()
+  cookie <- manager_test_cookie(f)
+  shiny::testServer(
+    oauth_connections_server,
+    args = list(id = "health", manager = f[["manager"]]),
+    session = manager_test_session(cookie),
+    {
+      session[["flushReact"]]()
+      api <- session[["getReturned"]]()
+      other <- connection_manager_controller(f[["manager"]], session)
+      acknowledge <- function() {
+        expect_true(is_valid_string(ack[["id"]]))
+        session[["setInputs"]](
+          `a-shinyOAuth_sid` = ack[["token"]],
+          `a-shinyOAuth_cookie_ack` = list(requestId = ack[["id"]])
+        )
+        later::run_now(0)
+        session[["flushReact"]]()
+      }
+      for (replace in c(FALSE, TRUE)) {
+        if (replace) {
+          token <- manager_test_token()
+          token@granted_scopes <- "read"
+          api[["reauthorize"]](manager_test_accept(controller, token = token))
+          other[["disconnect_all"]](FALSE)
+        } else {
+          api[["connect"]]("a")
+          api[["disconnect_all"]](FALSE)
+        }
+        acknowledge()
+        expect_length(redirects, 0L)
+        expect_length(f[["manager"]][["state"]][["pending"]], 0L)
+      }
+      api[["connect"]]("a")
+      acknowledge()
+      poll_for_async(function() length(redirects) > 0L, session)
+      expect_length(redirects, 1L)
+      expect_identical(
+        httr2::url_parse(redirects[[1L]])[["query"]][["scope"]],
+        "read write"
+      )
+    }
+  )
+})
+
 test_that("a managed request does not rerun after rotating its own token", {
   f <- manager_test_fixture()
   calls <- refreshes <- 0L
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       refreshes <<- refreshes + 1L
       manager_test_token("rotated")
     },

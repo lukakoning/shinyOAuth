@@ -321,9 +321,7 @@ test_that("callback iss matching expected issuer is accepted", {
       enc <- parse_query_param(url, "state")
 
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t"),
         .package = "shinyOAuth",
         {
           values[[".process_query"]](paste0(
@@ -362,9 +360,7 @@ test_that("callback iss matching expected issuer is accepted in strict mode", {
       enc <- parse_query_param(url, "state")
 
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t"),
         .package = "shinyOAuth",
         {
           values[[".process_query"]](paste0(
@@ -449,9 +445,7 @@ test_that("callback iss mismatching expected issuer is rejected", {
       enc <- parse_query_param(url, "state")
 
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t"),
         .package = "shinyOAuth",
         {
           values[[".process_query"]](paste0(
@@ -492,9 +486,7 @@ test_that("callback issuer opt-out skips mismatched iss in module callbacks", {
       enc <- parse_query_param(url, "state")
 
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t"),
         .package = "shinyOAuth",
         {
           values[[".process_query"]](paste0(
@@ -533,9 +525,7 @@ test_that("callback without iss parameter retains current behavior", {
       enc <- parse_query_param(url, "state")
 
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t"),
         .package = "shinyOAuth",
         {
           values[[".process_query"]](paste0("?code=ok&state=", enc))
@@ -568,7 +558,7 @@ test_that("callback without iss parameter is rejected in strict mode", {
       enc <- parse_query_param(url, "state")
 
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           fail("token exchange should not run when iss is required")
         },
         .package = "shinyOAuth",
@@ -605,7 +595,7 @@ test_that("callback without iss parameter is rejected when provider advertises R
       enc <- parse_query_param(url, "state")
 
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           fail("token exchange should not run when iss is required")
         },
         .package = "shinyOAuth",
@@ -673,9 +663,7 @@ test_that("callback iss with trailing slash rejected under strict equality", {
       enc <- parse_query_param(url, "state")
 
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t"),
         .package = "shinyOAuth",
         {
           values[[".process_query"]](paste0(
@@ -799,9 +787,7 @@ test_that("handle_callback accepts matching callback iss", {
   enc <- parse_query_param(url, "state")
 
   token <- with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("t"),
     .package = "shinyOAuth",
     {
       shinyOAuth::handle_callback(
@@ -828,7 +814,7 @@ test_that("handle_callback rejects mismatched callback iss before token exchange
   enc <- parse_query_param(url, "state")
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       fail(
         "token exchange should not run when callback iss mismatches"
       )
@@ -860,9 +846,7 @@ test_that("handle_callback skips mismatched callback iss when opt-out is explici
   enc <- parse_query_param(url, "state")
 
   token <- with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("t"),
     .package = "shinyOAuth",
     {
       shinyOAuth::handle_callback(
@@ -887,7 +871,7 @@ test_that("handle_callback rejects missing iss in strict mode before token excha
   enc <- parse_query_param(url, "state")
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       fail(
         "token exchange should not run when callback iss is required"
       )

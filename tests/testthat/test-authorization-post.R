@@ -270,7 +270,7 @@ test_that("POST browser handler preserves literal fields and validates form mess
 test_that("prepared POST work requires live state and an unexpired PAR reference", {
   client <- make_test_client()
   client@authorization_method <- "POST"
-  prepared <- prepare_call_internal(
+  prepared <- start_authorization(
     client,
     valid_browser_token(),
     .defer_build = TRUE
@@ -300,11 +300,7 @@ test_that("async POST sends only the current authorization after worker completi
     client <- make_test_client()
     client@authorization_method <- "POST"
     client@provider@par_url <- "https://example.com/par"
-    work <- new.env(parent = emptyenv())
-    work[["promise"]] <- promises::promise(function(resolve, reject) {
-      work[["resolve"]] <- resolve
-      work[["reject"]] <- reject
-    })
+    work <- make_deferred_promise()
     sent <- list()
     local_mocked_bindings(
       async_dispatch = function(expr, args, ...) {
@@ -336,7 +332,7 @@ test_that("async POST sends only the current authorization after worker completi
           values[["logout"]]()
         }
         if (action == "replacement") {
-          .begin_auth_operation("login", values[["token"]], new_epoch = TRUE)
+          lifecycle[["begin"]]("login", values[["token"]], new_epoch = TRUE)
         }
         if (action == "failure") {
           work[["reject"]](simpleError("provider unavailable"))
@@ -372,4 +368,24 @@ test_that("async POST sends only the current authorization after worker completi
       }
     )
   }
+})
+
+test_that("a POST URL request fails before browser acknowledgement", {
+  local_options(shinyOAuth.skip_browser_token = FALSE)
+  client <- make_test_client()
+  client@authorization_method <- "POST"
+  shiny::testServer(
+    oauth_module_server,
+    args = list(id = "auth", client = client, auto_redirect = FALSE),
+    {
+      session[["flushReact"]]()
+      expect_error(
+        values[["build_auth_url"]](),
+        "request_login",
+        class = "shinyOAuth_config_error"
+      )
+      expect_null(browser_ack[["id"]])
+      expect_null(values[["error"]])
+    }
+  )
 })

@@ -103,9 +103,9 @@ test_that("strict ID token and UserInfo validation accept the exact requested nu
     for (content_type in c("application/json", "application/jwt")) {
       body <- if (content_type == "application/jwt") sign(json) else json
       if (identical(returned, value)) {
-        expect_identical(fetch_userinfo(client, "synthetic")[["level"]], value)
+        expect_identical(get_userinfo(client, "synthetic")[["level"]], value)
       } else {
-        expect_error(fetch_userinfo(client, "synthetic"), class = "shinyOAuth_userinfo_error")
+        expect_error(get_userinfo(client, "synthetic"), class = "shinyOAuth_userinfo_error")
       }
     }
   }

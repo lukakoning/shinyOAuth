@@ -1,6 +1,6 @@
 test_that("polling intervals accept both spellings and released positions", {
   local_mocked_bindings(
-    oauth_module_server_impl = function(...) list(...),
+    start_login_module = function(...) list(...),
     .package = "shinyOAuth"
   )
   current <- oauth_module_server(
@@ -22,9 +22,13 @@ test_that("polling intervals accept both spellings and released positions", {
   )
   expect_identical(current, legacy)
   expect_identical(current, positional)
-  expect_identical(current[["refresh_check_interval"]], 4321)
   expect_identical(
-    oauth_module_server("auth", "client")[["refresh_check_interval"]],
+    current[["session_policy"]][["refresh_check_interval"]],
+    4321
+  )
+  defaults <- oauth_module_server("auth", "client")
+  expect_identical(
+    defaults[["session_policy"]][["refresh_check_interval"]],
     10000
   )
   expect_error(
@@ -51,7 +55,7 @@ test_that("resource and refresh helpers preserve released named arguments", {
   expect_identical(preferred[["headers"]], legacy[["headers"]])
   expect_identical(preferred[["options"]], legacy[["options"]])
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) list(...),
+    coordinate_refresh = function(...) list(...),
     .package = "shinyOAuth"
   )
   expect_identical(
@@ -123,7 +127,7 @@ test_that("token operation aliases select identical tokens and preserve defaults
 test_that("callback aliases forward the same state and browser binding", {
   client <- make_test_client(use_pkce = TRUE, use_nonce = FALSE)
   local_mocked_bindings(
-    handle_callback_internal = function(...) list(...),
+    complete_authorization = function(...) list(...),
     .package = "shinyOAuth"
   )
   preferred <- handle_callback(

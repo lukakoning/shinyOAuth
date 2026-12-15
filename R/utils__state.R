@@ -65,20 +65,12 @@ state_payload_decrypt_validate <- function(
     },
     error = function(e) {
       # Failure audit; include encrypted payload digest (state may be unknown)
-      try(
-        audit_event(
-          "callback_validation_failed",
-          context = list(
-            provider = client@provider@name %||% NA_character_,
-            issuer = client@provider@issuer %||% NA_character_,
-            client_id_digest = string_digest(client@client_id),
-            state_digest = string_digest(encrypted_payload),
-            error_class = paste(class(e), collapse = ", "),
-            phase = "payload_validation"
-          ),
-          shiny_session = shiny_session
-        ),
-        silent = TRUE
+      audit_callback_validation_failure(
+        client,
+        e,
+        "payload_validation",
+        state = encrypted_payload,
+        shiny_session = shiny_session
       )
       rethrow_with_context(
         e,
@@ -140,24 +132,12 @@ state_payload_revalidate <- function(
         payload[["state"]],
         error = function(...) NULL
       )
-      try(
-        audit_event(
-          "callback_validation_failed",
-          context = list(
-            provider = client@provider@name %||% NA_character_,
-            issuer = client@provider@issuer %||% NA_character_,
-            client_id_digest = string_digest(client@client_id),
-            state_digest = if (is_valid_string(payload_state)) {
-              string_digest(payload_state)
-            } else {
-              NA_character_
-            },
-            error_class = paste(class(e), collapse = ", "),
-            phase = "payload_validation"
-          ),
-          shiny_session = shiny_session
-        ),
-        silent = TRUE
+      audit_callback_validation_failure(
+        client,
+        e,
+        "payload_validation",
+        state = if (is_valid_string(payload_state)) payload_state else NULL,
+        shiny_session = shiny_session
       )
       rethrow_with_context(
         e,
@@ -169,6 +149,58 @@ state_payload_revalidate <- function(
       )
     }
   )
+}
+
+#' Record a failed callback check
+#'
+#' Keep the error class and phase. Record only digests for callback values.
+#' Reporting failures must leave the original condition available to the caller.
+#'
+#' @param client Client that received the response.
+#' @param error Condition raised by the validation step.
+#' @param phase Name of the failed check.
+#' @param state State value available to this check, if any.
+#' @param shiny_session Captured session for a worker, if available.
+#' @param browser_token Binding presented to the browser check, including NULL
+#'   when absent.
+#' @param handle Bridge handle presented for form_post lookup.
+#' @return Invisibly returns NULL.
+#' @keywords internal
+#' @noRd
+audit_callback_validation_failure <- function(
+  client,
+  error,
+  phase,
+  state = NULL,
+  shiny_session = NULL,
+  browser_token = NULL,
+  handle = NULL
+) {
+  try(
+    {
+      context <- list(
+        provider = client@provider@name %||% NA_character_,
+        issuer = client@provider@issuer %||% NA_character_,
+        client_id_digest = string_digest(client@client_id),
+        state_digest = string_digest(state)
+      )
+      if (!missing(browser_token)) {
+        context[["browser_token_digest"]] <- string_digest(browser_token)
+      }
+      if (!is.null(handle)) {
+        context[["handle_digest"]] <- string_digest(handle)
+      }
+      context[["error_class"]] <- paste(class(error), collapse = ", ")
+      context[["phase"]] <- phase
+      audit_event(
+        "callback_validation_failed",
+        context = context,
+        shiny_session = shiny_session
+      )
+    },
+    silent = TRUE
+  )
+  invisible(NULL)
 }
 
 #' Audit successful callback state validation
@@ -350,10 +382,18 @@ state_policy_normalize_value <- function(value) {
 
 # Fixed v2 encodings shared by common policy defaults.
 state_policy_constants <- list(
-  FALSE, NA_character_, TRUE, character(), NULL, list(), NA, NA_real_
+  FALSE,
+  NA_character_,
+  TRUE,
+  character(),
+  NULL,
+  list(),
+  NA,
+  NA_real_
 )
 state_policy_constant_encodings <- lapply(
-  state_policy_constants, state_policy_encode_component
+  state_policy_constants,
+  state_policy_encode_component
 )
 
 #' Normalize a character-like set for policy fingerprints
@@ -1160,9 +1200,8 @@ state_store_get_remove <- function(client, state, shiny_session = NULL) {
     )
   }
 
-  if (client@response_mode %in% c("form_post", "form_post.jwt")) {
-    oauth_form_post_store_remove_siblings(client, state)
-  }
+  # Both GET and POST use the bridge, including provider-selected modes.
+  oauth_form_post_store_remove_siblings(client, state)
 
   ssv
 }

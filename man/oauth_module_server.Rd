@@ -55,7 +55,8 @@ expiry when a refresh token is available. Default \code{FALSE}. The module
 schedules refresh at approximately \code{expires_at - refresh_lead_seconds}.}
 
 \item{refresh_lead_seconds}{Number of seconds before expiry to attempt
-proactive refresh (default: 60). An already running refresh, including one
+proactive refresh (default 60). Supply a positive lead when proactive
+refresh is enabled. An already running refresh, including one
 requested on demand, has this many seconds plus 5 after access-token expiry
 to finish before the module clears the authorization. This grace period
 never extends \code{reauth_after_seconds}.}
@@ -248,11 +249,12 @@ the retained login, while connection methods check the selected API token.
 
 \section{Advanced worker behavior}{
 
-Signed-request preparation, pushed authorization requests (PAR) and query
-JARM verification can run in workers. State-store access and publication of
-hosted Request Objects stay in the main process. Setup-time discovery,
-standalone \code{\link[=prepare_call]{prepare_call()}} and JARM verification in \code{\link[=oauth_form_post_ui]{oauth_form_post_ui()}}
-remain synchronous. Configure timeouts for those operations; see the
+Signed-request preparation, pushed authorization requests (PAR) and direct
+module query JARM verification can run in workers. Both \code{\link[=oauth_ui]{oauth_ui()}} (GET)
+and \code{\link[=oauth_form_post_ui]{oauth_form_post_ui()}} (POST) verify JARM synchronously before handoff.
+A signing-key cache miss can block the Shiny process even with \code{async = TRUE}.
+State-store access, hosted Request Object publication, setup-time discovery
+and standalone \code{\link[=prepare_call]{prepare_call()}} also stay synchronous. For timeouts see the
 \href{https://lukakoning.github.io/shinyOAuth/articles/package-options.html}{package options reference}.
 }
 
@@ -425,7 +427,15 @@ if (
             query = list(per_page = 30)
           )
           httr2::resp_check_status(resp)
-          httr2::resp_body_json(resp, simplifyVector = TRUE)
+          httr2::resp_check_content_type(
+            resp,
+            "application/json",
+            valid_suffix = "json"
+          )
+          jsonlite::parse_json(
+            httr2::resp_body_string(resp, "UTF-8"),
+            simplifyVector = TRUE
+          )
         },
         error = function(e) NULL
       )

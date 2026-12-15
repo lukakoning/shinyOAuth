@@ -628,7 +628,7 @@ test_that("real wrapped JARM transport rejections preserve state and avoid token
 test_that("query budget, cache expiry, cache failure and pressure remain fail closed", {
   cache <- oauth_callback_rejection_cache()
   client <- make_test_client()
-  ui <- oauth_ui_impl(
+  ui <- create_callback_ui(
     function(...) stop("app must not render"),
     "auth",
     client,

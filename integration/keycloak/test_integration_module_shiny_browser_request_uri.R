@@ -1,11 +1,5 @@
 ## Integration test: Browser E2E request_uri flow against Keycloak
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
 if (!exists("keycloak_expect_callback_rejection_page", mode = "function")) {
   source(file.path(
     dirname(sys.frame(1)[["ofile"]] %||% "."),
@@ -186,7 +180,7 @@ if (!exists("keycloak_expect_callback_rejection_page", mode = "function")) {
           call. = FALSE
         )
       }
-      source("integration/keycloak/helper-keycloak.R")
+      source("integration/keycloak/helper-keycloak.R", chdir = TRUE)
 
       parsed_public_base <- httr2::url_parse(public_base_url)
       public_scheme <- tolower(as.character(
@@ -634,20 +628,6 @@ if (!exists("keycloak_expect_callback_rejection_page", mode = "function")) {
   )
 }
 
-.wait_for_request_uri_auth_url <- function(drv, timeout = 15000) {
-  drv[["wait_for_js"]](
-    "
-    (function () {
-      var el = document.querySelector('#auth_url');
-      return !!(el && el.innerText && el.innerText !== '<none>');
-    })();
-  ",
-    timeout = timeout
-  )
-
-  .read_request_uri_browser_state(drv)
-}
-
 .wait_for_request_uri_capture <- function(
   drv,
   timeout = 20000,
@@ -679,11 +659,6 @@ if (!exists("keycloak_expect_callback_rejection_page", mode = "function")) {
   )
 
   .read_request_uri_browser_state(drv)
-}
-
-.navigate_browser_to_url <- function(drv, url) {
-  url_json <- jsonlite::toJSON(url, auto_unbox = TRUE)
-  drv[["run_js"]](paste0("window.location.href = ", url_json, ";"))
 }
 
 .replace_callback_base_url <- function(callback_url, new_base_url) {
@@ -832,7 +807,7 @@ testthat::test_that("Shiny module E2E request_uri flow succeeds with public base
 
   drv[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
 
-  state <- .wait_for_request_uri_auth_url(drv)
+  state <- keycloak_wait_for_auth_url(drv, .read_request_uri_browser_state)
   capture_state <- .wait_for_request_uri_capture(drv)
 
   request_uri_url <- trimws(capture_state[["request_uri_url"]] %||% "")
@@ -851,7 +826,7 @@ testthat::test_that("Shiny module E2E request_uri flow succeeds with public base
   testthat::expect_match(request_uri_url, "shinyOAuth_request_object=")
   testthat::expect_false(grepl("/session/", request_uri_url, fixed = TRUE))
 
-  .navigate_browser_to_url(drv, state[["auth_url"]])
+  keycloak_navigate(drv, state[["auth_url"]])
 
   login_state <- keycloak_wait_for_login_or_auth_result(drv, timeout = 10000)
   if (identical(login_state, "login")) {
@@ -953,10 +928,10 @@ testthat::test_that("Shiny module E2E request_uri replay does not leak stale sta
 
   drv[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
 
-  prepared <- .wait_for_request_uri_auth_url(drv)
+  prepared <- keycloak_wait_for_auth_url(drv, .read_request_uri_browser_state)
   .wait_for_request_uri_capture(drv)
 
-  .navigate_browser_to_url(drv, prepared[["auth_url"]])
+  keycloak_navigate(drv, prepared[["auth_url"]])
 
   login_state <- keycloak_wait_for_login_or_auth_result(drv, timeout = 10000)
   if (identical(login_state, "login")) {
@@ -970,7 +945,7 @@ testthat::test_that("Shiny module E2E request_uri replay does not leak stale sta
   testthat::expect_match(auth_state, "authenticated: TRUE", fixed = TRUE)
   testthat::expect_match(auth_state, "error_description: <none>", fixed = TRUE)
 
-  .navigate_browser_to_url(drv, prepared[["auth_url"]])
+  keycloak_navigate(drv, prepared[["auth_url"]])
   drv[["wait_for_js"]](
     "
     (function () {
@@ -988,7 +963,7 @@ testthat::test_that("Shiny module E2E request_uri replay does not leak stale sta
     ignore.case = TRUE
   )
 
-  .navigate_browser_to_url(drv, app_url)
+  keycloak_navigate(drv, app_url)
   drv[["wait_for_js"]](
     "
     (function () {
@@ -1052,13 +1027,16 @@ testthat::test_that("Shiny module E2E request_uri expiry is rejected before call
   )
   app_url <- sprintf("http://127.0.0.1:%d", app_port)
 
+  # Issuance rounds down to whole seconds. A one-second lifetime can end
+  # during signing, before the app can publish the URL under test.
+  request_object_ttl <- 5
   app_process <- .start_request_uri_app(
     repo_root = .repo_root(),
     app_port = app_port,
     public_base_url = public_base_url,
     app_url = app_url,
     prepare_only = TRUE,
-    request_object_ttl = 1
+    request_object_ttl = request_object_ttl
   )
   on.exit(.stop_request_uri_app(app_process), add = TRUE)
   .wait_for_request_uri_app(app_process, app_port)
@@ -1083,12 +1061,13 @@ testthat::test_that("Shiny module E2E request_uri expiry is rejected before call
 
   drv[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
 
-  prepared <- .wait_for_request_uri_auth_url(drv)
+  prepared <- keycloak_wait_for_auth_url(drv, .read_request_uri_browser_state)
   .wait_for_request_uri_capture(drv)
 
-  Sys.sleep(2)
+  # Start the expiry wait only after the browser has seen the published URL.
+  Sys.sleep(request_object_ttl + 1)
 
-  .navigate_browser_to_url(drv, prepared[["auth_url"]])
+  keycloak_navigate(drv, prepared[["auth_url"]])
   drv[["wait_for_js"]](
     "
     (function () {
@@ -1106,7 +1085,7 @@ testthat::test_that("Shiny module E2E request_uri expiry is rejected before call
     ignore.case = TRUE
   )
 
-  .navigate_browser_to_url(drv, app_url)
+  keycloak_navigate(drv, app_url)
   drv[["wait_for_js"]](
     "
     (function () {
@@ -1206,7 +1185,7 @@ testthat::test_that("Shiny module E2E encrypted request_uri flow succeeds with p
 
   drv[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
 
-  state <- .wait_for_request_uri_auth_url(drv)
+  state <- keycloak_wait_for_auth_url(drv, .read_request_uri_browser_state)
   capture_state <- .wait_for_request_uri_capture(
     drv,
     require_request_object = TRUE
@@ -1249,7 +1228,7 @@ testthat::test_that("Shiny module E2E encrypted request_uri flow succeeds with p
     "A256CBC-HS512"
   )
 
-  .navigate_browser_to_url(drv, state[["auth_url"]])
+  keycloak_navigate(drv, state[["auth_url"]])
 
   login_state <- keycloak_wait_for_login_or_auth_result(drv, timeout = 10000)
   if (identical(login_state, "login")) {
@@ -1349,7 +1328,7 @@ testthat::test_that("Shiny module E2E request_uri callback with tampered cookie 
   )
 
   drv[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
-  payload <- .wait_for_request_uri_auth_url(drv)
+  payload <- keycloak_wait_for_auth_url(drv, .read_request_uri_browser_state)
   payload <- c(payload, .read_request_uri_csrf_payload(drv, app_url))
 
   testthat::expect_true(nzchar(payload[["cookie_name"]] %||% ""))
@@ -1369,7 +1348,7 @@ testthat::test_that("Shiny module E2E request_uri callback with tampered cookie 
   )
   testthat::expect_identical(tampered[["current_value"]], attacker_cookie)
 
-  .navigate_browser_to_url(drv, payload[["auth_url"]])
+  keycloak_navigate(drv, payload[["auth_url"]])
 
   login_state <- keycloak_wait_for_login_or_auth_result(drv, timeout = 20000)
   if (identical(login_state, "login")) {
@@ -1520,8 +1499,8 @@ testthat::test_that("Shiny module E2E request_uri swapped callbacks are rejected
   drv_a[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
   drv_b[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
 
-  state_a <- .wait_for_request_uri_auth_url(drv_a)
-  state_b <- .wait_for_request_uri_auth_url(drv_b)
+  state_a <- keycloak_wait_for_auth_url(drv_a, .read_request_uri_browser_state)
+  state_b <- keycloak_wait_for_auth_url(drv_b, .read_request_uri_browser_state)
 
   login_a <- perform_login_form_as(
     state_a[["auth_url"]],
@@ -1549,7 +1528,7 @@ testthat::test_that("Shiny module E2E request_uri swapped callbacks are rejected
     app_url_b
   )
 
-  .navigate_browser_to_url(drv_a, swapped_for_a)
+  keycloak_navigate(drv_a, swapped_for_a)
   # The GET bridge rejects foreign state before rendering the Shiny app.
   drv_a[["wait_for_js"]](
     "document.body && document.body.innerText.includes('State payload decryption or validation failed')",
@@ -1572,7 +1551,7 @@ testthat::test_that("Shiny module E2E request_uri swapped callbacks are rejected
     "document.querySelector('#auth_state') === null"
   ))
 
-  .navigate_browser_to_url(drv_b, legit_for_b)
+  keycloak_navigate(drv_b, legit_for_b)
   auth_state_b <- .wait_for_request_uri_auth_state_transition(
     drv_b,
     previous_state = state_b[["auth_state"]],
@@ -1582,7 +1561,7 @@ testthat::test_that("Shiny module E2E request_uri swapped callbacks are rejected
   testthat::expect_match(auth_state_b, "authenticated: TRUE", fixed = TRUE)
   testthat::expect_identical(user_b[["preferred_username"]], "bob")
 
-  .navigate_browser_to_url(drv_a, legit_for_a)
+  keycloak_navigate(drv_a, legit_for_a)
   recovered_state_a <- .wait_for_request_uri_auth_state_transition(
     drv_a,
     previous_state = state_a[["auth_state"]],

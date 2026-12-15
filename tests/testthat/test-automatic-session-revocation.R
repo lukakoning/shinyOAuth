@@ -15,7 +15,7 @@ test_that("refresh failure revokes original credentials only after local access 
           calls <- character()
           read_local_token <- NULL
           local_mocked_bindings(
-            refresh_token_dispatch = function(...) {
+            coordinate_refresh = function(...) {
               error <- refresh_outcome_error(
                 simpleError("synthetic refresh failure"),
                 outcome
@@ -56,9 +56,9 @@ test_that("refresh failure revokes original credentials only after local access 
             ),
             {
               read_local_token <<- function() values[["token"]]
-              .accept_login_token(token, NULL)
+              lifecycle[["accept"]](token, NULL)
               result <- tryCatch(
-                .refresh_current_token(async = async),
+                refresh_current_token(async = async),
                 error = identity
               )
               if (inherits(result, "promise")) {
@@ -121,7 +121,7 @@ test_that("automatic clearing revokes opted-in credentials before session end", 
       )
       calls <- character()
       local_mocked_bindings(
-        handle_callback = function(...) token,
+        complete_authorization = function(...) token,
         revoke_token = function(client, token, token_kind, ...) {
           calls <<- c(calls, token_kind)
           # A failed refresh-token attempt must not suppress access cleanup.

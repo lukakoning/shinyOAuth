@@ -60,7 +60,7 @@ if (
         !is.null(tok),
         "\n",
         "Has refresh token: ",
-        !is.null(tok) && isTRUE(nzchar(tok@refresh_token)),
+        !is.null(tok) && isTRUE(nzchar(tok@refresh_token, keepNA = TRUE)),
         "\n",
         "Has ID token: ",
         !is.null(tok) && !is.na(tok@id_token),

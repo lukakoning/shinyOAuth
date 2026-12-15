@@ -307,8 +307,12 @@ and `handle_callback()` supply their own browser-binding and HTTP handling.
 
 ## Endpoint-specific authentication
 
-For RFC 10070 client authentication, use the trusted issuer as the sole
-audience and select the recommended explicit type when the provider supports it.
+For RFC 10070 client authentication, pass
+`client_assertion_profile = "rfc10070"` to `oauth_client()`. This preset
+requires a trusted concrete HTTPS issuer and rejects conflicting endpoint
+overrides. The default `"provider"` keeps the legacy token endpoint audience
+and `JWT` type for existing registrations. To set the two fields individually,
+use the trusted issuer as the sole audience and select the explicit type.
 
 ```{r, eval = FALSE}
 client@client_assertion_audience <- provider@issuer
@@ -319,7 +323,8 @@ Apply these settings to client authentication assertions and match them to your
 provider's registration. [RFC 10070, §4](https://www.rfc-editor.org/rfc/rfc10070.html#section-4)
 and [§5 for PAR](https://www.rfc-editor.org/rfc/rfc10070.html#section-5).
 
-PAR, introspection and revocation can each require different authentication:
+PAR, introspection and revocation can each require different authentication.
+This example keeps the issuer as the audience for revocation.
 
 ```{r, eval = FALSE}
 client@endpoint_auth <- list(
@@ -332,15 +337,15 @@ client@endpoint_auth <- list(
   revocation = list(
     token_auth_style = "private_key_jwt",
     client_assertion_private_key = openssl::read_key("keys/revocation-key.pem"),
-    client_assertion_alg = "RS256",
-    client_assertion_audience = "https://id.example.com/revocation"
+    client_assertion_alg = "RS256"
   )
 )
 ```
 
-Unspecified credentials inherit the client settings. Each endpoint has its
-own authentication method and audience. `extra_token_headers` applies only to
-exchange and refresh; `extra_headers` covers other endpoints.
+Unspecified credentials and assertion settings inherit the client defaults.
+For RFC 10070, keep the issuer as the sole audience on every endpoint.
+`extra_token_headers` applies only to exchange and refresh. Use
+`extra_headers` for other endpoints.
 
 ## Certificate binding and platform requirements
 
@@ -523,8 +528,11 @@ Certificate-bound tokens similarly need matching certificate data. Refresh
 must provide fresh binding data; shinyOAuth does not reuse the old certificate
 thumbprint when the new response omits it. Malformed binding data is rejected.
 
-Reading binding data from a JWT access token does not verify that token's
-signature. Introspection can confirm it with the provider. The API must also
+The default follows [RFC 9068 section 6](https://www.rfc-editor.org/rfc/rfc9068.html#section-6)
+and keeps access tokens opaque. Use a token response or introspection for
+confirmation. If a different provider contract requires JWT inspection,
+`options(shinyOAuth.access_token_cnf = "jwt")` also counts unverified payload
+data as an observation. It cannot establish authenticity. The API must also
 enforce binding for a stolen token to be unusable without its key or certificate.
 
 ### DPoP in API requests

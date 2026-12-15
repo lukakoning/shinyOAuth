@@ -89,13 +89,13 @@ test_that("provider-default replacement survives failed callbacks in new session
         args = list(id = "auth", client = client, auto_redirect = FALSE),
         {
           session[["flushReact"]]()
-          .accept_login_token(token, NULL)
+          lifecycle[["accept"]](token, NULL)
           previous <- values[["connection"]]()
           expect_true(previous[["is_usable"]]())
           values[["reauthorize"]]()
           expect_false(previous[["is_usable"]]())
           values[["browser_token"]] <- browser
-          replacement <<- .build_auth_url()
+          replacement <<- login_controller[["build"]]()
         }
       )
       f[["state"]][["scopes"]] <- c("provider.default", "new.admin")
@@ -124,7 +124,7 @@ test_that("provider-default replacement survives failed callbacks in new session
             )
             values[[".process_query"]](paste0("?code=next&state=", state))
             poll_for_async(
-              function() is.null(auth_operations[["active_login_id"]]),
+              function() is.null(auth_operations[["active"]][["login"]]),
               session
             )
           }
@@ -138,7 +138,7 @@ test_that("provider-default replacement survives failed callbacks in new session
           values[["reauthorize"]]()
           values[["browser_token"]] <- browser
           f[["state"]][["scopes"]] <- "provider.default"
-          callback(.build_auth_url())
+          callback(login_controller[["build"]]())
           expect_null(values[["error"]])
           expect_identical(values[["token"]]@granted_scopes, "provider.default")
           if (oidc) {
@@ -151,9 +151,9 @@ test_that("provider-default replacement survives failed callbacks in new session
           count <- length(f[["state"]][["requests"]])
           expect_error(current[["refresh"]](scopes = character()), "non-empty")
           expect_length(f[["state"]][["requests"]], count)
-          expect_true(.refresh_current_token())
+          expect_true(refresh_current_token())
           f[["state"]][["scopes"]] <- c("provider.default", "new.admin")
-          expect_error(.refresh_current_token(), "exceeds")
+          expect_error(refresh_current_token(), "exceeds")
           expect_null(values[["token"]])
         }
       )
@@ -234,7 +234,7 @@ test_that("managed provider-default replacement retains evidence after restorati
             hooks[["accept"]](forged_token, context, as.numeric(Sys.time())),
             "exceeds"
           )
-          url <- f[["authorize"]](prepare_call_internal(
+          url <- f[["authorize"]](start_authorization(
             client,
             browser,
             .transaction_context = context,
@@ -248,7 +248,7 @@ test_that("managed provider-default replacement retains evidence after restorati
             state,
             browser
           )
-          fresh <- handle_callback_internal(
+          fresh <- complete_authorization(
             client,
             "replacement",
             state,
@@ -311,10 +311,10 @@ test_that("an empty replacement grant does not restore provider-default permissi
     args = list(id = "auth", client = client, auto_redirect = FALSE),
     {
       session[["flushReact"]]()
-      .accept_login_token(token, NULL)
+      lifecycle[["accept"]](token, NULL)
       values[["reauthorize"]]()
       values[["browser_token"]] <- browser
-      url <- .build_auth_url()
+      url <- login_controller[["build"]]()
       f[["state"]][["scopes"]] <- character()
       values[[".process_query"]](paste0(
         "?code=replacement&state=",
@@ -322,11 +322,11 @@ test_that("an empty replacement grant does not restore provider-default permissi
       ))
       expect_null(values[["error"]])
       expect_length(values[["token"]]@granted_scopes, 0L)
-      expect_true(.refresh_current_token())
+      expect_true(refresh_current_token())
       expect_length(values[["token"]]@granted_scopes, 0L)
       values[["reauthorize"]]()
       values[["browser_token"]] <- browser
-      url <- .build_auth_url()
+      url <- login_controller[["build"]]()
       f[["state"]][["scopes"]] <- "provider.default"
       values[[".process_query"]](paste0(
         "?code=too-broad&state=",
@@ -336,7 +336,7 @@ test_that("an empty replacement grant does not restore provider-default permissi
       expect_false(is.null(values[["error"]]))
       values[["reauthorize"]]()
       values[["browser_token"]] <- browser
-      url <- .build_auth_url()
+      url <- login_controller[["build"]]()
       f[["state"]][["scopes"]] <- character()
       values[[".process_query"]](paste0(
         "?code=empty-retry&state=",
@@ -346,11 +346,11 @@ test_that("an empty replacement grant does not restore provider-default permissi
       expect_length(values[["token"]]@granted_scopes, 0L)
       expect_true(auth_operations[["refresh_scope_narrowed"]])
       f[["state"]][["scopes"]] <- "provider.default"
-      expect_error(.refresh_current_token(), "exceeds")
+      expect_error(refresh_current_token(), "exceeds")
       expect_null(values[["token"]])
       values[["reauthorize"]]()
       values[["browser_token"]] <- browser
-      url <- .build_auth_url()
+      url <- login_controller[["build"]]()
       values[[".process_query"]](paste0(
         "?code=after-failed-refresh&state=",
         parse_query_param(url, "state")
@@ -421,7 +421,7 @@ test_that("managed empty evidence limits survive restoration and uncertain refre
         context <- hooks[["prepare"]]()
         expect_identical(context[["accepted_extra_scopes"]], character())
         browser <- valid_browser_token()
-        url <- prepare_call_internal(
+        url <- start_authorization(
           client,
           browser,
           .transaction_context = context,
@@ -456,6 +456,32 @@ test_that("managed empty evidence limits survive restoration and uncertain refre
         )[[1L]]
         expect_true(row[["refresh_scope_narrowed"]])
       }
+    )
+  }
+})
+
+test_that("both login paths preserve empty bounds only after narrowing", {
+  client <- make_test_client(use_nonce = FALSE, scopes = character())
+  record <- list(client = client, stored = list(id = "primary"))
+  for (narrowed in c(FALSE, TRUE)) {
+    metadata <- list(
+      scopes = character(),
+      extra_scopes = character(),
+      scope_narrowed = narrowed
+    )
+    managed <- connection_replacement_limits(record, metadata)
+    standalone <- authorization_replacement_limits(
+      client,
+      character(),
+      character(),
+      NULL,
+      narrowed
+    )
+    expect_identical(managed[names(standalone)], standalone)
+    expect_null(standalone[["scopes"]])
+    expect_identical(
+      standalone[["extra_scopes"]],
+      if (narrowed) character() else NULL
     )
   }
 })

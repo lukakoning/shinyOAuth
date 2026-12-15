@@ -1,9 +1,13 @@
 store_test_fixture <- function(max_entries = 1000L) {
   time <- new.env(parent = emptyenv())
   time[["now"]] <- 1000
-  store <- connection_store_memory_impl(100, 10, max_entries, function() {
-    time[["now"]]
-  })
+  store <- with_mocked_bindings(
+    oauth_connection_store_memory(100, 10, max_entries),
+    connection_time = function() {
+      time[["now"]]
+    },
+    .package = "shinyOAuth"
+  )
   owner <- strrep("a", 32)
   id <- strrep("b", 32)
   tx <- strrep("c", 32)
@@ -52,10 +56,14 @@ test_that("connection stores isolate owners and reserve transaction identity", {
 
 test_that("listing an owner only checks deadlines for that owner's records", {
   ticks <- 0L
-  store <- connection_store_memory_impl(100, 10, 10L, function() {
-    ticks <<- ticks + 1L
-    1000
-  })
+  store <- with_mocked_bindings(
+    oauth_connection_store_memory(100, 10, 10L),
+    connection_time = function() {
+      ticks <<- ticks + 1L
+      1000
+    },
+    .package = "shinyOAuth"
+  )
   owner <- strrep("a", 32)
   add <- function(owner, id) {
     store[["create"]](owner, id, id, "client", "fingerprint", "sealed", 1100)

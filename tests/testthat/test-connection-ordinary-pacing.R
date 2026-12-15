@@ -3,10 +3,10 @@ test_that("ordinary managed refresh pacing follows token lifetime after success"
   local_mocked_bindings(Sys.time = function() now, .package = "base")
   calls <- 0L
   lifetime <- 10
-  refresh <- refresh_token_dispatch
+  refresh <- coordinate_refresh
   local_mocked_bindings(
     revoke_token = function(...) invisible(NULL),
-    refresh_token_dispatch = function(oauth_client, token, async = FALSE, ...) {
+    coordinate_refresh = function(oauth_client, token, async = FALSE, ...) {
       result <- refresh(oauth_client, token, async = FALSE, ...)
       if (async) promises::promise_resolve(result) else result
     },
@@ -109,7 +109,7 @@ test_that("ordinary managed success pacing respects the configured refresh lead"
   local_mocked_bindings(Sys.time = function() now, .package = "base")
   fixture <- manager_test_fixture()
   calls <- 0L
-  local_mocked_bindings(refresh_token_impl = function(...) {
+  local_mocked_bindings(exchange_refresh_token = function(...) {
     calls <<- calls + 1L
     token <- manager_test_token()
     token@expires_at <- as.numeric(now) + 10

@@ -36,3 +36,40 @@ test_that("NA optional fields yield clean validator errors", {
   expect_true(S7::S7_inherits(prov, shinyOAuth::OAuthProvider))
   expect_identical(prov@pkce_method, "S256")
 })
+
+test_that("client validation reports the earliest configuration problem", {
+  client <- make_test_client()
+  expect_error(
+    S7::props(client) <- list(
+      jarm_signed_response_alg = "",
+      request_object_audience = "",
+      state_entropy = 1
+    ),
+    "jarm_signed_response_alg must be non-empty"
+  )
+  expect_error(
+    S7::props(client) <- list(
+      request_object_audience = "",
+      request_object_encryption_kid = ""
+    ),
+    "request_object_audience must be non-empty"
+  )
+})
+
+test_that("provider algorithm diagnostics identify the first invalid field", {
+  provider <- make_test_provider()
+  expect_error(
+    S7::props(provider) <- list(
+      request_object_encryption_enc_values_supported = NA_character_,
+      dpop_signing_alg_values_supported = ""
+    ),
+    "request_object_encryption_enc_values_supported must contain only non-empty strings"
+  )
+  expect_error(
+    S7::props(provider) <- list(
+      jarm_signing_alg_values_supported = character(),
+      jarm_encryption_enc_values_supported = c("A128CBC-HS256", "")
+    ),
+    "jarm_encryption_enc_values_supported must contain only non-empty strings"
+  )
+})

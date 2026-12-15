@@ -155,7 +155,7 @@ test_that("real refresh errors pace sibling targets and queued acquisitions", {
             current <- if (managed) {
               connection(manager_test_accept(controller))
             } else {
-              .accept_login_token(manager_test_token(), NULL)
+              lifecycle[["accept"]](manager_test_token(), NULL)
               values[["connection"]]()
             }
             alias <- if (managed) {
@@ -256,7 +256,7 @@ test_that("Retry-After survives a real refresh worker without retaining its resp
   client <- retry_after_test_client(base = sub("/$", "", server[["url"]]()))
   result <- NULL
   promises::then(
-    refresh_token_dispatch(
+    coordinate_refresh(
       client,
       manager_test_token(),
       async = TRUE,

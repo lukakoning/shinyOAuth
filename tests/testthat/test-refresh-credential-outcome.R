@@ -32,7 +32,7 @@ test_that("refresh failures report the renewal credential lifecycle", {
         ))
       )
     },
-    fetch_userinfo = function(...) stop("UserInfo unavailable"),
+    get_userinfo = function(...) stop("UserInfo unavailable"),
     .package = "shinyOAuth"
   )
   expected <- c(
@@ -58,6 +58,25 @@ test_that("refresh failures report the renewal credential lifecycle", {
   )
   error <- tryCatch(refresh_token(client, previous), error = identity)
   expect_identical(error[["refresh_credential_outcome"]], "not_consumed")
+})
+
+test_that("late delivery only permits retry with an unchanged refresh token", {
+  previous <- OAuthToken(access_token = "old", refresh_token = "original")
+  for (replacement in c("original", "rotated")) {
+    late <- OAuthToken(
+      access_token = "late",
+      refresh_token = replacement,
+      expires_at = as.numeric(Sys.time()) - 1
+    )
+    error <- expect_error(
+      validate_refresh_delivery(late, previous),
+      class = "shinyOAuth_token_error"
+    )
+    expect_identical(
+      refresh_credential_retryable(error),
+      identical(replacement, "original")
+    )
+  }
 })
 
 test_that("refresh lifecycle errors survive async dispatch and replay", {
@@ -119,7 +138,7 @@ for (async in c(FALSE, TRUE)) {
         local_options(shinyOAuth.skip_browser_token = TRUE)
         calls <- 0L
         local_mocked_bindings(
-          refresh_token_dispatch = function(...) {
+          coordinate_refresh = function(...) {
             calls <<- calls + 1L
             error <- refresh_outcome_error(
               simpleError("refresh failed"),

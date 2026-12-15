@@ -4,6 +4,12 @@
 ^\.Rproj\.user$
 ^\.venv$
 ^\.codex-review$
+^\.r-audit$
+^\.r-audit\.json$
+^\.codex$
+^\.mcp\.json$
+^CLAUDE\.md$
+^tools/r-audit($|/)
 ^LICENSE\.md$
 ^README\.Rmd$
 ^_pkgdown\.yml$
@@ -33,3 +39,6 @@ codex/*
 ^jarl\.toml$
 ^otel_plan\.md$
 revdep/*
+^ARCHITECTURE\.md$
+^tools/function-sizes\.R$
+^tools/benchmark-connections\.R$

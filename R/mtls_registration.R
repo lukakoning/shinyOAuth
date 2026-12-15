@@ -111,9 +111,7 @@ oauth_client_mtls_registration <- function(
     )
   }
 
-  token_auth_style <- normalize_token_auth_style(
-    oauth_client@provider@token_auth_style %||% "header"
-  )
+  token_auth_style <- effective_client_auth_style(oauth_client)
   if (
     !(token_auth_style %in% MTLS_TOKEN_AUTH_STYLES) &&
       !isTRUE(requests_certificate_bound_tokens)

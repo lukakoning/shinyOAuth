@@ -155,6 +155,9 @@ connection_router_cancel <- function(manager, transaction) {
     rm(list = pending[["route_digest"]], envir = manager[["state"]][["routes"]])
   }
   if (!is.null(pending)) {
+    if (is.function(pending[["release"]])) {
+      pending[["release"]]()
+    }
     if (manager[["retention"]] == "browser") {
       context <- pending[["context"]]
       manager[["state"]][["owners"]][["release"]](

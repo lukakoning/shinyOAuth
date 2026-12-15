@@ -198,7 +198,10 @@ Additional integration suites:
 ## Security test reference
 
 These tests submit altered, reused, or mismatched login requests and check
-how the package and Keycloak respond. Shared helpers live in `helper-keycloak.R`.
+how the package and Keycloak respond. Shared helpers live in `support/`. The `helper-keycloak.R` loader
+loads them into the test environment in a fixed order. With the same Keycloak
+environment and installed package, run a single file from the repository root
+with `testthat::test_file("integration/keycloak/test_integration_keycloak.R")`.
 Browser tests exercise actual redirects and cookies; other tests focus on
 protocol handling without a browser.
 

@@ -125,7 +125,7 @@ test_that("introspection preserves target refresh consent with omitted response 
             oauth_module_server,
             args = list(id = "auth", client = client, auto_redirect = FALSE),
             {
-              .accept_login_token(token, NULL)
+              lifecycle[["accept"]](token, NULL)
               exercise(values[["connection"]]())
               expect_identical(values[["token"]]@refresh_token, "refresh-3")
               expect_true(all(vapply(

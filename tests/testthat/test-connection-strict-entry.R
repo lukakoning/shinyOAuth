@@ -86,3 +86,35 @@ test_that("Strict recovery is bounded and its marker cannot establish an owner",
   req[["HTTP_REFERER"]] <- "https://app.example.evil/"
   expect_null(f[["ui"]](req)[["headers"]][["Set-Cookie"]])
 })
+
+test_that("clearing a revoked owner preserves the original application query", {
+  for (policy in c("Strict", "Lax")) {
+    f <- manager_test_fixture(owner = oauth_browser_owner(same_site = policy))
+    cookie <- manager_test_cookie(f)
+    owners <- f[["manager"]][["state"]][["owners"]]
+    owners[["revoke"]](owners[["resolve"]](sub("^[^=]+=", "", cookie)))
+    query <- "report=summary&view=a%20b&view=c%2Bd&&"
+    # The callback wrapper rejects mixed error handles before owner recovery.
+    rejected <- f[["ui"]](manager_test_request(
+      cookie,
+      query = paste0(query, "&shinyOAuth_callback_error=old")
+    ))
+    expect_match(
+      rejected[["headers"]][["Location"]],
+      "^\\?shinyOAuth_callback_error=ce1_[A-Za-z0-9_-]{43}#$"
+    )
+    expect_null(rejected[["headers"]][["Set-Cookie"]])
+    for (marker in c("", "&shinyOAuth_owner_recovery=1")) {
+      response <- f[["ui"]](manager_test_request(
+        cookie,
+        query = paste0(query, marker)
+      ))
+      expect_identical(response[["status"]], 303L)
+      expect_identical(
+        response[["headers"]][["Location"]],
+        paste0("https://app.example/?", query)
+      )
+      expect_match(response[["headers"]][["Set-Cookie"]], "Max-Age=0")
+    }
+  }
+})

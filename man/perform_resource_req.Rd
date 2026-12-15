@@ -71,8 +71,9 @@ preserves \code{OAuthToken@token_type}, and may infer \code{DPoP} from explicit
 \code{Bearer} unless you pass \code{token_type = "DPoP"} explicitly.}
 
 \item{dpop_nonce}{Optional DPoP nonce to embed in the proof for this
-request. This is primarily useful after a resource server challenges with
-\code{DPoP-Nonce}.}
+request. If you supply a nonce manually, pass it to \code{\link[=perform_resource_req]{perform_resource_req()}}
+when sending a prepared request. Each call replaces existing authentication
+headers and signs a new proof when using DPoP.}
 
 \item{idempotent}{Whether ordinary network/HTTP failures may be
 retried safely. \code{NULL} (default) infers this from the final HTTP method:
@@ -94,7 +95,10 @@ An \link[httr2:httr2]{httr2} response object.
 \description{
 Send an authenticated API request on the user's behalf and return an
 \link[httr2:httr2]{httr2} response. Pass the token from login and the API URL, then read the
-response with \code{\link[httr2:resp_body_json]{httr2::resp_body_json()}} or another httr2 response helper.
+response after checking its status and content type. For JSON, parse the
+response as literal text with
+\code{jsonlite::parse_json(httr2::resp_body_string(response), simplifyVector = FALSE)}.
+This prevents malformed responses from being interpreted as paths or URLs.
 }
 \details{
 The package applies its URL policy, timeouts and redirect defaults. It supports

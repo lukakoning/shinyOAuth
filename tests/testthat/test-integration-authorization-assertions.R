@@ -2,7 +2,7 @@ integration_authorization_helpers <- function() {
   path <- test_path("..", "..", "integration", "keycloak", "helper-keycloak.R")
   skip_if_not(file.exists(path), "Integration helpers unavailable")
   env <- new.env(parent = environment())
-  sys.source(path, envir = env)
+  sys.source(path, envir = env, chdir = TRUE)
   env
 }
 
@@ -58,4 +58,34 @@ test_that("negative authorization assertions require specific protocol evidence"
       redirect
     ))
   }
+})
+
+test_that("Keycloak browser scenarios wait before reading their own outputs", {
+  integration <- integration_authorization_helpers()
+  events <- character()
+  drv <- list(
+    wait_for_js = function(script, timeout) {
+      expect_match(script, "#auth_url", fixed = TRUE)
+      events <<- c(events, paste("wait", timeout))
+    },
+    get_js = function(script) {
+      events <<- c(events, "read")
+      '{"auth_url":"https://example.test/authorize"}'
+    },
+    run_js = function(script) script
+  )
+  state <- integration[["keycloak_wait_for_auth_url"]](
+    drv,
+    integration[["keycloak_browser_state"]],
+    timeout = 30000
+  )
+  expect_identical(events, c("wait 30000", "read"))
+  expect_identical(state[["auth_url"]], "https://example.test/authorize")
+  destination <- 'https://example.test/?q="quoted"'
+  script <- integration[["keycloak_navigate"]](drv, destination)
+  expect_match(
+    script,
+    as.character(jsonlite::toJSON(destination, auto_unbox = TRUE)),
+    fixed = TRUE
+  )
 })

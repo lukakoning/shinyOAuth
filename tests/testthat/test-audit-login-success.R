@@ -53,7 +53,7 @@ test_that("audit_login_success marks unvalidated ID token subjects as unverified
   )
 
   token <- with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "at",
         token_type = "Bearer",

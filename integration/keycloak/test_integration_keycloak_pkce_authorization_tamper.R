@@ -4,13 +4,6 @@
 ## tamper with the outbound authorization URL itself and assert Keycloak does
 ## not issue an authorization code for downgraded or malformed PKCE requests.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 drop_query_param <- function(url, name) {
   pieces <- strsplit(url, "?", fixed = TRUE)[[1]]
   if (length(pieces) < 2L) {

@@ -54,10 +54,10 @@ test_that("fresh callback failures retain verified replacement policy on retry",
             session[["flushReact"]]()
             token <- manager_test_token()
             token@granted_scopes <- "read"
-            .accept_login_token(token, NULL)
+            lifecycle[["accept"]](token, NULL)
             values[["reauthorize"]]()
             values[["browser_token"]] <- browser
-            original_url <<- .build_auth_url()
+            original_url <<- login_controller[["build"]]()
           }
         )
         state <- parse_query_param(original_url, "state")
@@ -101,10 +101,7 @@ test_that("fresh callback failures retain verified replacement policy on retry",
             )
             redirects <<- list()
             values[["reauthorize"]]()
-            session[["setInputs"]](
-              shinyOAuth_sid = browser_ack[["token"]],
-              shinyOAuth_cookie_ack = list(requestId = browser_ack[["id"]])
-            )
+            acknowledge_browser_cookie(session, browser_ack)
             poll_for_async(function() length(redirects) > 0L, session)
             retry_url <- redirects[[length(redirects)]]
             if (is.list(retry_url)) {

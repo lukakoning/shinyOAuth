@@ -4,13 +4,6 @@
 ## drive a real authorization-code login first, then assert token endpoint JWT
 ## client-auth failures are surfaced by the module and consume state.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 extract_login_callback_response <- function(login) {
   response <- login[["response"]] %||% NA_character_
 
@@ -64,19 +57,7 @@ expect_jwt_auth_code_flow_failure <- function(
         info = "State should be single-use even when token exchange fails"
       )
 
-      values[["error"]] <- NULL
-      values[["error_description"]] <- NULL
-      values[["error_uri"]] <- NULL
-
-      values[[".process_query"]](query)
-      session[["flushReact"]]()
-
-      testthat::expect_identical(values[["error"]], "invalid_state")
-      testthat::expect_match(
-        values[["error_description"]] %||% "",
-        "state",
-        ignore.case = TRUE
-      )
+      expect_consumed_callback_rejected(values, session, query)
     }
   )
 }

@@ -1,7 +1,7 @@
 test_that("authentication-age expiry starts a fresh grant while explicit replacement retains narrowing", {
   local_options(shinyOAuth.skip_browser_token = TRUE)
   local_mocked_bindings(
-    refresh_token_dispatch = function(
+    coordinate_refresh = function(
       client,
       token,
       scope_request = NULL,
@@ -40,9 +40,9 @@ test_that("authentication-age expiry starts a fresh grant while explicit replace
         ),
         {
           session[["flushReact"]]()
-          operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-          .accept_login_token(manager_test_token(), NULL)
-          .finish_auth_operation(operation, "login")
+          operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+          lifecycle[["accept"]](manager_test_token(), NULL)
+          lifecycle[["finish"]](operation)
           previous <- values[["connection"]]()
           previous[["refresh"]](scopes = "read")
           expect_identical(previous[["has_scopes"]]("write"), FALSE)
@@ -82,7 +82,7 @@ test_that("single-module reauthorization preserves its accepted scope limit", {
     revoke_token = function(...) {
       revoked <<- revoked + 1L
     },
-    refresh_token_dispatch = function(client, token, scope_request, ...) {
+    coordinate_refresh = function(client, token, scope_request, ...) {
       expect_identical(scope_request[["scopes"]], "read")
       manager_test_token()
     }
@@ -99,10 +99,7 @@ test_that("single-module reauthorization preserves its accepted scope limit", {
       values[["token"]] <- token
       previous <- values[["connection"]]()
       values[["reauthorize"]]()
-      session[["setInputs"]](
-        shinyOAuth_sid = browser_ack[["token"]],
-        shinyOAuth_cookie_ack = list(requestId = browser_ack[["id"]])
-      )
+      acknowledge_browser_cookie(session, browser_ack)
       poll_for_async(function() length(redirects) > 0L, session)
       expect_null(values[["connection"]]())
       expect_identical(previous[["has_scopes"]]("read"), FALSE)
@@ -112,7 +109,7 @@ test_that("single-module reauthorization preserves its accepted scope limit", {
         httr2::url_parse(redirects[[1L]])[["query"]][["scope"]],
         "read"
       )
-      prepared <- prepare_call_internal(
+      prepared <- start_authorization(
         client,
         valid_browser_token(),
         .defer_build = TRUE,
@@ -124,9 +121,9 @@ test_that("single-module reauthorization preserves its accepted scope limit", {
       )
       expect_identical(payload[["scopes"]], "read")
       expect_setequal(payload[["configured_scopes"]], c("read", "write"))
-      operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-      .accept_login_token(token, NULL)
-      .finish_auth_operation(operation, "login")
+      operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+      lifecycle[["accept"]](token, NULL)
+      lifecycle[["finish"]](operation)
       current <- values[["connection"]]()
       expect_identical(current[["has_scopes"]]("write"), FALSE)
       expect_identical(identical(current[["id"]], previous[["id"]]), FALSE)
@@ -141,7 +138,7 @@ test_that("managed replacement preserves restrictions after uncertain refresh", 
   f <- manager_test_fixture()
   cookie <- manager_test_cookie(f)
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       stop("synthetic transport interruption")
     },
     revoke_token = function(...) stop("reauthorization must not revoke")
@@ -198,7 +195,7 @@ test_that("reauthorization scope overrides are authenticated and bounded", {
   local_options(shinyOAuth.skip_browser_token = TRUE)
   client <- make_test_client(use_nonce = FALSE)
   client@scopes <- c("read", "write")
-  prepared <- prepare_call_internal(
+  prepared <- start_authorization(
     client,
     "__SKIPPED__",
     .defer_build = TRUE,
@@ -216,7 +213,7 @@ test_that("reauthorization scope overrides are authenticated and bounded", {
   )
   expect_s3_class(error, "shinyOAuth_state_error")
   error <- tryCatch(
-    prepare_call_internal(client, "__SKIPPED__", .requested_scopes = "admin"),
+    start_authorization(client, "__SKIPPED__", .requested_scopes = "admin"),
     error = identity
   )
   expect_s3_class(error, "shinyOAuth_input_error")
@@ -249,7 +246,7 @@ test_that("replacement code exchange enforces the sealed scope limit", {
   })
   exchange <- function() {
     browser <- valid_browser_token()
-    url <- prepare_call_internal(client, browser, .requested_scopes = "read")
+    url <- start_authorization(client, browser, .requested_scopes = "read")
     handle_callback(
       client,
       code = "synthetic-code",
@@ -294,7 +291,7 @@ test_that("reauthorization discards late refresh without upstream revocation", {
   resolve <- NULL
   revoked <- 0L
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       promises::promise(function(resolve_, reject_) {
         resolve <<- resolve_
       })
@@ -336,7 +333,7 @@ test_that("managed reauthorization routes the selected connection's scope limit"
   resolve <- NULL
   revoked <- 0L
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       promises::promise(function(resolve_, reject_) {
         resolve <<- resolve_
       })

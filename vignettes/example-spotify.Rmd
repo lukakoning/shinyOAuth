@@ -80,7 +80,11 @@ server <- function(input, output, session) {
         refresh = TRUE
       )
       httr2::resp_check_status(response)
-      body <- httr2::resp_body_json(response, simplifyVector = FALSE)
+      httr2::resp_check_content_type(response, "application/json", valid_suffix = "json")
+      body <- jsonlite::parse_json(
+        httr2::resp_body_string(response, "UTF-8"),
+        simplifyVector = FALSE
+      )
       vapply(body[["items"]], function(track) track[["name"]], character(1))
     }, error = function(e) NULL)
     tracks(list(authorization = connection[["id"]], data = data))
@@ -98,7 +102,7 @@ server <- function(input, output, session) {
   })
 }
 
-runApp(shinyApp(ui, server), port = 8100, launch.browser = FALSE)
+shinyApp(ui, server, options = list(port = 8100, launch.browser = FALSE))
 ```
 
 ## API requests and scopes

@@ -12,7 +12,7 @@ oauth_connection(
 }
 \arguments{
 \item{client}{An \link{OAuthClient} with non-empty \code{resource_bases}, created by
-\code{\link[=oauth_client]{oauth_client()}} or \code{\link[=smart_client]{smart_client()}}.}
+\code{\link[=oauth_client]{oauth_client()}}.}
 
 \item{token_reactive}{A Shiny reactive expression returning the current \link{OAuthToken}
 or \code{NULL}, usually \code{shiny::reactive(auth[["token"]])}. It must come from the
@@ -34,8 +34,9 @@ a request with the current token. It reads the reactive token again after
 refresh or logout and restricts requests to the configured APIs.
 This optional wrapper expires with its Shiny session; it does not implement
 refresh itself or retain credentials across redirects.
-Clients with \code{token_targets} must use the module's \code{connection()} factory,
-which retains the authorization's permission limits alongside its tokens.
+SMART clients and clients with \code{token_targets} must use the module's \code{connection()} factory,
+which binds the reference to one login and retains its permission limits.
+A reactive token alone cannot distinguish a fresh SMART launch from refresh.
 }
 \details{
 The module's \code{auth$connection()} factory also supports token acquisition and

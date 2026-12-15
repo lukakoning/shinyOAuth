@@ -60,7 +60,7 @@ test_that("ordinary and narrowed refreshes retain rejected credentials for their
                 messages = list(),
                 warnings = if (
                   failure == "replay" &&
-                    identical(args[["function_name"]], "refresh_token_impl")
+                    identical(args[["function_name"]], "exchange_refresh_token")
                 ) {
                   list(simpleWarning("worker warning promoted in parent"))
                 } else {
@@ -92,7 +92,7 @@ test_that("ordinary and narrowed refreshes retain rejected credentials for their
               current <- if (managed) {
                 connection(manager_test_accept(controller))
               } else {
-                .accept_login_token(manager_test_token(), NULL)
+                lifecycle[["accept"]](manager_test_token(), NULL)
                 values[["connection"]]()
               }
               result <- tryCatch(
@@ -220,10 +220,10 @@ test_that("real worker warning replay retires successful rotated refresh credent
       async = TRUE
     ),
     {
-      .accept_login_token(manager_test_token(), NULL)
+      lifecycle[["accept"]](manager_test_token(), NULL)
       local_options(warn = 2)
       result <- NULL
-      promises::catch(.refresh_current_token(async = TRUE), function(error) {
+      promises::catch(refresh_current_token(async = TRUE), function(error) {
         result <<- error
       })
       poll_for_async(function() !is.null(result), session, timeout = 30)

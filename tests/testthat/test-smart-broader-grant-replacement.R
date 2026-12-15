@@ -38,9 +38,9 @@ test_that("broader SMART grants survive complete replacement authorization", {
     args = list(id = "auth", client = client, auto_redirect = FALSE),
     {
       session[["flushReact"]]()
-      operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-      .accept_login_token(token, NULL)
-      .finish_auth_operation(operation, "login")
+      operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+      lifecycle[["accept"]](token, NULL)
+      lifecycle[["finish"]](operation)
       values[["reauthorize"]]()
       values[["browser_token"]] <- "__SKIPPED__"
       url <- values[["build_auth_url"]]()
@@ -50,7 +50,7 @@ test_that("broader SMART grants survive complete replacement authorization", {
       )
       replacement <- exchange(url)
       expect_identical(replacement@granted_scopes, "user/*.rs")
-      .accept_login_token(replacement, NULL)
+      lifecycle[["accept"]](replacement, NULL)
       expect_true(values[["connection"]]()[["has_scopes"]]("user/Patient.r"))
       expect_false(values[["connection"]]()[["has_scopes"]](
         "user/Observation.r"
@@ -81,7 +81,7 @@ test_that("broader SMART grants survive complete replacement authorization", {
       hooks <- controller[["hooks"]]("a")
       context <- hooks[["prepare"]]()
       expect_identical(context[["requested_scopes"]], "user/Patient.r")
-      url <- prepare_call_internal(
+      url <- start_authorization(
         client,
         "__SKIPPED__",
         .requested_scopes = context[["requested_scopes"]],
@@ -142,5 +142,70 @@ test_that("SMART retained requests preserve reductions and never widen a ceiling
       client@scopes
     ),
     "user/Patient.r"
+  )
+})
+
+test_that("SMART replacement combines filters and resources in the advertised syntax", {
+  site <- smart_client_fixture()
+  check <- function(client, granted, expected) {
+    retained <- smart_authorization_retained_scopes(
+      client,
+      granted,
+      client@scopes
+    )
+    expect_identical(retained, expected)
+    url <- start_authorization(
+      client,
+      valid_browser_token(),
+      .requested_scopes = retained
+    )
+    expect_identical(parse_query_param(url, "scope", decode = TRUE), expected)
+  }
+  client <- smart_client(
+    site,
+    "example",
+    "https://app.example/callback",
+    scopes = "user/*.rs?_id=123",
+    required_scopes = "user/Patient.r?_id=123"
+  )
+  check(client, "user/Patient.rs", "user/Patient.rs?_id=123")
+  expect_length(
+    smart_authorization_retained_scopes(
+      client,
+      "user/Patient.rs?_id=456",
+      client@scopes
+    ),
+    0L
+  )
+  v2 <- site
+  v2[["metadata"]][["capabilities"]] <- Filter(
+    function(x) x != "permission-v1",
+    site[["metadata"]][["capabilities"]]
+  )
+  client <- smart_client(
+    v2,
+    "example",
+    "https://app.example/callback",
+    scopes = "user/*.rs",
+    required_scopes = "user/Patient.r",
+    allow_v1_scopes = TRUE
+  )
+  check(client, "user/Patient.read", "user/Patient.rs")
+  site[["metadata"]][["capabilities"]] <- Filter(
+    function(x) x != "permission-v2",
+    site[["metadata"]][["capabilities"]]
+  )
+  client <- smart_client(
+    site,
+    "example",
+    "https://app.example/callback",
+    scopes = "user/Patient.*",
+    required_scopes = "user/Patient.read",
+    allow_v1_scopes = TRUE
+  )
+  check(client, "user/*.read", "user/Patient.read")
+  expect_error(
+    smart_request_syntax(client, "user/Patient.r"),
+    "cannot be expressed"
   )
 })

@@ -1,12 +1,5 @@
 ## Browser E2E: callback URL/title cleanup after real Keycloak login
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 testthat::test_that("browser callback cleanup removes OAuth parameters from URL and title", {
   maybe_skip_keycloak()
   testthat::skip_if_not_installed("shinytest2")
@@ -21,9 +14,9 @@ testthat::test_that("browser callback cleanup removes OAuth parameters from URL 
     ))
   }
 
-  provider <- shinyOAuth::oauth_provider_keycloak(
-    base_url = "http://localhost:8080",
-    realm = "shinyoauth"
+  provider <- make_provider_for_issuer(
+    name = "keycloak-shinyoauth",
+    use_par = TRUE
   )
   client <- shinyOAuth::oauth_client(
     provider = provider,
@@ -39,6 +32,7 @@ testthat::test_that("browser callback cleanup removes OAuth parameters from URL 
     shiny::verbatimTextOutput("auth_state")
   )
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     auth <- shinyOAuth::oauth_module_server("auth", client)
     output[["auth_state"]] <- shiny::renderText({
       paste(

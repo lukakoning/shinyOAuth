@@ -3,18 +3,6 @@
 # regardless of userinfo_signed_jwt_required (which only controls whether
 # the response content-type must be application/jwt).
 
-# Helper: build a minimal unsigned JWT (header.payload.signature)
-make_unsigned_jwt <- function(payload_list, alg = "none") {
-  header <- jsonlite::toJSON(list(alg = alg, typ = "JWT"), auto_unbox = TRUE)
-  payload <- jsonlite::toJSON(payload_list, auto_unbox = TRUE)
-  paste0(
-    shinyOAuth:::base64url_encode(charToRaw(as.character(header))),
-    ".",
-    shinyOAuth:::base64url_encode(charToRaw(as.character(payload))),
-    "."
-  )
-}
-
 # ── Malformed JWT header (always rejected) ──────────────────────────────────
 
 test_that("decode_userinfo_jwt rejects malformed header (fail-closed)", {
@@ -96,7 +84,7 @@ test_that("unsupported alg (HS256) is rejected even when require_signed = FALSE"
   cli@provider@issuer <- "https://issuer.example.com"
 
   claims <- list(sub = "user-hs256", name = "HS256 User")
-  jwt_body <- make_unsigned_jwt(claims, alg = "HS256")
+  jwt_body <- build_dummy_jwt(claims, alg = "HS256")
 
   local_mocked_bindings(
     req_with_retry = function(req, ...) {
@@ -126,7 +114,7 @@ test_that("unsupported alg (PS384 not in allowed_algs) is rejected", {
   cli@provider@issuer <- "https://issuer.example.com"
 
   claims <- list(sub = "user-ps384", name = "PS384 User")
-  jwt_body <- make_unsigned_jwt(claims, alg = "PS384")
+  jwt_body <- build_dummy_jwt(claims, alg = "PS384")
 
   local_mocked_bindings(
     req_with_retry = function(req, ...) {
@@ -157,7 +145,7 @@ test_that("alg=none is always rejected even when issuer is set and require_signe
   cli@provider@issuer <- "https://issuer.example.com"
 
   claims <- list(sub = "attacker", name = "Attacker Alg None")
-  jwt_body <- make_unsigned_jwt(claims, alg = "none")
+  jwt_body <- build_dummy_jwt(claims, alg = "none")
 
   local_mocked_bindings(
     req_with_retry = function(req, ...) {

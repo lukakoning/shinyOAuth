@@ -116,7 +116,7 @@ test_that("encoded callbacks within an 8000-byte request line reach code exchang
   expect_identical(oauth_form_post_parse_body(query)[["code"]], code)
   exchanged <- NULL
   local_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       exchanged <<- code
       list(access_token = "access", token_type = "Bearer", expires_in = 3600)
     },
@@ -220,5 +220,26 @@ test_that("HTTP entrypoints reject oversized queries before any scanning", {
         if (method == "HEAD") expect_identical(response[["content"]], "")
       }
     }
+  }
+})
+
+test_that("module callback fields use exact names and individual byte limits", {
+  limits <- oauth_callback_limits()
+  limits[["state"]] <- 3L
+  query <- parse_module_callback_fields(
+    "?state_hint=other&error=declined&error_description=&error_uri=",
+    FALSE,
+    FALSE,
+    limits
+  )
+  expect_null(query[["state"]])
+  expect_identical(query[["error"]], "declined")
+  expect_identical(query[["error_description"]], "")
+  expect_identical(query[["error_uri"]], "")
+  for (invalid in c("?state=long", "?state=abc&state=abc", "?iss=")) {
+    expect_error(
+      parse_module_callback_fields(invalid, FALSE, FALSE, limits),
+      class = "shinyOAuth_state_error"
+    )
   }
 })

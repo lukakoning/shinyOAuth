@@ -12,13 +12,6 @@
 ## cross-client code swaps must still fail closed.
 
 # Shared helpers (auto-sourced by testthat::test_dir; explicit for standalone use)
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 testthat::test_that("Login CSRF/account substitution: bob can finish alice's started flow and authenticate as bob", {
   skip_common()
   local_test_options()

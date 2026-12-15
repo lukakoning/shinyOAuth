@@ -939,7 +939,7 @@ test_that("oauth_module_server consumes form_post callback handles", {
       )
 
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           expect_identical(code, "ok")
           list(access_token = "t", token_type = "Bearer", expires_in = 3600)
         },
@@ -1104,7 +1104,7 @@ test_that("oauth_module_server keeps ordinary response params with form_post han
       )
 
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           expect_identical(code, "ok")
           list(access_token = "t", token_type = "Bearer", expires_in = 3600)
         },
@@ -1923,9 +1923,7 @@ test_that("form_post bridge does not duplicate callback validation success audit
       values[["browser_token"]] <- browser_token
 
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t"),
         .package = "shinyOAuth",
         {
           values[[".process_query"]](form_post_query(handle, "auth"))
@@ -1954,9 +1952,7 @@ test_that("form_post callback path emits existing OTel spans", {
       spans <<- c(spans, name)
       force(code)
     },
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("t"),
     .package = "shinyOAuth",
     {
       ui <- oauth_form_post_ui(shiny::fluidPage(), id = "auth", client = cli)
@@ -2190,7 +2186,7 @@ test_that("replaying a colliding transaction preserves another browser's pending
 
     exchanges <- 0L
     local_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
+      swap_code_for_token_set = function(client, code, code_verifier, ...) {
         exchanges <<- exchanges + 1L
         expect_identical(code, "victim-code")
         list(
@@ -2237,4 +2233,55 @@ test_that("replaying a colliding transaction preserves another browser's pending
       "attacker-code"
     )
   }
+})
+
+test_that("the custom cache example supports one-time GET and POST handoffs", {
+  source(system.file("examples", "custom_cache.R", package = "shinyOAuth"), local = TRUE)
+  expect_true(my_cache[["set_if_absent"]]("example", "old", ttl = 0))
+  expect_true(my_cache[["set_if_absent"]]("example", "new", ttl = 30))
+  expect_false(my_cache[["set_if_absent"]]("example", "duplicate"))
+  expect_identical(my_cache[["take"]]("example"), "new")
+  expect_null(my_cache[["take"]]("example"))
+  for (post in c(FALSE, TRUE)) {
+    client <- if (post) make_form_post_test_client() else make_test_client()
+    client@state_store <- my_cache
+    wrapper <- if (post) oauth_form_post_ui else oauth_ui
+    ui <- wrapper(shiny::fluidPage(), "auth", client)
+    state <- parse_query_param(prepare_call(client, valid_browser_token()), "state")
+    data <- paste0("code=example&state=", state)
+    req <- if (post) make_form_post_req(body = data) else callback_rejection_request(data, path = "/")
+    result <- ui(req)
+    expect_identical(result[["status"]], 303L)
+    handle <- parse_query_param(result[["headers"]][["Location"]], "shinyOAuth_form_post", TRUE)
+    take <- function() oauth_form_post_store_take(client, "auth", handle)
+    expect_identical(take()[["code"]], "example")
+    expect_error(take())
+  }
+})
+
+test_that("nested GET and POST continuations resolve assets at the public app base", {
+  for (base in c("/", "/portal/")) {
+    for (post in c(FALSE, TRUE)) {
+      path <- paste0(base, "auth/callback")
+      client <- if (post) make_form_post_test_client() else make_test_client()
+      client@redirect_uri <- paste0("http://localhost:8100", path)
+      wrapper <- if (post) oauth_form_post_ui else oauth_ui
+      ui <- wrapper(shiny::fluidPage(), "auth", client, app_base_path = base)
+      state <- parse_query_param(prepare_call(client, valid_browser_token()), "state")
+      data <- paste0("code=example&state=", state)
+      req <- if (post) make_form_post_req(path, body = data) else callback_rejection_request(data, path = path)
+      location <- ui(req)[["headers"]][["Location"]]
+      expect_match(location, "shinyOAuth_form_post")
+      page <- ui(callback_rejection_request(sub("^\\?", "", location), path = path))
+      expect_match(page[["content"]], paste0('<base href="', base, '">'), fixed = TRUE)
+      expect_match(page[["content"]], "shinyOAuth.js", fixed = TRUE)
+      reload <- ui(callback_rejection_request("", path = path))
+      expect_match(
+        reload[["content"]],
+        paste0('<base href="', base, '">'),
+        fixed = TRUE
+      )
+    }
+  }
+  expect_error(oauth_ui(shiny::fluidPage(), app_base_path = "//example.com/"), "directory")
 })

@@ -57,7 +57,8 @@ Defaults to a broad set of common algorithms, including RSA (RS*), ECDSA
 (ES*), Ed25519, and legacy EdDSA. If the discovery document advertises
 supported algorithms, the intersection of advertised and caller-provided
 algorithms is used to avoid runtime mismatches. If there's no overlap,
-discovery fails with a configuration error (no fallback).}
+the error occurs at discovery for \code{"fapi2"} or at client configuration
+for standard OIDC validation or nonce checks. Neither policy falls back.}
 
 \item{allowed_token_types}{Character vector of allowed token types for
 access tokens issued by this provider. Defaults to 'Bearer'}
@@ -139,8 +140,10 @@ Standard OIDC requires RS256 in the signing metadata. Explicit
 \code{id_token_profile = "fapi2"} instead requires a FAPI signing capability and
 restricts negotiation to implemented FAPI algorithms. The permitted algorithms
 are the intersection of the profile, \code{id_token_allowed_algs} and the
-advertised algorithms; an empty
-intersection is an error. Discovery keeps PKCE \code{S256} and errors when the
+advertised algorithms. With no overlap, the FAPI policy fails at discovery.
+Standard OIDC records the problem and \code{\link[=oauth_client]{oauth_client()}} raises it when
+ID token validation or nonce checking is enabled.
+Discovery keeps PKCE \code{S256} and errors when the
 provider explicitly excludes it, unless you select \code{pkce_method = "plain"}.
 }
 

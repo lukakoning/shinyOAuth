@@ -24,7 +24,7 @@ for (async in c(FALSE, TRUE)) {
         .package = "base"
       )
       local_mocked_bindings(
-        handle_callback = function(...) {
+        complete_authorization = function(...) {
           now <<- now + 2
           result
         },
@@ -60,7 +60,7 @@ for (async in c(FALSE, TRUE)) {
             expect_null(values[["token"]])
             expect_false(is.null(values[["error"]]))
             expect_false(values[["token_stale"]])
-            expect_null(auth_operations[["active_login_id"]])
+            expect_null(auth_operations[["active"]][["login"]])
           }
         )
       })
@@ -105,7 +105,7 @@ for (async in c(FALSE, TRUE)) {
           .package = "base"
         )
         local_mocked_bindings(
-          refresh_token_dispatch = function(...) {
+          coordinate_refresh = function(...) {
             if (async) {
               promises::promise(function(resolve, reject) {
                 finish <<- resolve
@@ -150,7 +150,7 @@ for (async in c(FALSE, TRUE)) {
             expect_identical(values[["refresh_success_generation"]], 0L)
             expect_true(is.na(values[["refresh_last_success_at"]]))
             expect_gt(values[["refresh_next_attempt_at"]], now)
-            expect_null(auth_operations[["active_refresh_id"]])
+            expect_null(auth_operations[["active"]][["refresh"]])
           }
         )
       }

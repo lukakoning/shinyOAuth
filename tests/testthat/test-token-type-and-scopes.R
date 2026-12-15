@@ -37,7 +37,7 @@ test_that("token_type is enforced when present", {
 
   expect_error(
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
+      swap_code_for_token_set = function(client, code, code_verifier, ...) {
         list(access_token = "t", token_type = "mac", expires_in = 60)
       },
       .package = "shinyOAuth",
@@ -90,14 +90,10 @@ test_that("missing requested scopes cause error in strict mode", {
 
   expect_error(
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
-        list(
-          access_token = "t",
-          token_type = "Bearer",
-          scope = "profile email",
-          expires_in = 3600
-        )
-      },
+      swap_code_for_token_set = mock_bearer_exchange(
+        "t",
+        scope = "profile email"
+      ),
       .package = "shinyOAuth",
       shinyOAuth:::handle_callback(
         cli,

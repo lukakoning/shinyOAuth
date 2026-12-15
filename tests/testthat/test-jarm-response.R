@@ -2175,7 +2175,7 @@ test_that("oauth_module_server rejects direct query callbacks for form_post.jwt 
 
   with_mocked_bindings(
     fetch_jwks = function(...) jwks,
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       exchanged_codes <<- c(exchanged_codes, code)
       list(access_token = "t", token_type = "Bearer", expires_in = 3600)
     },
@@ -3149,9 +3149,7 @@ test_that("oauth_module_server handles query.jwt callbacks", {
 
   with_mocked_bindings(
     fetch_jwks = function(...) jwks,
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("t"),
     .package = "shinyOAuth",
     {
       shiny::testServer(
@@ -4050,9 +4048,7 @@ test_that("oauth_module_server handles bridged form_post.jwt callbacks", {
 
   with_mocked_bindings(
     fetch_jwks = function(...) jwks,
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("t"),
     .package = "shinyOAuth",
     {
       shiny::testServer(
@@ -4128,9 +4124,7 @@ test_that("oauth_module_server reuses bridged form_post.jwt validation after the
         )
       )
     },
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("t"),
     .package = "shinyOAuth",
     {
       shiny::testServer(
@@ -4195,7 +4189,7 @@ test_that("oauth_module_server rejects tampered bridged form_post.jwt payloads",
 
   with_mocked_bindings(
     fetch_jwks = function(...) jwks,
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       exchanged_codes <<- c(exchanged_codes, code)
       list(access_token = "t", token_type = "Bearer", expires_in = 3600)
     },
@@ -4384,6 +4378,13 @@ test_that("oauth_module_server rechecks pending query.jwt callbacks after JARM e
   withr::local_options(list(shinyOAuth.expose_error_body = TRUE))
   withr::local_options(list(shinyOAuth.skip_browser_token = FALSE))
 
+  failures <- character()
+  local_options(shinyOAuth.audit_hook = function(event) {
+    if (identical(event[["type"]], "audit_callback_validation_failed")) {
+      failures <<- c(failures, event[["phase"]])
+    }
+  })
+
   fixed_now <- as.POSIXct("2026-05-24 12:00:00", tz = "UTC")
   expired_now <- fixed_now + 61
   sig_key <- openssl::rsa_keygen()
@@ -4468,6 +4469,7 @@ test_that("oauth_module_server rechecks pending query.jwt callbacks after JARM e
             values[["error_description"]] %||% "",
             "JARM payload expired"
           )
+          expect_identical(failures, "callback_response_resume")
           expect_null(values[["pending_callback"]])
           expect_false(isTRUE(values[["authenticated"]]))
         }
@@ -4488,9 +4490,7 @@ test_that("oauth_module_server accepts bridged form_post.jwt callbacks with fixe
 
   with_mocked_bindings(
     fetch_jwks = function(...) jwks,
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "t", token_type = "Bearer", expires_in = 3600)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("t"),
     .package = "shinyOAuth",
     {
       shiny::testServer(
@@ -4567,7 +4567,8 @@ test_that("deferred JARM resume ignores partial matches in pending callback payl
         "state"
       )
 
-      .defer_callback(list(
+      browser_controller[["defer"]](list(
+        type = "jarm",
         type_hint = "error",
         normalized_response = list(
           type_hint = "error",
@@ -4583,7 +4584,7 @@ test_that("deferred JARM resume ignores partial matches in pending callback payl
         ) {
           normalized_response
         },
-        handle_callback_internal = function(
+        complete_authorization = function(
           oauth_client,
           code,
           payload,
@@ -4716,7 +4717,7 @@ test_that("oauth_module_server rejects bridged form_post.jwt aud mismatches with
 
   with_mocked_bindings(
     fetch_jwks = function(...) jwks,
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       exchanged_codes <<- c(exchanged_codes, code)
       list(access_token = "t", token_type = "Bearer", expires_in = 3600)
     },
@@ -4931,4 +4932,51 @@ test_that("JARM verifies Ed25519 signatures and rejects corruption", {
   expect_error(shinyOAuth:::jwk_to_pubkey(jwk), "32 bytes")
   jwk[["crv"]] <- "Ed448"
   expect_error(shinyOAuth:::jwk_to_pubkey(jwk), "only Ed25519")
+})
+
+test_that("the GET wrapper verifies JARM before handing off to the module", {
+  client <- make_jarm_test_client()
+  key <- openssl::rsa_keygen()
+  ui <- oauth_ui(shiny::fluidPage(), "auth", client)
+  url <- prepare_call(client, valid_browser_token())
+  jwt <- make_signed_jarm(
+    list(
+      iss = client@provider@issuer,
+      aud = "abc",
+      exp = as.numeric(Sys.time()) + 120,
+      state = parse_query_param(url, "state"),
+      code = "ok"
+    ),
+    key,
+    kid = "sig-1"
+  )
+  fetched <- NULL
+  local_mocked_bindings(fetch_jwks = function(...) {
+    fetched <<- Sys.getpid()
+    list(keys = list(make_jarm_public_jwk(key)))
+  })
+  req <- callback_rejection_request(paste0("response=", jwt), path = "/")
+  result <- ui(req)
+  expect_identical(fetched, Sys.getpid())
+  expect_match(result[["headers"]][["Location"]], "shinyOAuth_form_post")
+})
+
+test_that("JARM bridges reserve generic response values only on the callback route", {
+  client <- make_jarm_test_client()
+  client@redirect_uri <- "http://localhost:8100/app/callback"
+  for (ui in list(
+    oauth_ui(shiny::fluidPage("app"), "auth", client),
+    oauth_ui(shiny::fluidPage("app"), clients = list(auth = client))
+  )) {
+    get <- function(path, query) {
+      callback_rejection_terminal(
+        ui,
+        callback_rejection_request(query, path = path)
+      )
+    }
+    expect_equal(get("/app/", "response=ok")[["status"]], 200L)
+    expect_equal(get("/app/callback", "response=ok")[["status"]], 400L)
+    expect_equal(get("/app/", "response=abc.def.ghi")[["status"]], 400L)
+    expect_equal(get("/app/", "response=ok&state=state")[["status"]], 400L)
+  }
 })

@@ -1,0 +1,436 @@
+# 1 Signed and error responses -------------------------------------------------
+
+#' Handle signed responses and authorization errors
+#'
+#' Verify signed responses and route normalized results to the same code and
+#' error handlers used by direct and deferred callbacks.
+#'
+#' @param client The [OAuthClient] for this login.
+#' @param session The Shiny module session.
+#' @param values Reactive login state.
+#' @param config Module identifiers, callback options and managed login
+#'   hooks.
+#' @param browser Browser binding controller.
+#' @param operations Current authorization operations.
+#' @param hooks Module functions that own login, error and credential
+#'   transitions.
+#' @return Functions for code, error, signed and previously verified
+#'   responses.
+#' @keywords internal
+#' @noRd
+module_callback_handlers <- function(
+  client,
+  session,
+  values,
+  config,
+  browser,
+  operations,
+  hooks
+) {
+  async <- config[["async"]]
+  .managed <- config[["managed"]]
+  tab_title_replacement <- config[["tab_title_replacement"]]
+  tab_title_cleaning <- config[["tab_title_cleaning"]]
+
+  # Internal helper: run callback issuer enforcement and convert failures
+  # into module error state. Used by `handle_code()` and
+  # `handle_error_response()`.
+  # @param iss Optional issuer returned on the callback.
+  # @return `TRUE` when issuer validation succeeds, otherwise `FALSE` after
+  #   recording module error state.
+  check_callback_issuer <- function(iss = NULL) {
+    tryCatch(
+      {
+        enforce_callback_issuer(
+          oauth_client = client,
+          iss = iss
+        )
+        TRUE
+      },
+      error = function(e) {
+        error_context <- tryCatch(e[["context"]], error = function(...) {
+          NULL
+        })
+        callback_error <- error_context[["callback_error"]] %||%
+          "callback_iss_validation_error"
+        expected_issuer <- client@provider@issuer %||% NA_character_
+
+        hooks[["set_error"]](
+          callback_error,
+          e,
+          phase = "callback_iss_validation"
+        )
+
+        audit_name <- switch(
+          callback_error,
+          issuer_missing = "callback_iss_missing",
+          issuer_mismatch = "callback_iss_mismatch",
+          "callback_iss_validation_failed"
+        )
+        try(
+          audit_event(
+            audit_name,
+            context = compact_list(list(
+              provider = client@provider@name %||% NA_character_,
+              expected_issuer = expected_issuer,
+              callback_issuer = iss %||% NULL,
+              expected_issuer_digest = string_digest(expected_issuer),
+              callback_issuer_digest = string_digest(iss),
+              client_id_digest = string_digest(client@client_id),
+              error_class = paste(class(e), collapse = ", ")
+            ))
+          ),
+          silent = TRUE
+        )
+        FALSE
+      }
+    )
+  }
+
+  handle_code <- create_code_handler(
+    client,
+    session,
+    values,
+    config,
+    browser,
+    operations,
+    hooks,
+    enforce_issuer = check_callback_issuer
+  )
+
+  # Only protocol fields come from the response. The transport supplies the
+  # response type and any verified state separately from browser input.
+  deliver <- function(
+    response,
+    type,
+    decrypted_payload = NULL,
+    drop_response = FALSE,
+    callback_validated = FALSE
+  ) {
+    if (identical(type, "error")) {
+      clear_oauth_module_callback_query(
+        session,
+        tab_title_replacement,
+        tab_title_cleaning,
+        drop_response = drop_response
+      )
+      handle_error_response(list(
+        type = "error",
+        error = response[["error"]],
+        error_description = response[["error_description"]],
+        error_uri = response[["error_uri"]],
+        state = response[["state"]],
+        iss = response[["iss"]],
+        decrypted_payload = decrypted_payload
+      ))
+    } else {
+      handle_code(list(
+        type = "code",
+        code = response[["code"]],
+        state = response[["state"]],
+        iss = response[["iss"]],
+        decrypted_payload = decrypted_payload,
+        drop_response = drop_response,
+        callback_validated = callback_validated
+      ))
+    }
+    invisible(NULL)
+  }
+
+  report_jarm_failure <- function(e, phase, drop_response) {
+    clear_oauth_module_callback_query(
+      session,
+      tab_title_replacement,
+      tab_title_cleaning,
+      drop_response = drop_response
+    )
+    hooks[["set_error"]](
+      oauth_module_callback_failure_error_code(e),
+      e,
+      phase = phase
+    )
+    audit_callback_validation_failure(client, e, phase)
+    NULL
+  }
+
+  # Recheck the signed response after a POST bridge or browser wait.
+  resume_cached_jarm_response <- function(
+    normalized_response,
+    decrypted_payload = NULL,
+    phase = "callback_response_validation",
+    drop_response = FALSE
+  ) {
+    normalized <- tryCatch(
+      revalidate_cached_jarm_response(client, normalized_response),
+      error = function(e) report_jarm_failure(e, phase, drop_response)
+    )
+    if (is.null(normalized)) {
+      return(invisible(NULL))
+    }
+
+    if (!is_valid_string(values[["browser_token"]])) {
+      clear_oauth_module_callback_query(
+        session,
+        tab_title_replacement,
+        tab_title_cleaning,
+        drop_response = drop_response
+      )
+      browser[["defer"]](list(
+        type = "jarm",
+        normalized_response = normalized,
+        decrypted_payload = decrypted_payload,
+        drop_response = drop_response
+      ))
+      return(invisible(NULL))
+    }
+
+    deliver(
+      normalized,
+      type = normalized[["type"]],
+      decrypted_payload = decrypted_payload,
+      drop_response = drop_response,
+      callback_validated = TRUE
+    )
+  }
+
+  # Internal helper: validate one JARM callback response and dispatch the
+  # normalized result into the existing error or code callback path.
+  # @param response Raw compact JARM JWT from the callback transport.
+  # @param phase Phase label used for module error reporting and auditing.
+  # @return No return value; updates module state or delegates to existing
+  #   callback handlers.
+  handle_jarm_response <- function(
+    response,
+    transport = c("query", "form_post"),
+    outer_iss = NULL,
+    decrypted_payload = NULL,
+    phase = "callback_response_validation",
+    drop_response = FALSE
+  ) {
+    transport <- match.arg(transport)
+    drop_response <- isTRUE(drop_response) || identical(transport, "query")
+
+    authenticated_state_payload <- decrypted_payload
+    authenticate_jarm_state <- function(state) {
+      authenticated_state_payload <<- if (is.null(decrypted_payload)) {
+        state_payload_decrypt_validate(
+          client,
+          state,
+          audit_success = FALSE
+        )
+      } else {
+        state_payload_revalidate(
+          client,
+          decrypted_payload,
+          audit_success = FALSE
+        )
+      }
+      authenticated_state_payload
+    }
+
+    operation <- NULL
+    jarm_browser_generation <- browser[["ack"]][["generation"]]
+    finish_failed_jarm <- function(e) {
+      if (
+        (is.null(operation) ||
+          hooks[["can_apply"]](operation)) &&
+          identical(jarm_browser_generation, browser[["ack"]][["generation"]])
+      ) {
+        report_jarm_failure(e, phase, drop_response)
+      }
+      if (!is.null(operation)) {
+        hooks[["finish"]](operation)
+      }
+      invisible(NULL)
+    }
+    normalized <- tryCatch(
+      validate_jarm_response(
+        client,
+        response,
+        transport = transport,
+        outer_iss = outer_iss,
+        authenticate_state = authenticate_jarm_state,
+        .defer_signature = isTRUE(async)
+      ),
+      error = finish_failed_jarm
+    )
+    if (is.null(normalized)) {
+      return(invisible(NULL))
+    }
+    if (isTRUE(async)) {
+      # Local shape/issuer/state checks have passed. Only signature/key work
+      # crosses the worker boundary; logical state remains browser-bound.
+      operation <- hooks[["begin"]](
+        "jarm",
+        source_token = values[["token"]],
+        new_epoch = TRUE
+      )
+      return(tryCatch(
+        {
+          dispatch_authorization_work(
+            client,
+            quote({
+              .ns[["verify_jarm_signature"]](
+                worker,
+                preflight[["jwt_str"]],
+                preflight[["alg"]],
+                preflight[["kid"]]
+              )
+              .ns[["validate_jarm_claims"]](
+                worker,
+                preflight[["claims"]],
+                prechecked = preflight[["prechecked"]]
+              )
+            }),
+            args = list(preflight = normalized)
+          ) |>
+            promises::then(function(raw) {
+              if (
+                !hooks[["can_apply"]](operation) ||
+                  !identical(
+                    jarm_browser_generation,
+                    browser[["ack"]][["generation"]]
+                  )
+              ) {
+                hooks[["finish"]](operation)
+                return(invisible(NULL))
+              }
+              result <- replay_async_conditions(raw)
+              hooks[["finish"]](operation)
+              resume_cached_jarm_response(
+                result,
+                authenticated_state_payload,
+                phase = phase,
+                drop_response = drop_response
+              )
+            }) |>
+            promises::catch(finish_failed_jarm)
+        },
+        error = finish_failed_jarm
+      ))
+    }
+    resume_cached_jarm_response(
+      normalized,
+      authenticated_state_payload,
+      phase = phase,
+      drop_response = drop_response
+    )
+    invisible(NULL)
+  }
+
+  # Wait for the browser before consuming state or surfacing provider text.
+  handle_error_response <- function(callback) {
+    if (!isTRUE(check_callback_issuer(callback[["iss"]]))) {
+      return(invisible(NULL))
+    }
+    if (!is_valid_string(values[["browser_token"]])) {
+      browser[["defer"]](callback)
+      return(invisible(NULL))
+    }
+    state <- callback[["state"]]
+
+    # Inspect the login before consumption. Both browser binding and
+    # managed ownership must match before this error can end the login.
+    state_ok <- tryCatch(
+      {
+        if (!is_valid_string(state)) {
+          err_invalid_state("Callback missing state payload")
+        }
+        pending <- resolve_error_callback_state(
+          client,
+          state,
+          decrypted_payload = callback[["decrypted_payload"]],
+          consume = FALSE
+        )
+        payload <- pending[["payload"]]
+        record <- pending[["state_store_values"]]
+        tryCatch(
+          with_trace_id(
+            payload[["trace_id"]],
+            match_browser_token(
+              values[["browser_token"]],
+              record[["browser_token"]]
+            )
+          ),
+          error = function(e) {
+            try(
+              with_trace_id(
+                payload[["trace_id"]],
+                audit_callback_validation_failure(
+                  client,
+                  e,
+                  "browser_token_validation",
+                  state = payload[["state"]],
+                  browser_token = values[["browser_token"]]
+                )
+              ),
+              silent = TRUE
+            )
+            rethrow_with_context(e)
+          }
+        )
+        managed_context <- oauth_module_managed_context(
+          .managed,
+          client,
+          state,
+          values[["browser_token"]],
+          payload,
+          record
+        )
+        consumed_state <- resolve_error_callback_state(
+          client,
+          state,
+          decrypted_payload = payload,
+          consume = TRUE,
+          managed_context = managed_context,
+          expected_record = record
+        )
+        if (!is.null(.managed)) {
+          .managed[["cancel"]](managed_context[["data"]])
+        }
+        hooks[["retain_policy"]](consumed_state[["payload"]])
+        TRUE
+      },
+      error = function(e) {
+        hooks[["set_error"]](
+          "invalid_state",
+          e,
+          phase = "error_response_state_validation"
+        )
+        FALSE
+      }
+    )
+
+    if (!isTRUE(state_ok)) {
+      return(invisible(NULL))
+    }
+
+    # The verified transaction has finished. Retire only its binding so retries
+    # do not retain a new marker cookie for every completed error response.
+    browser[["clear"]]()
+
+    # State validated and consumed: now surface provider error.
+    # Keep the raw value in deferred state so replay/resume paths preserve
+    # provider error context, but sanitize before surfacing it to callers.
+    error_uri <- sanitize_callback_error_uri(
+      callback[["error_uri"]],
+      client@provider
+    )
+    values[["error"]] <- callback[["error"]]
+    values[["error_description"]] <- if (allow_expose_error_body()) {
+      sanitize_diagnostic_text(callback[["error_description"]])
+    } else {
+      NULL
+    }
+    values[["error_uri"]] <- error_uri %||% NULL
+    invisible(NULL)
+  }
+
+  list(
+    deliver = deliver,
+    code = handle_code,
+    error = handle_error_response,
+    jarm = handle_jarm_response,
+    resume_jarm = resume_cached_jarm_response
+  )
+}

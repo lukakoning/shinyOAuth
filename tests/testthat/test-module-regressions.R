@@ -12,9 +12,9 @@ test_that("auto_redirected isn't set when auth URL build fails", {
       indefinite_session = TRUE
     ),
     expr = {
-      # Force prepare_call to throw so .build_auth_url() signals error
+      # Force authorization preparation to fail and check the module error.
       with_mocked_bindings(
-        prepare_call_internal = function(...) {
+        start_authorization = function(...) {
           stop(structure(
             list(message = "boom"),
             class = c("error", "condition")
@@ -93,12 +93,7 @@ test_that("pending login ignores partial matches in query params", {
 
       # A mirrored value alone cannot resume a newly requested login.
       expect_false(isTRUE(values[["auto_redirected"]]))
-      session[["setInputs"]](
-        shinyOAuth_sid = browser_ack[["token"]],
-        shinyOAuth_cookie_ack = list(
-          requestId = browser_ack[["id"]]
-        )
-      )
+      acknowledge_browser_cookie(session, browser_ack)
       for (i in seq_len(5)) {
         later::run_now()
         session[["flushReact"]]()

@@ -4,13 +4,6 @@
 ## useful for protocol assertions, but browser-boundary behavior is covered by
 ## the *_browser*.R and *_e2e.R tests.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 testthat::test_that("Shiny module integration: full code flow against Keycloak", {
   skip_common()
   local_test_options()

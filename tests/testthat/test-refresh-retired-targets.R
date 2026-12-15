@@ -31,7 +31,7 @@ test_that("failed target refresh preserves every old credential until opted-in c
   bundle[["tokens"]][["second"]] <- child
   revoked <- character()
   local_mocked_bindings(
-    refresh_token_dispatch = function(...) {
+    coordinate_refresh = function(...) {
       stop(refresh_outcome_error(
         simpleError("transport ended after provider consumed renewal"),
         "possibly_consumed"
@@ -53,9 +53,9 @@ test_that("failed target refresh preserves every old credential until opted-in c
       revoke_on_session_end = TRUE
     ),
     {
-      .accept_login_token(primary, NULL)
+      lifecycle[["accept"]](primary, NULL)
       values[["targets"]] <- bundle
-      expect_error(.refresh_current_token(), "transport ended")
+      expect_error(refresh_current_token(), "transport ended")
       expect_null(values[["token"]])
       expect_null(values[["targets"]])
       expect_identical(

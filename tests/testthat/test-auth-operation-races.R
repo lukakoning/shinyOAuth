@@ -1,12 +1,3 @@
-make_deferred_promise <- function() {
-  control <- new.env(parent = emptyenv())
-  control[["promise"]] <- promises::promise(function(resolve, reject) {
-    control[["resolve"]] <- resolve
-    control[["reject"]] <- reject
-  })
-  control
-}
-
 test_that("logout invalidates a pending async login", {
   skip_if_not_installed("promises")
   skip_if_not_installed("later")
@@ -79,7 +70,7 @@ test_that("logout invalidates pending refresh and releases its flag", {
     ),
     expr = {
       with_mocked_bindings(
-        refresh_token_dispatch = function(...) refresh[["promise"]],
+        coordinate_refresh = function(...) refresh[["promise"]],
         revoke_token = function(oauth_client, token, token_kind, ...) {
           revoked <<- c(
             revoked,
@@ -150,7 +141,7 @@ test_that("old refresh failure cannot clear a replacement login", {
       with_mocked_bindings(
         prepare_client_for_worker = function(client) client,
         async_dispatch = function(...) login[["promise"]],
-        refresh_token_dispatch = function(...) refresh[["promise"]],
+        coordinate_refresh = function(...) refresh[["promise"]],
         revoke_token = function(...) invisible(NULL),
         .package = "shinyOAuth",
         {
@@ -165,6 +156,16 @@ test_that("old refresh failure cannot clear a replacement login", {
             session
           )
 
+          # Join the pending refresh so the rejection has been handled before
+          # asserting anything about the replacement session.
+          failure <- NULL
+          promises::catch(
+            refresh_current_token(async = TRUE, wait_only = TRUE),
+            function(e) {
+              failure <<- e
+              invisible(NULL)
+            }
+          )
           values[["logout"]]()
           values[["browser_token"]] <- "__SKIPPED__"
           values[[".process_query"]](paste0("?code=new&state=", state))
@@ -184,11 +185,12 @@ test_that("old refresh failure cannot clear a replacement login", {
           )
 
           refresh[["reject"]](simpleError("old refresh failed"))
-          deadline <- Sys.time() + 0.25
-          while (Sys.time() < deadline) {
-            later::run_now(0.02)
-            session[["flushReact"]]()
-          }
+          poll_for_async(function() !is.null(failure), session)
+          expect_s3_class(failure, "shinyOAuth_access_error")
+          expect_identical(
+            failure[["context"]][["reason"]],
+            "authorization_unavailable"
+          )
         }
       )
 
@@ -220,7 +222,7 @@ test_that("refresh completion requires the same source token", {
     ),
     expr = {
       with_mocked_bindings(
-        refresh_token_dispatch = function(...) refresh[["promise"]],
+        coordinate_refresh = function(...) refresh[["promise"]],
         revoke_token = function(...) invisible(NULL),
         .package = "shinyOAuth",
         {
@@ -281,7 +283,7 @@ test_that("reauthentication invalidates a pending refresh", {
     ),
     expr = {
       with_mocked_bindings(
-        refresh_token_dispatch = function(...) {
+        coordinate_refresh = function(...) {
           dispatched <<- dispatched + 1L
           refresh[["promise"]]
         },
@@ -323,4 +325,117 @@ test_that("reauthentication invalidates a pending refresh", {
       expect_false(isTRUE(values[["refresh_in_progress"]]))
     }
   )
+})
+
+test_that("a late completion cannot release its replacement's refresh", {
+  shiny::isolate({
+    token <- OAuthToken(access_token = "current")
+    values <- shiny::reactiveValues(token = token)
+    owner <- module_authorization_lifecycle(
+      make_test_client(),
+      values,
+      NULL,
+      async = FALSE,
+      revoke_on_session_end = FALSE,
+      auto_redirect = FALSE
+    )
+    old <- owner[["begin"]]("refresh", token)
+    owner[["advance"]]()
+    current <- owner[["begin"]]("refresh", token)
+    expect_false(owner[["can_apply"]](old))
+    expect_false(owner[["finish"]](old))
+    expect_true(values[["refresh_in_progress"]])
+    expect_true(owner[["can_apply"]](current))
+
+    values[["token"]] <- OAuthToken(access_token = "replacement")
+    expect_false(owner[["can_apply"]](current))
+    expect_true(owner[["finish"]](current))
+    expect_false(values[["refresh_in_progress"]])
+    expect_identical(values[["token"]]@access_token, "replacement")
+  })
+})
+
+test_that("a replacement login retains limits until logout invalidates that attempt", {
+  shiny::isolate({
+    token <- OAuthToken(access_token = "current")
+    values <- shiny::reactiveValues(token = token, token_stale = TRUE)
+    owner <- module_authorization_lifecycle(
+      make_test_client(),
+      values,
+      NULL,
+      async = FALSE,
+      revoke_on_session_end = FALSE,
+      auto_redirect = FALSE
+    )
+    refresh <- owner[["begin"]]("refresh", token)
+    owner[["reauthorize"]](list(scopes = "read"), TRUE)
+    expect_false(owner[["can_apply"]](refresh))
+    expect_false(values[["refresh_in_progress"]])
+    expect_null(values[["token"]])
+    expect_false(values[["token_stale"]])
+    expect_identical(owner[["operations"]][["reauth_scopes"]], "read")
+    expect_true(owner[["operations"]][["force_oidc_reauth"]])
+    login <- owner[["begin"]]("login", NULL)
+    owner[["logout"]]()
+    expect_false(owner[["can_apply"]](login))
+    expect_identical(values[["error"]], "logged_out")
+    expect_null(owner[["operations"]][["reauth_scopes"]])
+    expect_false(owner[["operations"]][["force_oidc_reauth"]])
+  })
+})
+
+test_that("a narrowed refresh remains binding across epoch changes until logout", {
+  shiny::isolate({
+    client <- make_test_client(use_nonce = FALSE, scopes = c("read", "write"))
+    token <- OAuthToken(access_token = "current", granted_scopes = "read")
+    values <- shiny::reactiveValues(token = token)
+    owner <- module_authorization_lifecycle(
+      client,
+      values,
+      NULL,
+      async = FALSE,
+      revoke_on_session_end = FALSE,
+      auto_redirect = FALSE
+    )
+    operations <- owner[["operations"]]
+    owner[["accept_refresh"]](token, NULL, NULL, TRUE, "read")
+    expect_true(operations[["refresh_scope_narrowed"]])
+    refresh <- owner[["begin_refresh"]](token, NULL)
+    owner[["advance"]]()
+    expect_false(owner[["can_apply"]](refresh))
+    expect_false(operations[["refresh_scope_narrowed"]])
+    expect_true(operations[["last_authorized_scope_narrowed"]])
+    expect_identical(operations[["last_authorized_scopes"]], "read")
+    owner[["logout"]]()
+    expect_null(operations[["last_authorized_scopes"]])
+    expect_null(operations[["last_authorized_scope_narrowed"]])
+  })
+})
+
+test_that("each operation owns its slot until replacement or a new epoch", {
+  shiny::isolate({
+    token <- OAuthToken(access_token = "current")
+    values <- shiny::reactiveValues(token = token)
+    owner <- module_authorization_lifecycle(
+      make_test_client(),
+      values,
+      NULL,
+      async = FALSE,
+      revoke_on_session_end = FALSE,
+      auto_redirect = FALSE
+    )
+    operations <- owner[["operations"]]
+    for (kind in c("authorization", "jarm", "login", "refresh")) {
+      old <- owner[["begin"]](kind, token)
+      current <- owner[["begin"]](kind, token)
+      expect_false(owner[["finish"]](old))
+      expect_true(owner[["can_apply"]](current))
+      owner[["advance"]]()
+      expect_identical(operations[["active"]], list())
+      replacement <- owner[["begin"]](kind, token)
+      expect_false(owner[["can_apply"]](current))
+      expect_false(owner[["finish"]](current))
+      expect_true(owner[["finish"]](replacement))
+    }
+  })
 })

@@ -1,12 +1,5 @@
 ## Integration tests: Keycloak JWT-secured authorization responses (JARM)
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 .jarm_jwks_public_base_url <- function(port) {
   override <- Sys.getenv("SHINYOAUTH_E2E_JARM_JWKS_BASE_URL", "")
   if (nzchar(override)) {
@@ -722,19 +715,7 @@ testthat::test_that("Keycloak query.jwt PKCE unhappy path: missing code_verifier
       testthat::expect_null(values[["token"]])
       expect_state_store_entry_consumed(client, state)
 
-      values[["error"]] <- NULL
-      values[["error_description"]] <- NULL
-      values[["error_uri"]] <- NULL
-
-      values[[".process_query"]](query)
-      session[["flushReact"]]()
-
-      testthat::expect_identical(values[["error"]], "invalid_state")
-      testthat::expect_match(
-        values[["error_description"]] %||% "",
-        "state",
-        ignore.case = TRUE
-      )
+      expect_consumed_callback_rejected(values, session, query)
     }
   )
 })
@@ -807,19 +788,7 @@ testthat::test_that("Keycloak query.jwt PKCE unhappy path: wrong code_verifier",
       testthat::expect_null(values[["token"]])
       expect_state_store_entry_consumed(client, state)
 
-      values[["error"]] <- NULL
-      values[["error_description"]] <- NULL
-      values[["error_uri"]] <- NULL
-
-      values[[".process_query"]](query)
-      session[["flushReact"]]()
-
-      testthat::expect_identical(values[["error"]], "invalid_state")
-      testthat::expect_match(
-        values[["error_description"]] %||% "",
-        "state",
-        ignore.case = TRUE
-      )
+      expect_consumed_callback_rejected(values, session, query)
     }
   )
 })

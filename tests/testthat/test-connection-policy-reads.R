@@ -101,7 +101,7 @@ test_that("refresh rejects a policy change during HTTP before sealing credential
     seal <- connection_credentials_seal
     seal_called <- FALSE
     local_mocked_bindings(
-      refresh_token_dispatch = function(...) {
+      coordinate_refresh = function(...) {
         options(shinyOAuth.tls_min_version = "1.3")
         manager_test_token("new", "rotated")
       },
@@ -144,7 +144,7 @@ test_that("refresh rejects a policy change in the final account owner check", {
     id <- manager_test_accept(controller)
     seal <- connection_credentials_seal
     local_mocked_bindings(
-      refresh_token_dispatch = function(...) manager_test_token("new", "rotated"),
+      coordinate_refresh = function(...) manager_test_token("new", "rotated"),
       connection_credentials_seal = function(...) {
         sealed <- seal(...)
         replacement_sealed <<- TRUE
@@ -201,7 +201,7 @@ test_that("repeated connection reads recheck transport policy and key-file conte
             id <- manager_test_accept(controller, token = manager_test_token())
             current <- connection(id)
           } else {
-            .accept_login_token(manager_test_token(), NULL)
+            lifecycle[["accept"]](manager_test_token(), NULL)
             current <- values[["connection"]]()
           }
           session[["flushReact"]]()

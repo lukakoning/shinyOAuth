@@ -40,20 +40,23 @@ otel_e2e("issuer URLs share the privacy policy across hooks, logs, and spans", {
       events[[length(events) + 1L]] <<- event
     }
   )
-  record <- otelsdk::with_otel_record({
-    with_otel_span(
-      "issuer-privacy",
-      {
-        audit_event("userinfo", context = list(issuer = cli@provider@issuer))
-        otel_set_span_attributes(
-          attributes = list(
-            oauth.callback.issuer = cli@provider@issuer
+  record <- otelsdk::with_otel_record(
+    {
+      with_otel_span(
+        "issuer-privacy",
+        {
+          audit_event("userinfo", context = list(issuer = cli@provider@issuer))
+          otel_set_span_attributes(
+            attributes = list(
+              oauth.callback.issuer = cli@provider@issuer
+            )
           )
-        )
-      },
-      attributes = otel_client_attributes(cli)
-    )
-  }, what = "traces")
+        },
+        attributes = otel_client_attributes(cli)
+      )
+    },
+    what = "traces"
+  )
   attrs <- record[["traces"]][["issuer-privacy"]][["attributes"]]
   expect_identical(attrs[["oauth.provider.issuer"]], "https://example.com/")
   expect_identical(attrs[["oauth.callback.issuer"]], "https://example.com/")
@@ -528,9 +531,7 @@ otel_e2e("prepare_call and callback share shinyOAuth trace_id", {
     enc <- parse_query_param(url, "state")
 
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
-        list(access_token = "test_at", token_type = "Bearer", expires_in = 3600)
-      },
+      swap_code_for_token_set = mock_bearer_exchange("test_at"),
       .package = "shinyOAuth",
       {
         shinyOAuth::handle_callback(
@@ -582,9 +583,7 @@ otel_e2e("handle_callback exports shinyOAuth trace_id once", {
   enc <- parse_query_param(url, "state")
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "test_at", token_type = "Bearer", expires_in = 3600)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("test_at"),
     .package = "shinyOAuth",
     {
       shinyOAuth::handle_callback(
@@ -662,9 +661,7 @@ otel_e2e("prepare_call roots itself and callback parents to login span", {
     enc <- parse_query_param(url, "state")
 
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
-        list(access_token = "test_at", token_type = "Bearer", expires_in = 3600)
-      },
+      swap_code_for_token_set = mock_bearer_exchange("test_at"),
       .package = "shinyOAuth",
       {
         shinyOAuth:::with_otel_span("reactive_update.callback", {
@@ -712,7 +709,7 @@ otel_e2e("handle_callback span captures callback flow attributes", {
 
   r <- otelsdk::with_otel_record({
     with_mocked_bindings(
-      handle_callback_internal = function(...) "ok",
+      complete_authorization = function(...) "ok",
       .package = "shinyOAuth",
       {
         shinyOAuth::handle_callback(
@@ -1017,22 +1014,25 @@ otel_e2e("get_userinfo sync exports filtered audit logs correlated with span", {
   get("otel_clean_cache", envir = asNamespace("otel"))()
   withr::defer(reset_test_otel_cache())
 
-  r <- otelsdk::with_otel_record({
-    with_mocked_bindings(
-      req_with_retry = function(req, ...) {
-        httr2::response(
-          url = "https://example.com/userinfo",
-          status = 200,
-          headers = list("content-type" = "application/json"),
-          body = charToRaw('{"sub":"user-123","name":"Ada"}')
-        )
-      },
-      .package = "shinyOAuth",
-      {
-        shinyOAuth::get_userinfo(cli, token = "access-secret-token")
-      }
-    )
-  }, what = "traces")
+  r <- otelsdk::with_otel_record(
+    {
+      with_mocked_bindings(
+        req_with_retry = function(req, ...) {
+          httr2::response(
+            url = "https://example.com/userinfo",
+            status = 200,
+            headers = list("content-type" = "application/json"),
+            body = charToRaw('{"sub":"user-123","name":"Ada"}')
+          )
+        },
+        .package = "shinyOAuth",
+        {
+          shinyOAuth::get_userinfo(cli, token = "access-secret-token")
+        }
+      )
+    },
+    what = "traces"
+  )
 
   userinfo_span <- r[["traces"]][["shinyOAuth.userinfo"]]
   expect_false(is.null(userinfo_span))
@@ -1121,7 +1121,7 @@ otel_e2e("token.exchange span captures request and response attributes", {
   s <- r[["traces"]][["shinyOAuth.token.exchange"]]
   expect_identical(
     s[["attributes"]][["oauth.client_auth_style"]],
-    "body"
+    "public"
   )
   expect_identical(
     as.integer(s[["attributes"]][["oauth.extra_token_params_count"]]),
@@ -1157,6 +1157,7 @@ otel_e2e("token.exchange span captures request and response attributes", {
 })
 
 otel_e2e("token.exchange span captures sender-constraint inference attributes", {
+  local_options(shinyOAuth.access_token_cnf = "jwt")
   cli <- make_test_client(use_pkce = TRUE)
   key <- openssl::rsa_keygen()
   cli@dpop_private_key <- key
@@ -1216,8 +1217,7 @@ otel_e2e("token.verify span captures validation decision attributes", {
 
   r <- otelsdk::with_otel_record({
     with_mocked_bindings(
-      validate_id_token = function(...) invisible(TRUE),
-      parse_jwt_payload = function(...) list(sub = "user-1", acr = "loa2"),
+      validate_id_token = mock_verified_id_token,
       .package = "shinyOAuth",
       {
         shinyOAuth:::verify_token_set(
@@ -1225,7 +1225,7 @@ otel_e2e("token.verify span captures validation decision attributes", {
           token_set = list(
             access_token = "at",
             refresh_token = "rt",
-            id_token = "jwt",
+            id_token = build_dummy_jwt(list(sub = "user-1", acr = "loa2")),
             token_type = "Bearer",
             scope = "openid profile"
           ),
@@ -1310,8 +1310,7 @@ otel_e2e("token.verify exports final decision attributes once", {
   )
 
   with_mocked_bindings(
-    validate_id_token = function(...) invisible(TRUE),
-    parse_jwt_payload = function(...) list(sub = "user-1", acr = "loa2"),
+    validate_id_token = mock_verified_id_token,
     .package = "shinyOAuth",
     {
       shinyOAuth:::verify_token_set(
@@ -1319,7 +1318,7 @@ otel_e2e("token.verify exports final decision attributes once", {
         token_set = list(
           access_token = "at",
           refresh_token = "rt",
-          id_token = "jwt",
+          id_token = build_dummy_jwt(list(sub = "user-1", acr = "loa2")),
           token_type = "Bearer",
           scope = "openid profile"
         ),
@@ -1736,7 +1735,7 @@ otel_e2e("revoke_token sync emits revoke + HTTP child span", {
     r[["traces"]][["shinyOAuth.token.revoke"]][["attributes"]][[
       "oauth.client_auth_style"
     ]],
-    "body"
+    "public"
   )
   expect_identical(
     as.integer(r[["traces"]][["shinyOAuth.token.revoke"]][["attributes"]][[
@@ -1798,7 +1797,7 @@ otel_e2e("introspect_token HTTP span marked error on 500", {
     r[["traces"]][["shinyOAuth.token.introspect"]][["attributes"]][[
       "oauth.client_auth_style"
     ]],
-    "body"
+    "public"
   )
   expect_identical(
     as.integer(r[["traces"]][["shinyOAuth.token.introspect"]][["attributes"]][[
@@ -1859,7 +1858,7 @@ otel_e2e("refresh_token sync emits span hierarchy", {
     r[["traces"]][["shinyOAuth.refresh"]][["attributes"]][[
       "oauth.client_auth_style"
     ]],
-    "body"
+    "public"
   )
   expect_identical(
     as.integer(r[["traces"]][["shinyOAuth.refresh"]][["attributes"]][[

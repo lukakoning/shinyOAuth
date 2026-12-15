@@ -1,0 +1,501 @@
+# 1 Coordinate refresh requests ------------------------------------------------
+
+# Process-local coordination happens before dispatch. Workers execute only the
+# implementation, including when a sequential future executes in this process.
+refresh_flights <- new.env(parent = emptyenv())
+refresh_flights[["active"]] <- new.env(parent = emptyenv())
+
+refresh_flight_key <- function(client, token) {
+  if (is.null(refresh_flights[["key"]])) {
+    refresh_flights[["key"]] <- openssl::rand_bytes(32L)
+  }
+  raw_to_hex_lower(openssl::sha256(
+    serialize(
+      list(
+        client@provider@issuer,
+        client@provider@token_url,
+        client@client_id,
+        token@refresh_token
+      ),
+      NULL,
+      version = 2
+    ),
+    key = refresh_flights[["key"]]
+  ))
+}
+
+
+# 2 Record credential outcomes -------------------------------------------------
+
+# Preserve the original condition class and expose only lifecycle metadata.
+refresh_outcome_error <- function(error, outcome) {
+  if (is.null(error[["refresh_credential_outcome"]])) {
+    error[["refresh_credential_outcome"]] <- outcome
+  }
+  error
+}
+
+refresh_credential_retryable <- function(error) {
+  identical(error[["refresh_credential_outcome"]], "not_consumed")
+}
+
+# Compare the effective credentials, including an unchanged token when
+# the provider omits a replacement. A rotated credential cannot be retried.
+refresh_rotation_outcome <- function(previous, current) {
+  if (identical(previous, current)) "not_consumed" else "consumed"
+}
+
+# Only authorization owners opt into this private result. Credentials never
+# become fields on a condition, audit event or public rejection.
+rejected_refresh <- function(error, token) {
+  structure(
+    list(error = error, token = token),
+    class = "shinyOAuth_rejected_refresh"
+  )
+}
+
+validate_refresh_delivery <- function(token, previous) {
+  tryCatch(
+    validate_token_acceptance_deadline(token),
+    error = function(e) {
+      outcome <- refresh_rotation_outcome(
+        previous@refresh_token,
+        token@refresh_token
+      )
+      stop(refresh_outcome_error(e, outcome))
+    }
+  )
+}
+
+with_refresh_outcome <- function(expr, outcome) {
+  tryCatch(force(expr), error = function(e) {
+    error <- refresh_outcome_error(e, outcome[["value"]])
+    if (!is.null(outcome[["rejected_token"]])) {
+      return(rejected_refresh(error, outcome[["rejected_token"]]))
+    }
+    stop(error)
+  })
+}
+
+
+# 3 Refresh and validate the response ------------------------------------------
+
+#' Check refresh options and scope limits
+#'
+#' Apply the same checks before sharing a pending refresh and before sending the
+#' grant, including inside a worker.
+#'
+#' @param oauth_client Client that owns the token.
+#' @param token Current token set.
+#' @param async Whether to dispatch to a worker.
+#' @param introspect Optional request for additional introspection.
+#' @param scope_request Optional limit on the refreshed scopes.
+#' @param target_request Optional resource and scope selection.
+#' @return The validated scope, target and introspection settings.
+#' @keywords internal
+#' @noRd
+validate_refresh_policy <- function(
+  oauth_client,
+  token,
+  async,
+  introspect,
+  scope_request,
+  target_request
+) {
+  target_request <- validate_token_target_request(oauth_client, target_request)
+  if (!is.null(target_request) && !is.null(scope_request)) {
+    err_config("Conflicting refresh scope requests")
+  }
+  scope_request <- validate_refresh_scope_request(
+    oauth_client,
+    token,
+    scope_request
+  )
+  if (!is_scalar_logical(async)) {
+    err_input("`async` must be a single non-NA logical.")
+  }
+  if (!is.null(introspect) && !is_scalar_logical(introspect)) {
+    err_input("`introspect` must be NULL or a single non-NA logical.")
+  }
+  list(
+    scope_request = scope_request,
+    target_request = target_request,
+    introspect = isTRUE(oauth_client@introspect) || isTRUE(introspect)
+  )
+}
+
+#' Exchange a refresh token and validate the response
+#'
+#' Dispatch once when requested. A worker runs the exchange locally without
+#' acquiring a second reservation.
+#'
+#' @param oauth_client Client that owns the token.
+#' @param token Current token set.
+#' @param async Whether to dispatch to a worker.
+#' @param introspect Optional request for additional introspection.
+#' @param shiny_session Optional session context for tracing.
+#' @param scope_request Optional limit on the refreshed scopes.
+#' @param target_request Optional resource and scope selection.
+#' @param .capture_rejected Allow the owner to retire credentials rejected
+#'   during validation.
+#' @return The refreshed token set, a private cleanup result or a promise for
+#'   either.
+#' @keywords internal
+#' @noRd
+exchange_refresh_token <- function(
+  oauth_client,
+  token,
+  async = FALSE,
+  introspect = NULL,
+  shiny_session = NULL,
+  scope_request = NULL,
+  target_request = NULL,
+  .capture_rejected = FALSE
+) {
+  S7::check_is_S7(oauth_client, OAuthClient)
+  S7::check_is_S7(token, OAuthToken)
+  policy <- validate_refresh_policy(
+    oauth_client,
+    token,
+    async,
+    introspect,
+    scope_request,
+    target_request
+  )
+  scope_request <- policy[["scope_request"]]
+  target_request <- policy[["target_request"]]
+  effective_introspect <- policy[["introspect"]]
+  auth_client <- endpoint_auth_client(oauth_client, "token")
+
+  async_attr <- is_async_trace_context(shiny_session)
+  trace_id <- resolve_trace_id()
+
+  outcome <- new.env(parent = emptyenv())
+  outcome[["value"]] <- "not_consumed"
+  # Optional async execution using mirai if requested and available.
+  with_refresh_outcome(
+    with_trace_id(trace_id, {
+      if (isTRUE(async)) {
+        return(dispatch_token_async(
+          function_name = "exchange_refresh_token",
+          call_args = list(
+            oauth_client = oauth_client,
+            token = token,
+            introspect = effective_introspect,
+            scope_request = scope_request,
+            target_request = target_request,
+            .capture_rejected = .capture_rejected
+          ),
+          client = oauth_client,
+          shiny_session = shiny_session,
+          trace_id = trace_id,
+          span_name = "shinyOAuth.refresh",
+          phase = "refresh",
+          worker_span_name = "shinyOAuth.refresh.worker",
+          worker_phase = "refresh.worker",
+          parent_extra = list(
+            oauth.client_auth_style = otel_client_auth_style(auth_client),
+            oauth.extra_token_params_count = otel_count_items(
+              oauth_client@provider@extra_token_params
+            ),
+            oauth.extra_token_headers_count = otel_count_items(
+              auth_client@provider@extra_token_headers
+            )
+          )
+        ))
+      }
+      with_otel_span(
+        "shinyOAuth.refresh",
+        {
+          if (!is_valid_string(token@refresh_token)) {
+            err_input("No refresh token available")
+          }
+
+          # Snapshot the pre-refresh refresh token so the audit event can report
+          # whether the provider rotated it (returned a new one) or preserved it.
+          pre_refresh_token <- token@refresh_token
+          original_id_token <- if (is_valid_string(token@original_id_token)) {
+            token@original_id_token
+          } else {
+            token@id_token
+          }
+
+          grant <- refresh_grant_parameters(
+            oauth_client,
+            token,
+            scope_request,
+            target_request
+          )
+          requested_scopes <- grant[["scopes"]]
+          request <- send_token_request(
+            oauth_client,
+            grant[["params"]],
+            auth_client,
+            token,
+            outcome
+          )
+          resp <- request[["response"]]
+          token_request_started_at <- request[["started_at"]]
+          response <- parse_refresh_response(
+            oauth_client,
+            token,
+            resp,
+            requested_scopes,
+            target_request,
+            outcome,
+            capture_rejected = .capture_rejected
+          )
+          token_set <- response[["token_set"]]
+          extra_fields <- response[["extra_fields"]]
+          verified <- verify_refresh_grant(
+            oauth_client,
+            token,
+            token_set,
+            policy,
+            requested_scopes,
+            original_id_token,
+            token_request_started_at,
+            shiny_session
+          )
+          token_set <- verified[["token_set"]]
+          requested_scopes <- verified[["requested_scopes"]]
+          refreshed_token <- build_refreshed_token(
+            oauth_client,
+            token,
+            token_set,
+            original_id_token,
+            token_request_started_at,
+            extra_fields
+          )
+
+          intro_res <- NULL
+          if (isTRUE(effective_introspect)) {
+            intro_res <- introspect_token(
+              oauth_client = oauth_client,
+              oauth_token = refreshed_token,
+              which = "access",
+              async = FALSE,
+              shiny_session = shiny_session
+            )
+            refreshed_token <- apply_refresh_introspection(
+              oauth_client,
+              refreshed_token,
+              token_set,
+              policy,
+              requested_scopes,
+              intro_res
+            )
+          }
+
+          validate_token_target_grant(
+            oauth_client,
+            refreshed_token@granted_scopes,
+            target_request
+          )
+          validate_refresh_scope_grant(
+            oauth_client,
+            refreshed_token@granted_scopes,
+            scope_request
+          )
+          if (isTRUE(oauth_client@provider@userinfo_required)) {
+            # Match UserInfo to the last verified identity. Keep the candidate
+            # untouched when the new ID token has not been validated.
+            userinfo_token <- refreshed_token
+            if (
+              !isTRUE(token_set[[".id_token_validated"]]) ||
+                !is_valid_string(token_set[["id_token"]])
+            ) {
+              userinfo_token@id_token <- token@id_token %||% NA_character_
+              userinfo_token@id_token_validated <- isTRUE(
+                token@id_token_validated
+              )
+            }
+            ui <- get_userinfo(
+              client = oauth_client,
+              token = userinfo_token,
+              shiny_session = shiny_session
+            )
+
+            enforce_userinfo_id_token_subject_match(
+              oauth_client,
+              userinfo = ui,
+              token_set = token_set,
+              token = token
+            )
+
+            refreshed_token@userinfo <- ui
+          }
+
+          if (isTRUE(effective_introspect)) {
+            enforce_token_introspection_subject(
+              oauth_client,
+              refreshed_token,
+              intro_res
+            )
+          }
+
+          refreshed_token <- smart_update_token_context(
+            oauth_client,
+            refreshed_token,
+            token
+          )
+          validate_token_acceptance_deadline(refreshed_token)
+          S7::props(token) <- S7::props(
+            refreshed_token,
+            c(
+              "access_token",
+              "refresh_token",
+              "token_type",
+              "expires_at",
+              "granted_scopes",
+              "granted_scopes_verified",
+              "id_token",
+              "original_id_token",
+              "id_token_validated",
+              "cnf",
+              "userinfo",
+              "extra_fields",
+              "initial_extra_fields",
+              "smart_context",
+              "original_granted_scopes"
+            )
+          )
+
+          audit_event(
+            "token_refresh",
+            context = list(
+              provider = oauth_client@provider@name %||% NA_character_,
+              issuer = oauth_client@provider@issuer %||% NA_character_,
+              client_id_digest = string_digest(oauth_client@client_id),
+              refresh_token_rotated = is_valid_string(token_set[[
+                "refresh_token"
+              ]]) &&
+                !identical(
+                  token_set[["refresh_token"]],
+                  pre_refresh_token
+                ),
+              new_expires_at = token@expires_at,
+              expires_in_synthesized = !(is.numeric(token_set[[
+                "expires_in"
+              ]]) &&
+                is.finite(token_set[["expires_in"]]))
+            ),
+            shiny_session = shiny_session
+          )
+
+          token
+        },
+        attributes = otel_client_attributes(
+          client = oauth_client,
+          shiny_session = shiny_session,
+          async = async_attr,
+          phase = "refresh",
+          extra = list(
+            oauth.client_auth_style = otel_client_auth_style(auth_client),
+            oauth.extra_token_params_count = otel_count_items(
+              oauth_client@provider@extra_token_params
+            ),
+            oauth.extra_token_headers_count = otel_count_items(
+              auth_client@provider@extra_token_headers
+            )
+          )
+        ),
+        parent = if (isTRUE(async_attr)) NULL else NA
+      )
+    }),
+    outcome
+  )
+}
+
+
+# 4 Refresh grant and rejection policy -----------------------------------------
+
+#' Prepare the refresh grant and expected scopes
+#'
+#' Keep the scopes sent on the wire separate from the grant used to verify a
+#' response that omitted its scope.
+#'
+#' @param oauth_client Client requesting refresh.
+#' @param token Current token.
+#' @param scope_request Optional request to narrow permissions.
+#' @param target_request Optional resource and scope selection.
+#' @return Form parameters and requested scopes.
+#' @keywords internal
+#' @noRd
+refresh_grant_parameters <- function(
+  oauth_client,
+  token,
+  scope_request,
+  target_request
+) {
+  requested_scopes <- scope_request[["scopes"]]
+  params <- list(
+    grant_type = "refresh_token",
+    refresh_token = token@refresh_token
+  )
+  if (client_uses_smart(oauth_client)) {
+    scopes <- smart_refresh_request_scopes(
+      oauth_client,
+      token,
+      scope_request
+    )
+    if (!is.null(scopes)) {
+      params[["scope"]] <- paste(scopes, collapse = " ")
+    }
+  } else {
+    # RFC 6749 section 6: omitting scope requests the original refresh
+    # grant, which can exceed the preceding access-token grant. Request
+    # the retained scope explicitly so omitted responses are unambiguous.
+    requested_scopes <- scope_request[["scopes"]] %||%
+      token@granted_scopes
+    if (length(requested_scopes)) {
+      params[["scope"]] <- paste(requested_scopes, collapse = " ")
+    } else {
+      requested_scopes <- NULL
+    }
+  }
+  if (!is.null(target_request)) {
+    requested_scopes <- target_request[["scopes"]]
+    params <- utils::modifyList(
+      params,
+      token_target_parameters(oauth_client, target_request)
+    )
+  }
+  list(params = params, scopes = requested_scopes)
+}
+
+#' Classify an unsuccessful refresh response
+#'
+#' A known request rejection can leave the refresh credential usable. Unknown
+#' responses do not establish whether rotation occurred.
+#'
+#' @param code OAuth error code or NULL.
+#' @param nonce_challenge Whether this was a recognized DPoP nonce challenge.
+#' @param microsoft_target Whether the request selected a Microsoft target.
+#' @return The credential outcome for the response.
+#' @keywords internal
+#' @noRd
+refresh_error_outcome <- function(code, nonce_challenge, microsoft_target) {
+  if (identical(code, "invalid_grant")) {
+    return("rejected")
+  }
+  if (
+    (identical(code, "use_dpop_nonce") && nonce_challenge) ||
+      (identical(code, "invalid_resource") && microsoft_target) ||
+      isTRUE(
+        code %in%
+          c(
+            "invalid_request",
+            "invalid_client",
+            "unauthorized_client",
+            "unsupported_grant_type",
+            "invalid_scope",
+            "invalid_target",
+            "temporarily_unavailable"
+          )
+      )
+  ) {
+    return("not_consumed")
+  }
+  "possibly_consumed"
+}

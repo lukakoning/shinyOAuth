@@ -42,7 +42,7 @@ test_that("requests recheck authorization after configuration in both refresh mo
     configurations <- 0L
     refreshes <- 0L
     local_mocked_bindings(
-      refresh_token_dispatch = function(
+      coordinate_refresh = function(
         client,
         token,
         scope_request = NULL,
@@ -75,7 +75,7 @@ test_that("requests recheck authorization after configuration in both refresh mo
           if (case[["managed"]]) {
             connection(manager_test_accept(controller, token = token))
           } else {
-            .accept_login_token(token, NULL)
+            lifecycle[["accept"]](token, NULL)
             values[["connection"]]()
           }
         }

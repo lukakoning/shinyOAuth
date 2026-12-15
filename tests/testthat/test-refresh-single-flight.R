@@ -77,7 +77,7 @@ test_that("failed refreshes release locks and separate clients do not collide", 
   expect_length(errors, 2L)
   expect_length(ls(shinyOAuth:::refresh_flights[["active"]]), 0L)
   local_mocked_bindings(
-    refresh_token_impl = function(...) stop("dispatch failed"),
+    exchange_refresh_token = function(...) stop("dispatch failed"),
     .package = "shinyOAuth"
   )
   expect_error(refresh_token(client, token), "dispatch failed")

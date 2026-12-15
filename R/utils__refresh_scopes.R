@@ -1,3 +1,80 @@
+#' Prepare the refresh for an existing authorization
+#'
+#' Resolve the token and permission limits before either controller claims a
+#' refresh or sends a request. The caller retains the original explicit
+#' scopes separately for the next authorization.
+#'
+#' @param record Current client, primary token, target bundle and retained
+#'   scope history.
+#' @param target Resolved target name or NULL for an ordinary authorization.
+#' @param scopes Explicitly requested scopes or NULL to follow the retained
+#'   grant.
+#' @return The source token, effective scopes and mutually exclusive target
+#'   and scope requests.
+#' @keywords internal
+#' @noRd
+prepare_connection_refresh <- function(record, target, scopes) {
+  client <- record[["client"]]
+  token <- record[["token"]]
+  target_request <- NULL
+  scope_request <- NULL
+
+  if (!is.null(target)) {
+    target_request <- token_target_refresh_request(
+      client,
+      target,
+      record[["targets"]][["limits"]],
+      scopes
+    )
+    token <- token_target_refresh_source(record, target_request)
+  } else {
+    authorized <- record[["authorization_scopes"]]
+    extra <- NULL
+    if (is.null(scopes)) {
+      policy <- automatic_refresh_policy(
+        client,
+        token,
+        isTRUE(record[["refresh_scope_narrowed"]]),
+        authorized
+      )
+      scopes <- policy[["scopes"]]
+      extra <- policy[["extra"]]
+    }
+    if (!is.null(scopes)) {
+      scope_request <- refresh_scope_request(
+        client,
+        token,
+        scopes,
+        accepted_extra_scopes = extra,
+        refresh_consent = authorization_refresh_consent(client, authorized)
+      )
+    }
+  }
+
+  list(
+    source = token,
+    scopes = scopes,
+    target_request = target_request,
+    scope_request = scope_request
+  )
+}
+
+#' Check whether a caller can share a pending refresh
+#'
+#' Callers requesting explicit scopes must wait for a matching request. A caller
+#' following the current grant may share any refresh of the same target.
+#'
+#' @param flight Pending refresh with its target and effective scopes.
+#' @param target Resolved target name, or NULL for an ordinary request.
+#' @param scopes Requested scopes, or NULL to follow the current grant.
+#' @return Whether the pending refresh matches this request.
+#' @keywords internal
+#' @noRd
+refresh_matches_request <- function(flight, target, scopes) {
+  identical(target, flight[["target"]]) &&
+    (is.null(scopes) || identical(scopes, flight[["scopes"]]))
+}
+
 # Explicit managed refresh requests use the target's existing scope evaluator.
 # The request is bounded plain data so the same policy can run in async workers.
 authorization_scopes_bounded <- function(scopes, client = NULL) {
@@ -10,11 +87,29 @@ authorization_scopes_bounded <- function(scopes, client = NULL) {
   length(scopes) <= 128L && sum(nchar(scopes, type = "bytes")) <= 8192L
 }
 
+#' Check whether SMART negotiated offline renewal for an online request
+#' @param client OAuth client.
+#' @param token Current access grant.
+#' @return Whether this grant may renew with offline access.
+#' @keywords internal
+#' @noRd
+smart_negotiated_offline <- function(client, token) {
+  client_uses_smart(client) &&
+    identical(client@smart[["online_access_policy"]], "allow_offline") &&
+    "online_access" %in% effective_client_scopes(client) &&
+    "offline_access" %in% token@granted_scopes
+}
+
 # Consent to issue a refresh token is an authorization request property. OIDC
 # providers need not repeat offline_access in the access token's scope evidence.
 # Pass the previous policy on automatic refresh, or the explicit scope request
 # when narrowing, so a deliberately removed consent is never restored.
 authorization_retained_scopes <- function(client, token, requested) {
+  # A replacement login must request the configured persistence permission.
+  if (smart_negotiated_offline(client, token)) {
+    requested <- normalize_scope_tokens(requested)
+    requested[requested == "offline_access"] <- "online_access"
+  }
   retained <- if (client_uses_smart_scopes(client)) {
     smart_authorization_retained_scopes(client, token@granted_scopes, requested)
   } else {
@@ -38,6 +133,37 @@ authorization_retained_scopes <- function(client, token, requested) {
     retained,
     union(authorization_refresh_consent(client, requested), context)
   )
+}
+
+# Even on the first ordinary refresh, provider-added permissions are evidence
+# only. If all scopes are provider defaults, omit scope and bound the response
+# by that evidence, just as on a replacement login.
+automatic_refresh_policy <- function(client, token, narrowed, requested) {
+  smart <- client_uses_smart_scopes(client)
+  if (smart && !narrowed) {
+    return(NULL)
+  }
+  extra <- authorization_extra_scopes(client, token)
+  if (!narrowed && !length(extra)) {
+    return(NULL)
+  }
+  scopes <- if (smart) {
+    smart_automatic_refresh_scopes(client, token, requested)
+  } else {
+    setdiff(token@granted_scopes, extra)
+  }
+  list(scopes = scopes, extra = extra)
+}
+
+# Launch hints retained for a future login need not be in the actual grant.
+# Only send one on refresh if the provider included it in its scope evidence.
+smart_automatic_refresh_scopes <- function(client, token, requested) {
+  retained <- authorization_retained_scopes(client, token, requested)
+  if (smart_negotiated_offline(client, token)) {
+    retained[retained == "online_access"] <- "offline_access"
+  }
+  hints <- c("launch/patient", "launch/encounter")
+  setdiff(retained, setdiff(hints, token@granted_scopes))
 }
 
 # Only authenticated authorization history can supply consent omitted from an
@@ -108,6 +234,63 @@ authorization_extra_scope_limit <- function(client, scopes, requested) {
   scopes
 }
 
+#' Derive the permission limits for a replacement login
+#'
+#' A module can start its first login without history. A stored connection must
+#' still satisfy its permission limits if a failed refresh removed the token.
+#'
+#' @param client Client starting a new authorization.
+#' @param scopes Previously authorized scopes, or NULL before a first login.
+#' @param extra_scopes Provider grants outside the requested scopes.
+#' @param target_limits Retained scopes for individual token targets.
+#' @param narrowed Whether an empty extra scope limit must remain binding.
+#' @param requested Explicit scopes supplied to reauthorize(), if any.
+#' @param require_history Whether this login must replace an existing
+#'   authorization.
+#' @return Requested scopes, the bound on extra grants and per-target limits.
+#' @keywords internal
+#' @noRd
+authorization_replacement_limits <- function(
+  client,
+  scopes,
+  extra_scopes,
+  target_limits,
+  narrowed,
+  requested = NULL,
+  require_history = FALSE
+) {
+  target_limits <- token_target_reauthorization_limits(client, target_limits)
+  if (
+    token_targets_configured(client) &&
+      (require_history || !is.null(target_limits))
+  ) {
+    scopes <- token_target_authorization_scopes(client, target_limits)
+  }
+  if (require_history || !is.null(scopes)) {
+    scopes <- authorization_replacement_scopes(client, scopes)
+  }
+  requested <- requested %||% scopes
+  if (!length(requested)) {
+    requested <- NULL
+  }
+
+  # An empty bound forbids additional grants after narrowing. NULL leaves
+  # ordinary logins free to accept provider defaults.
+  extra_scopes <- authorization_extra_scope_limit(
+    client,
+    extra_scopes,
+    requested
+  )
+  if (!length(extra_scopes) && !narrowed) {
+    extra_scopes <- NULL
+  }
+  list(
+    scopes = requested,
+    extra_scopes = extra_scopes,
+    target_limits = target_limits
+  )
+}
+
 # Derive a replacement request from authorization history. An unscoped OAuth
 # client still omits scope; an ordinary OIDC login restores its protocol scope
 # even when the access token reported only provider-default permissions.
@@ -126,7 +309,7 @@ authorization_replacement_scopes <- function(client, scopes) {
 
 authorization_scope_limit <- function(client, scopes) {
   validate_scopes(scopes)
-  scopes <- normalize_scope_tokens(scopes)
+  scopes <- smart_request_syntax(client, normalize_scope_tokens(scopes))
   if (!length(scopes)) {
     err_input("Reauthorization requires a non-empty retained permission limit")
   }
@@ -221,12 +404,7 @@ refresh_scope_request <- function(
   refresh_consent <- intersect(refresh_consent, scopes)
   # Retain accepted SMART persistence negotiation when narrowing permissions.
   # Only extend this ceiling with explicit opt-in and a current offline grant.
-  if (
-    client_uses_smart(client) &&
-      identical(client@smart[["online_access_policy"]], "allow_offline") &&
-      "online_access" %in% configured &&
-      "offline_access" %in% token@granted_scopes
-  ) {
+  if (smart_negotiated_offline(client, token)) {
     configured <- union(configured, "offline_access")
   }
   if (
@@ -373,5 +551,5 @@ smart_refresh_request_scopes <- function(client, token, request = NULL) {
   if (!covered(scopes, original)) {
     err_token("SMART refresh scopes cannot exceed the original grant")
   }
-  if (covered(original, scopes)) NULL else scopes
+  if (covered(original, scopes)) NULL else smart_request_syntax(client, scopes)
 }

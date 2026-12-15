@@ -260,7 +260,7 @@ test_that("async login with a process-bound JWKS cache falls back before code re
       # Keep preparation, cache access, state consumption and signature checks
       # real. Substitute only the two HTTP responses.
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           exchanges <<- exchanges + 1L
           list(
             access_token = "t-sync-fallback",
@@ -370,13 +370,7 @@ test_that("async login with serializable client still uses async path", {
 
       # Normal async path should work (no warning)
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(
-            access_token = "t-async-ok",
-            token_type = "Bearer",
-            expires_in = 3600
-          )
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t-async-ok"),
         .package = "shinyOAuth",
         {
           values[[".process_query"]](paste0("?code=ok&state=", enc))

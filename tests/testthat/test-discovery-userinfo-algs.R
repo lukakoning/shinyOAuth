@@ -18,7 +18,8 @@ test_that("discovery negotiates ID token and UserInfo algorithms independently",
         response_types_supported = list("code"),
         subject_types_supported = list("public"),
         id_token_signing_alg_values_supported = list("RS256"),
-        userinfo_signing_alg_values_supported = list("ES256")
+        userinfo_signing_alg_values_supported = list("ES256"),
+        claims_parameter_supported = FALSE
       )
     },
     fetch_jwks = function(...) {
@@ -40,6 +41,17 @@ test_that("discovery negotiates ID token and UserInfo algorithms independently",
   )
   expect_identical(prov@allowed_algs, "RS256")
   expect_identical(prov@userinfo_allowed_algs, "ES256")
+  expect_warning(
+    oauth_client(
+      prov,
+      "client",
+      "secret",
+      redirect_uri = "http://localhost:8100",
+      scopes = "openid",
+      claims = list(id_token = list(email = NULL))
+    ),
+    "claims parameter"
+  )
   cli <- oauth_client(
     provider = prov,
     client_id = "client",
@@ -57,6 +69,15 @@ test_that("discovery negotiates ID token and UserInfo algorithms independently",
     userinfo_allowed_algs = "RS256"
   )
   expect_length(restricted@userinfo_allowed_algs, 0L)
+  expect_error(
+    oauth_provider_oidc_discover(
+      issuer,
+      userinfo_allowed_algs = "RS256",
+      userinfo_signed_jwt_required = TRUE,
+      userinfo_required = TRUE
+    ),
+    "shared asymmetric signing algorithm"
+  )
   cli@provider <- restricted
   expect_error(get_userinfo(cli, token = "opaque"), "algorithm")
 })

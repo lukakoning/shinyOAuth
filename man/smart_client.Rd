@@ -27,7 +27,8 @@ smart_client(
   label = "FHIR server",
   state_store = cachem::cache_mem(max_age = 300),
   state_key = random_urlsafe(128),
-  state_payload_max_age = 300
+  state_payload_max_age = 300,
+  offline_access_consent = c("prompt", "preauthorized")
 )
 }
 \arguments{
@@ -112,6 +113,11 @@ takes precedence. Default \code{NULL} requires the response to include a lifetim
 \item{label}{Display label, default \code{"FHIR server"}.}
 
 \item{state_store, state_key, state_payload_max_age}{See \code{\link[=oauth_client]{oauth_client()}}.}
+
+\item{offline_access_consent}{For SMART with OpenID Connect, request
+\code{prompt=consent} when asking for \code{offline_access} (default). Select
+\code{"preauthorized"} only when the provider permits offline access without
+prompting. OAuth-only launches do not send an OIDC prompt.}
 }
 \value{
 An \link{OAuthClient} for the module or connection manager. Its

@@ -4,7 +4,7 @@ test_that("single-module connections export credentials and survive refresh only
   client <- make_test_client(use_nonce = FALSE)
   client@scopes <- c("read", "write")
   calls <- 0L
-  local_mocked_bindings(refresh_token_dispatch = function(client, token, ...) {
+  local_mocked_bindings(coordinate_refresh = function(client, token, ...) {
     calls <<- calls + 1L
     token@access_token <- paste0("fresh-", calls)
     token@expires_at <- as.numeric(Sys.time()) + 3600
@@ -15,9 +15,9 @@ test_that("single-module connections export credentials and survive refresh only
     args = list(id = "auth", client = client, auto_redirect = FALSE),
     {
       expect_null(values[["connection"]]())
-      operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-      .accept_login_token(manager_test_token(), NULL)
-      .finish_auth_operation(operation, "login")
+      operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+      lifecycle[["accept"]](manager_test_token(), NULL)
+      lifecycle[["finish"]](operation)
       connection <- values[["connection"]]()
       expect_identical(connection, values[["connection"]]())
       expect_identical(connection[["access_token"]](), "synthetic-access")
@@ -37,9 +37,9 @@ test_that("single-module connections export credentials and survive refresh only
         error[["context"]][["reason"]],
         "authorization_unavailable"
       )
-      operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-      .accept_login_token(manager_test_token(access = "second-login"), NULL)
-      .finish_auth_operation(operation, "login")
+      operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+      lifecycle[["accept"]](manager_test_token(access = "second-login"), NULL)
+      lifecycle[["finish"]](operation)
       replacement <- values[["connection"]]()
       expect_identical(replacement[["access_token"]](), "second-login")
       expect_identical(
@@ -56,7 +56,7 @@ test_that("scope checks do not require fresh tokens and acquisition is bounded",
   client <- make_test_client(use_nonce = FALSE)
   client@scopes <- c("read", "write")
   calls <- 0L
-  local_mocked_bindings(refresh_token_dispatch = function(client, token, ...) {
+  local_mocked_bindings(coordinate_refresh = function(client, token, ...) {
     calls <<- calls + 1L
     token@expires_at <- as.numeric(Sys.time()) + 5
     token
@@ -105,7 +105,7 @@ test_that("integration consumers ignore rotations but invalidate on logout", {
   local_mocked_bindings(revoke_token = function(...) invisible(NULL))
   client <- make_test_client(use_nonce = FALSE)
   client@scopes <- c("read", "write")
-  local_mocked_bindings(refresh_token_dispatch = function(...) {
+  local_mocked_bindings(coordinate_refresh = function(...) {
     manager_test_token(access = "first-refresh")
   })
   shiny::testServer(
@@ -145,7 +145,7 @@ test_that("async callers share the committed refresh and sync callers never wait
   client@scopes <- c("read", "write")
   resolve <- NULL
   calls <- 0L
-  local_mocked_bindings(refresh_token_dispatch = function(...) {
+  local_mocked_bindings(coordinate_refresh = function(...) {
     calls <<- calls + 1L
     promises::promise(function(resolve_, reject_) {
       resolve <<- resolve_
@@ -208,7 +208,7 @@ test_that("managed connections expose the same accessor and join refresh", {
   cookie <- manager_test_cookie(f)
   resolve <- NULL
   calls <- 0L
-  local_mocked_bindings(refresh_token_dispatch = function(...) {
+  local_mocked_bindings(coordinate_refresh = function(...) {
     calls <<- calls + 1L
     promises::promise(function(resolve_, reject_) {
       resolve <<- resolve_
@@ -259,7 +259,7 @@ test_that("token export never escapes its original session or late logout", {
   client <- make_test_client(use_nonce = FALSE)
   client@scopes <- c("read", "write")
   resolve <- NULL
-  local_mocked_bindings(refresh_token_dispatch = function(...) {
+  local_mocked_bindings(coordinate_refresh = function(...) {
     promises::promise(function(resolve_, reject_) {
       resolve <<- resolve_
     })
@@ -366,7 +366,7 @@ test_that("single-module narrowing persists through subsequent refresh", {
   client <- make_test_client(use_nonce = FALSE)
   client@scopes <- c("read", "write")
   requests <- list()
-  local_mocked_bindings(refresh_token_dispatch = function(
+  local_mocked_bindings(coordinate_refresh = function(
     client,
     token,
     scope_request,
@@ -392,7 +392,7 @@ test_that("single-module narrowing persists through subsequent refresh", {
       session[["flushReact"]]()
       expect_identical(checks, c(TRUE, FALSE))
       values[["refresh_next_attempt_at"]] <- 0
-      expect_identical(.refresh_current_token(automatic = TRUE), TRUE)
+      expect_identical(refresh_current_token(automatic = TRUE), TRUE)
       expect_identical(requests, list("read", "read"))
       expect_identical(connection, values[["connection"]]())
       error <- tryCatch(
@@ -410,7 +410,7 @@ test_that("accessor refresh obeys the module's retry pacing", {
   client <- make_test_client(use_nonce = FALSE)
   client@scopes <- c("read", "write")
   calls <- 0L
-  local_mocked_bindings(refresh_token_dispatch = function(...) {
+  local_mocked_bindings(coordinate_refresh = function(...) {
     calls <<- calls + 1L
     stop(refresh_outcome_error(simpleError("retry later"), "not_consumed"))
   })

@@ -286,7 +286,7 @@ test_that("handle_callback validates browser token, PKCE verifier, and nonce", {
 
   # Stub token exchange to avoid network: we need PKCE verifier present
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       expect_true(
         shinyOAuth:::validate_code_verifier(code_verifier) %||% TRUE
       )
@@ -313,7 +313,7 @@ test_that("handle_callback validates browser token, PKCE verifier, and nonce", {
           is.character(expected_nonce) && nzchar(expected_nonce)
         )
       }
-      invisible(list(sub = "u", iss = client@provider@issuer %||% ""))
+      mock_verified_id_token(client, id_token)
     },
     .package = "shinyOAuth",
     {
@@ -413,9 +413,7 @@ test_that("state store is single-use during handle_callback", {
 
   # First callback consumes state key and succeeds through stub
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "at", token_type = "Bearer", expires_in = 1)
-    },
+    swap_code_for_token_set = mock_bearer_exchange("at", expires_in = 1),
     .package = "shinyOAuth",
     {
       t1 <- shinyOAuth:::handle_callback(
@@ -601,7 +599,7 @@ test_that("handle_callback fails when nonce is malformed (not NULL)", {
 
   # Stub token swap to avoid network (nonce validation happens after swap)
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "at",
         token_type = "Bearer",
@@ -636,7 +634,7 @@ test_that("handle_callback fails when nonce is malformed (not NULL)", {
   cli@state_store[["set"]](key2, ssv2)
 
   with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "at",
         token_type = "Bearer",

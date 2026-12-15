@@ -97,7 +97,7 @@ server <- function(input, output, session) {
   })
 }
 
-runApp(shinyApp(ui, server), port = 8100, launch.browser = FALSE)
+shinyApp(ui, server, options = list(port = 8100, launch.browser = FALSE))
 ```
 
 The browser opens GitHub's login or permission page, then returns to your app
@@ -171,7 +171,11 @@ output[["repositories"]] <- renderTable({
       query = list(per_page = 10)
     )
     httr2::resp_check_status(response)
-    httr2::resp_body_json(response, simplifyVector = TRUE)
+    httr2::resp_check_content_type(response, "application/json", valid_suffix = "json")
+    jsonlite::parse_json(
+      httr2::resp_body_string(response, "UTF-8"),
+      simplifyVector = TRUE
+    )
   }, error = function(e) NULL)
 
   validate(need(!is.null(repos), "Could not load repositories. Try again later."))
@@ -229,6 +233,12 @@ See [`oauth_module_server()`](https://lukakoning.github.io/shinyOAuth/reference/
 Access tokens usually expire. If the provider supplies a refresh token, the
 module can obtain a replacement before expiry with `refresh_proactively = TRUE`.
 Otherwise, users need to sign in again when their token expires.
+
+For OIDC, request `"offline_access"` in the client's `scopes` if the app needs
+access while the user is away. Set `extra_auth_params = list(prompt = "consent")`
+on the provider unless it allows offline access under other conditions.
+SMART OIDC adds this prompt by default. The provider decides whether to
+issue a refresh token.
 
 Use `reauth_after_seconds` to set a maximum time since interactive login;
 refreshing a token does not restart that timer. For OIDC, the module also
@@ -302,6 +312,10 @@ embedded app preview.
    provider. In the minimal example this is the app URL. With a dedicated route
    such as `/callback`, retain that callback path in the registration, but
    open the app's entry URL to start login.
+4. For a nested callback such as `/portal/auth/callback`, set
+   `app_base_path = "/portal/"` in `oauth_ui()` or `oauth_form_post_ui()`
+   and pass `uiPattern = ".*"` to `shiny::shinyApp()`. This lets Shiny
+   serve the callback page and load its scripts on reload.
 
 ### Multiple R processes
 
@@ -313,7 +327,14 @@ secret storage; it needs at least 32 random bytes.
 The shared store must read and remove a pending record as one operation, so
 two processes cannot accept the same login response. Plain disk caching does
 not provide that guarantee. Use [custom_cache()](https://lukakoning.github.io/shinyOAuth/reference/custom_cache.html) to connect an appropriate
-backend, following its contract for POST callbacks and hosted Request Objects.
+backend. Both GET and POST callback bridges need atomic `take` and
+`set_if_absent` with expiry. See the same contract for hosted Request Objects.
+
+For shared callback storage, also consider `take_if_equal`. This operation
+removes a response only if its encrypted value still matches the one the
+worker read. If a slot is reused between those steps, the new response stays
+available to its owner. Without this operation, the worker can only try to
+restore the new response while the slot is empty.
 
 ## Local Keycloak development
 

@@ -162,6 +162,17 @@ oauth_connections <- function(
   )
   routes <- lapply(clients, function(client) {
     if (
+      !token_targets_configured(client) &&
+        !authorization_scopes_bounded(
+          effective_client_scopes(client, warn = FALSE),
+          client
+        )
+    ) {
+      err_config(
+        "Requested scopes exceed the managed authorization scope limit"
+      )
+    }
+    if (
       identical(callback_policy, "distinct_routes") &&
         length(clients) > 1L &&
         !identical(client@authorization_server_mode, "multi_redirect_uri")
@@ -333,12 +344,17 @@ connection_manager_subscribe <- function(manager, owner) {
     # module that first subscribes; the last subscriber releases it below.
     entry[["signal"]] <- shiny::withReactiveDomain(NULL, shiny::reactiveVal(0))
     entry[["subscribers"]] <- 0L
+    entry[["login_generation"]] <- 0
     signals[[owner]] <- entry
   }
   entry[["subscribers"]] <- entry[["subscribers"]] + 1L
   subscribed <- TRUE
   list(
     changed = entry[["signal"]],
+    login_generation = function() entry[["login_generation"]],
+    cancel_logins = function() {
+      entry[["login_generation"]] <- entry[["login_generation"]] + 1
+    },
     release = function() {
       if (subscribed) {
         subscribed <<- FALSE
@@ -402,8 +418,7 @@ connection_manager_revoke <- function(
     if (!which %in% kinds) {
       return("not_attempted")
     }
-    remaining <- deadline - as.numeric(Sys.time())
-    if (remaining <= 0) {
+    if (deadline - as.numeric(Sys.time()) < 0.001) {
       return("not_attempted")
     }
     keys <- connection_credential_keys(manager, client, token)
@@ -416,6 +431,12 @@ connection_manager_revoke <- function(
     }
     on.exit(release(), add = TRUE)
     settings <- capture_async_options()
+    # Reservation and option capture consume the same logout budget. A timeout
+    # below one millisecond would select the HTTP helper's default instead.
+    remaining <- deadline - as.numeric(Sys.time())
+    if (remaining < 0.001) {
+      return("not_attempted")
+    }
     settings[["shinyOAuth.timeout"]] <- min(2, remaining)
     settings[["shinyOAuth.retry_max_tries"]] <- 1L
     tryCatch(
@@ -448,6 +469,17 @@ connection_revocation_outcome <- function(outcomes) {
   severity[severity %in% outcomes][[1L]]
 }
 
+#' Coordinate retained connections for the current session
+#'
+#' Bind reads, login, refresh and credential cleanup to the same owner. End the
+#' subscription when Shiny closes the session.
+#'
+#' @param manager Connection manager configured for the application.
+#' @param session Shiny session for the connection module.
+#' @param refresh_lead_seconds Lead time for proactive refreshes.
+#' @return Operations for the connection module and its login hooks.
+#' @keywords internal
+#' @noRd
 connection_manager_controller <- function(
   manager,
   session,
@@ -455,1399 +487,113 @@ connection_manager_controller <- function(
 ) {
   connection_manager_check(manager)
   root <- connection_session_root(session)
-  if (
-    is.null(root) ||
-      isTRUE(root[["isClosed"]]()) ||
-      !identical(
-        root,
-        connection_session_root(shiny::getDefaultReactiveDomain())
-      )
-  ) {
-    err_config("Create managed connections inside their owning Shiny session")
-  }
-  origin <- root[["request"]][["HTTP_ORIGIN"]]
-  if (
-    !is_valid_string(origin) ||
-      !connection_manager_same_origin(origin, manager[["app_origin"]]) ||
-      !identical(resource_binding_components(origin)[["path"]], "/") ||
-      grepl("[?#]", origin)
-  ) {
-    err_config("Connection sessions require the configured application Origin")
-  }
+  ownership <- connection_manager_session(manager, root)
+  owner <- ownership[["owner"]]
+  subscription <- ownership[["subscription"]]
   state <- manager[["state"]]
-  if (is.null(state[["id"]])) {
-    err_config("Bind the manager's UI and server namespace first")
-  }
-  at <- as.numeric(Sys.time())
-  owner <- switch(
-    manager[["retention"]],
-    browser = state[["owners"]][["resolve"]](connection_owner_cookie_read(
-      root[["request"]],
-      state[["owners"]][["cookie_name"]]
-    )),
-    account = state[["owners"]][["establish"]](root),
-    shiny = list(
-      id = random_urlsafe(32L),
-      generation = random_urlsafe(32L),
-      created_at = at,
-      expires_at = at + manager[["retention_seconds"]]
-    )
-  )
-  if (is.null(owner)) {
-    err_config("No active local owner; return through the connection UI")
-  }
-  active <- TRUE
-  ended <- FALSE
   store <- manager[["store"]]
-  next_refresh <- state[["next_refresh"]]
-  subscription <- connection_manager_subscribe(manager, owner[["id"]])
-  signal <- function() connection_manager_signal(manager, owner[["id"]])
-  verify_owner <- function(require_session = TRUE, touch = FALSE) {
-    connection_manager_check(manager)
-    if (
-      require_session &&
-        (!active ||
-          isTRUE(root[["isClosed"]]()) ||
-          !identical(
-            root,
-            connection_session_root(shiny::getDefaultReactiveDomain())
-          ))
-    ) {
-      return(NULL)
-    }
-    switch(
-      manager[["retention"]],
-      browser = state[["owners"]][["validate"]](owner, touch),
-      account = state[["owners"]][["validate"]](owner, root, touch),
-      shiny = if (
-        active &&
-          !isTRUE(root[["isClosed"]]()) &&
-          as.numeric(Sys.time()) < owner[["expires_at"]]
-      ) {
-        owner
-      } else {
-        NULL
-      }
-    )
-  }
-  guard <- function(touch = FALSE) {
-    verified <- verify_owner(touch = touch)
-    if (is.null(verified)) {
-      err_token("Connection owner is unavailable")
-    }
-    verified
-  }
-  client_for <- function(id, check = TRUE) {
-    if (!is_valid_string(id) || !id %in% names(manager[["clients"]])) {
-      err_input("Unknown connection client")
-    }
-    client <- manager[["clients"]][[id]]
-    if (check) {
-      check_client_fingerprint(id, client)
-    }
-    client
-  }
-  check_client_fingerprint <- function(id, client) {
-    fingerprint <- connection_client_fingerprint(client)
-    if (!identical(fingerprint, manager[["fingerprints"]][[id]])) {
-      err_token(
-        "Connection client configuration changed; reconnect with a new manager"
-      )
-    }
-    fingerprint
-  }
-  prune_pending <- function() {
-    now <- as.numeric(Sys.time())
-    for (id in ls(state[["pending"]], all.names = TRUE)) {
-      if (state[["pending"]][[id]][["context"]][["expires_at"]] <= now) {
-        connection_router_cancel(manager, id)
-      }
-    }
-  }
-  launch_queue <- new.env(parent = emptyenv())
-  reauthorization_queue <- new.env(parent = emptyenv())
-  resume_launch <- function(id) {
-    verified <- guard(touch = TRUE)
-    if (!is_valid_string(id) || !grepl("^[A-Za-z0-9_-]{32}$", id)) {
-      err_input("Invalid SMART continuation")
-    }
-    smart_launch_prune(manager)
-    entry <- state[["launches"]][[id]]
-    if (is.null(entry)) {
-      err_token("SMART launch is unavailable")
-    }
-    launch <- smart_launch_open(manager, entry, verified, id)
-    if (!is.null(launch_queue[[launch[["client"]]]])) {
-      err_token("A SMART launch is already pending")
-    }
-    # Atomic process-local take after owner and client checks. Another browser
-    # or failed lookup cannot consume a valid launch belonging to its owner.
-    rm(list = id, envir = state[["launches"]])
-    launch_queue[[launch[["client"]]]] <- entry
-    launch[["client"]]
-  }
-  make_context <- function(
-    client_name,
-    verified,
-    replacement = NULL,
-    client = client_for(client_name, check = FALSE),
-    fingerprint = check_client_fingerprint(client_name, client)
-  ) {
-    context <- list(
-      version = 1L,
-      manager = state[["id"]],
-      transaction = random_urlsafe(32L),
-      client = client_name,
-      fingerprint = fingerprint,
-      retention = manager[["retention"]],
-      owner = if (manager[["retention"]] == "shiny") {
-        "shiny"
-      } else {
-        verified[["id"]]
-      },
-      generation = if (manager[["retention"]] == "shiny") {
-        "shiny"
-      } else {
-        verified[["generation"]]
-      },
-      expires_at = min(
-        verified[["expires_at"]],
-        as.numeric(Sys.time()) + client@state_payload_max_age
-      )
-    )
-    if (!is.null(replacement)) {
-      context[["requested_scopes"]] <- replacement[["scopes"]]
-      context[["accepted_extra_scopes"]] <- replacement[["extra_scopes"]]
-      context[["target_limits"]] <- replacement[["target_limits"]]
-      context[["replaces_connection_id"]] <- replacement[["id"]]
-    }
-    authorization_context_json(context)
-    context
-  }
-  prepare <- function(client_name) {
-    verified <- guard(touch = TRUE)
-    client <- client_for(client_name, check = FALSE)
-    fingerprint <- check_client_fingerprint(client_name, client)
-    prune_pending()
-    if (length(state[["pending"]]) >= 1000L) {
-      err_token("Pending connection capacity reached")
-    }
-    replacement <- reauthorization_queue[[client_name]]
-    context <- make_context(
-      client_name,
-      verified,
-      replacement,
-      client = client,
-      fingerprint = fingerprint
-    )
-    if (!is.null(replacement)) {
-      rm(list = client_name, envir = reauthorization_queue)
-    }
-    launch_entry <- NULL
-    if (identical(client@smart[["launch"]], "ehr")) {
-      launch_entry <- launch_queue[[client_name]]
-      if (is.null(launch_entry)) {
-        err_token("Start a fresh EHR launch to reconnect")
-      }
-      launch <- smart_launch_open(manager, launch_entry, verified)
-      rm(list = client_name, envir = launch_queue)
-      context[["smart"]] <- list(
-        launch_id = launch[["id"]],
-        fhir_base = launch[["fhir_base"]],
-        launch_digest = state_policy_value_digest(launch[["launch"]])
-      )
-    }
-    if (manager[["retention"]] == "browser") {
-      state[["owners"]][["protect"]](
-        verified,
-        context[["transaction"]],
-        context[["expires_at"]]
-      )
-    }
-    state[["pending"]][[context[["transaction"]]]] <- list(
-      context = context,
-      initiating_owner = owner[["id"]],
-      launch_entry = launch_entry
-    )
-    context
-  }
-  validate <- function(context) {
-    if (
-      is.null(verify_owner()) ||
-        !is.list(context) ||
-        !is_valid_string(context[["transaction"]])
-    ) {
-      return(FALSE)
-    }
-    pending <- state[["pending"]][[context[["transaction"]]]]
-    if (
-      is.null(pending) ||
-        !identical(
-          authorization_context_json(context),
-          authorization_context_json(pending[["context"]])
-        ) ||
-        context[["expires_at"]] <= as.numeric(Sys.time())
-    ) {
-      return(FALSE)
-    }
-    if (
-      manager[["retention"]] != "shiny" &&
-        (!identical(context[["owner"]], owner[["id"]]) ||
-          !identical(context[["generation"]], owner[["generation"]]))
-    ) {
-      return(FALSE)
-    }
-    client_name <- context[["client"]]
-    client <- client_for(client_name, check = FALSE)
-    identical(
-      context[["fingerprint"]],
-      check_client_fingerprint(client_name, client)
-    )
-  }
-  cancel <- function(context) {
-    if (
-      is.list(context) &&
-        is_valid_string(context[["transaction"]]) &&
-        exists(context[["transaction"]], state[["pending"]], inherits = FALSE)
-    ) {
-      connection_router_cancel(manager, context[["transaction"]])
-    }
-    invisible(NULL)
-  }
-  accept <- function(token, context, authenticated_at) {
-    if (!validate(context)) {
-      err_token("Managed authorization owner is unavailable")
-    }
-    # Callback JSON preserves values but turns scope vectors into lists. The
-    # exact context was verified above; recover its original server-side types.
-    context <- state[["pending"]][[context[["transaction"]]]][["context"]]
-    client <- client_for(context[["client"]], check = FALSE)
-    if (
-      !token_targets_configured(client) &&
-        (!is.null(context[["requested_scopes"]]) ||
-          !is.null(context[["accepted_extra_scopes"]]))
-    ) {
-      validate_refresh_scope_grant(
-        client,
-        token@granted_scopes,
-        list(
-          scopes = context[["requested_scopes"]],
-          required_scopes = client@required_scopes,
-          accepted_extra_scopes = context[["accepted_extra_scopes"]]
-        )
-      )
-    }
-    connection_credential_prune(manager)
-    if (
-      connection_credential_unusable(
-        manager,
-        connection_credential_keys(manager, client, token)
-      )
-    ) {
-      err_token(
-        "Authorization returned a credential already retired by this manager"
-      )
-    }
-    id <- random_urlsafe(32L)
-    targets <- token_target_bundle(client, token, context[["target_limits"]])
-    authorization_scopes <- if (is.null(targets)) {
-      authorization_retained_scopes(
-        client,
-        token,
-        context[["requested_scopes"]] %||% effective_client_scopes(client)
-      )
-    } else {
-      NULL
-    }
-    sealed <- connection_credentials_seal(
-      token,
-      owner[["id"]],
-      id,
-      client,
-      manager[["keys"]][["credentials"]],
-      authenticated_at,
-      refresh_scope_narrowed = !is.null(context[["requested_scopes"]]) ||
-        !is.null(context[["accepted_extra_scopes"]]),
-      targets = targets,
-      authorization_scopes = authorization_scopes,
-      checked_fingerprint = context[["fingerprint"]]
-    )
-    # Recheck live policy before committing the sealed credentials.
-    if (!validate(context)) {
-      err_token("Managed authorization owner is unavailable")
-    }
-    expiry <- as.numeric(Sys.time()) + manager[["retention_seconds"]]
-    if (manager[["retention"]] != "account") {
-      expiry <- min(expiry, owner[["expires_at"]])
-    }
-    # The store mutation does not yield. Cancel the ticket before attempting the
-    # commit so a failed/uncertain backend result cannot be blindly imported again.
-    if (manager[["retention"]] == "browser") {
-      state[["owners"]][["retain"]](owner)
-    }
-    cancel(context)
-    record <- store[["create"]](
-      owner[["id"]],
-      id,
-      context[["transaction"]],
-      context[["client"]],
-      context[["fingerprint"]],
-      sealed,
-      expiry
-    )
-    if (is.null(record)) {
-      err_token("Connection credentials could not be committed")
-    }
-    connection_credential_track(manager, record, token, targets)
-    state[["authorization_metadata"]][[id]] <- list(
-      scopes = authorization_scopes %||% token@granted_scopes,
-      extra_scopes = authorization_extra_scopes(client, token),
-      scope_narrowed = !is.null(context[["requested_scopes"]]) ||
-        !is.null(context[["accepted_extra_scopes"]]),
-      target_limits = targets[["limits"]],
-      expires_at = record[["expires_at"]],
-      replaces_connection_id = context[["replaces_connection_id"]]
-    )
-    signal()
-    invisible(TRUE)
-  }
-  decode <- function(record, checked_fingerprint = NULL) {
-    client <- client_for(record[["client"]], check = FALSE)
-    result <- list(
-      client = client,
-      token = NULL,
-      status = record[["status"]],
-      stored = record
-    )
-    result[["replaces_connection_id"]] <- state[[
-      "authorization_metadata"
-    ]][[record[["id"]]]][["replaces_connection_id"]]
-    if (!identical(record[["status"]], "active")) {
-      return(result)
-    }
-    value <- tryCatch(
-      {
-        connection_credentials_open(
-          record[["sealed"]],
-          owner[["id"]],
-          record[["id"]],
-          client,
-          manager[["keys"]][["credentials"]],
-          expected_fingerprint = manager[["fingerprints"]][[record[[
-            "client"
-          ]]]],
-          checked_fingerprint = checked_fingerprint %||%
-            connection_client_fingerprint(client)
-        )
-      },
-      error = function(...) NULL
-    )
-    if (is.null(value)) {
-      result[["status"]] <- "unavailable"
-    } else {
-      keys <- connection_credential_keys(manager, client, value[["token"]])
-      if (connection_credential_unusable(manager, keys)) {
-        connection_credential_retire(
-          manager,
-          connection_credential_retired(manager, keys)
-        )
-        result[["status"]] <- "uncertain"
-        result[["stored"]] <- store[["read"]](owner[["id"]], record[["id"]])
-        return(result)
-      }
-      if (!is.null(value[["targets"]])) {
-        value[["targets"]][["tokens"]] <- Filter(
-          function(entry) {
-            !connection_credential_unusable(
-              manager,
-              connection_credential_keys(manager, client, entry)
-            )
-          },
-          value[["targets"]][["tokens"]]
-        )
-      }
-      connection_credential_track(
-        manager,
-        record,
-        value[["token"]],
-        value[["targets"]]
-      )
-      result[["token"]] <- value[["token"]]
-      result[["targets"]] <- value[["targets"]]
-      result[["authorization_scopes"]] <- value[["authorization_scopes"]]
-      result[["authenticated_at"]] <- value[["authenticated_at"]]
-      result[["refresh_scope_narrowed"]] <- value[["refresh_scope_narrowed"]]
-      # Reconstruct replacement policy from authenticated storage before a
-      # refresh can make the credential unavailable (including after restart).
-      metadata <- state[["authorization_metadata"]][[record[["id"]]]] %||%
-        list()
-      metadata[["scopes"]] <- value[["authorization_scopes"]]
-      metadata[["scope_narrowed"]] <- value[["refresh_scope_narrowed"]]
-      metadata[["extra_scopes"]] <- authorization_extra_scopes(
-        client,
-        value[["token"]]
-      )
-      metadata[["target_limits"]] <- value[["targets"]][["limits"]]
-      metadata[["expires_at"]] <- record[["expires_at"]]
-      state[["authorization_metadata"]][[record[["id"]]]] <- metadata
-    }
-    result
-  }
-  prune_records <- function() {
-    now <- as.numeric(Sys.time())
-    for (name in c("authorization_metadata", "lifecycle_metadata")) {
-      entries <- state[[name]]
-      for (key in ls(entries, all.names = TRUE)) {
-        if (entries[[key]][["expires_at"]] <= now) {
-          rm(list = key, envir = entries)
-        }
-      }
-    }
-    connection_credential_prune(manager)
-  }
-  read <- function(id, touch = FALSE) {
-    guard(touch)
-    prune_records()
-    record <- store[["read"]](owner[["id"]], id)
-    if (is.null(record)) {
-      err_token("Connection is unavailable")
-    }
-    decode(record)
-  }
-  records <- function() {
-    guard()
-    prune_records()
-    rows <- store[["list"]](owner[["id"]])
-    fingerprints <- batch_fingerprints(rows)
-    lapply(rows, function(row) {
-      record <- store[["read"]](owner[["id"]], row[["id"]])
-      if (is.null(record)) {
-        err_token("Connection is unavailable")
-      }
-      decode(record, fingerprints[[row[["client"]]]])
-    })
-  }
-  # A batch is synchronous and cannot yield. Recheck current client policy once
-  # per client here; individual credential/request/refresh reads still recheck it.
-  batch_fingerprints <- function(rows) {
-    clients <- unique(vapply(rows, function(row) row[["client"]], character(1)))
-    stats::setNames(
-      lapply(clients, function(name) {
-        tryCatch(
-          connection_client_fingerprint(client_for(name, check = FALSE)),
-          error = function(...) NA_character_
-        )
-      }),
-      clients
-    )
-  }
-  poll <- function() {
-    guard()
-    prune_records()
-    rows <- store[["list"]](owner[["id"]])
-    fingerprints <- batch_fingerprints(rows)
-    key_id <- raw_to_hex_lower(openssl::sha256(connection_credential_key(
-      manager[["keys"]][["credentials"]]
-    )))
-    cache <- state[["lifecycle_metadata"]]
-    retained <- vapply(rows, function(row) row[["id"]], character(1))
-    cached_ids <- ls(cache, all.names = TRUE)
-    owned <- vapply(
-      cached_ids,
-      function(id) {
-        identical(cache[[id]][["owner"]], owner[["id"]])
-      },
-      logical(1)
-    )
-    removed <- setdiff(cached_ids[owned], retained)
-    if (length(removed)) {
-      rm(list = removed, envir = cache)
-    }
-    Filter(
-      Negate(is.null),
-      lapply(rows, function(row) {
-        id <- row[["id"]]
-        fingerprint <- fingerprints[[row[["client"]]]]
-        cached <- cache[[id]]
-        now <- as.numeric(Sys.time())
-        if (
-          !is.null(cached) &&
-            identical(cached[["owner"]], owner[["id"]]) &&
-            identical(cached[["row"]], row) &&
-            identical(cached[["fingerprint"]], fingerprint) &&
-            identical(cached[["key_id"]], key_id) &&
-            now < cached[["deadline"]] &&
-            !connection_credential_unusable(manager, cached[["keys"]]) &&
-            !any(vapply(
-              cached[["secondary"]],
-              function(key) {
-                connection_credential_unusable(manager, list(access = key))
-              },
-              logical(1)
-            ))
-        ) {
-          return(cached[["summary"]])
-        }
-        stored <- store[["read"]](owner[["id"]], id)
-        if (is.null(stored)) {
-          return(NULL)
-        }
-        record <- decode(stored, fingerprint)
-        token <- record[["token"]]
-        expiry <- if (is.null(token)) NA_real_ else token@expires_at
-        deadlines <- c(
-          expiry,
-          vapply(
-            record[["targets"]][["tokens"]],
-            function(token) {
-              token@expires_at
-            },
-            numeric(1)
-          )
-        )
-        deadlines <- deadlines[!is.na(deadlines) & deadlines > now]
-        summary <- list(
-          stored = row,
-          status = record[["status"]],
-          lifecycle_status = connection_record_status(record),
-          refresh_at = expiry,
-          refreshable = !is.null(token) && is_valid_string(token@refresh_token)
-        )
-        tracked <- state[["credential_records"]][[id]]
-        # Shared across sessions, but retain only lifecycle data and keyed credential
-        # digests. Tokens and decrypted envelopes are never cached here.
-        cache[[id]] <- list(
-          owner = owner[["id"]],
-          expires_at = row[["expires_at"]],
-          row = row,
-          fingerprint = fingerprint,
-          key_id = key_id,
-          deadline = min(c(Inf, deadlines)),
-          summary = summary,
-          keys = if (is.null(token)) NULL else tracked[["keys"]],
-          secondary = if (is.null(token)) {
-            character()
-          } else {
-            tracked[["secondary_access"]]
-          }
-        )
-        summary
-      })
-    )
-  }
-  discard <- function(client_name, token) {
-    connection_manager_revoke(
-      manager,
-      client_for(client_name, check = FALSE),
-      token,
-      as.numeric(Sys.time()) + 10
-    )
-    invisible(NULL)
-  }
-  # Keep removal intent with live work, including work started by another
-  # controller for this owner. No credentials are retained in this registry.
-  begin_cleanup <- function(client_name, connection = NULL) {
-    if (length(state[["cleanup"]]) >= 2000L) {
-      err_token("Too many pending connection operations")
-    }
-    key <- random_urlsafe(32)
-    intent <- new.env(parent = emptyenv())
-    intent[["owner"]] <- owner[["id"]]
-    intent[["connection"]] <- connection
-    intent[["revoke"]] <- TRUE
-    intent[["removed"]] <- FALSE
-    state[["cleanup"]][[key]] <- intent
-    list(
-      discard = function(token) {
-        if (isTRUE(intent[["revoke"]])) {
-          discard(client_name, token)
-        }
-        invisible(NULL)
-      },
-      finish = function() {
-        if (exists(key, state[["cleanup"]], inherits = FALSE)) {
-          rm(list = key, envir = state[["cleanup"]])
-        }
-        invisible(NULL)
-      }
-    )
-  }
-  mark_cleanup <- function(revoke, connection = NULL) {
-    for (key in ls(state[["cleanup"]], all.names = TRUE)) {
-      intent <- state[["cleanup"]][[key]]
-      if (
-        identical(intent[["owner"]], owner[["id"]]) &&
-          !intent[["removed"]] &&
-          (is.null(connection) || identical(intent[["connection"]], connection))
-      ) {
-        intent[["revoke"]] <- revoke
-        intent[["removed"]] <- TRUE
-      }
-    }
-    invisible(NULL)
-  }
-  refresh <- function(
-    id,
-    async = FALSE,
-    touch = TRUE,
-    scopes = NULL,
-    target = NULL
-  ) {
-    for (key in ls(next_refresh, all.names = TRUE)) {
-      if (next_refresh[[key]] <= as.numeric(Sys.time())) {
-        rm(list = key, envir = next_refresh)
-      }
-    }
-    record <- read(id, touch)
-    target <- token_target_name(record[["client"]], target)
-    if (!is.null(target) && identical(record[["status"]], "refreshing")) {
-      return(acquire(
-        id,
-        async = async,
-        target = target,
-        scopes = scopes,
-        touch = touch
-      ))
-    }
-    if (
-      !identical(record[["status"]], "active") || is.null(record[["token"]])
-    ) {
-      err_token("Connection cannot be refreshed in its current state")
-    }
-    if (!is_valid_string(record[["token"]]@refresh_token)) {
-      err_token("Connection has no refresh credential")
-    }
-    credential <- connection_credential_keys(
-      manager,
-      record[["client"]],
-      record[["token"]]
-    )[["refresh"]]
-    flights <- state[["credential_flights"]]
-    outstanding <- flights[[credential]]
-    if (!is.null(outstanding)) {
-      if (!isTRUE(async) || is.null(outstanding[["promise"]])) {
-        err_token(
-          "Shared credential refresh is in progress; await its completion"
-        )
-      }
-      # Re-read after completion. A queued call must never capture and later
-      # dispatch the old token snapshot, even if the earlier call failed.
-      resume <- function(...) {
-        refresh(
-          id,
-          async = TRUE,
-          touch = touch,
-          scopes = scopes,
-          target = target
-        )
-      }
-      return(promises::then(outstanding[["promise"]], resume, resume))
-    }
-    pacing_key <- paste0(credential, if (!is.null(target)) paste0(":", target))
-    retry_after_key <- paste0("retry-after:", credential)
-    if (as.numeric(Sys.time()) < (next_refresh[[retry_after_key]] %||% 0)) {
-      connection_access_error("refresh_unavailable")
-    }
-    # Automatic retries share the physical credential's cooldown across owners,
-    # records and sessions, including calls resumed after an in-flight failure.
-    if (
-      !touch && as.numeric(Sys.time()) < (next_refresh[[pacing_key]] %||% 0)
-    ) {
-      return(invisible(FALSE))
-    }
-    # Validate before taking the refresh claim or sending any credentials.
-    # After explicit narrowing, automatic calls retain the accepted grant.
-    explicit_scopes <- scopes
-    accepted_extra_scopes <- NULL
-    if (
-      is.null(target) &&
-        is.null(scopes) &&
-        isTRUE(record[["refresh_scope_narrowed"]])
-    ) {
-      accepted_extra_scopes <- authorization_extra_scopes(
-        record[["client"]],
-        record[["token"]]
-      )
-      scopes <- if (client_uses_smart_scopes(record[["client"]])) {
-        authorization_retained_scopes(
-          record[["client"]],
-          record[["token"]],
-          record[["authorization_scopes"]]
-        )
-      } else {
-        setdiff(record[["token"]]@granted_scopes, accepted_extra_scopes)
-      }
-    }
-    target_request <- if (!is.null(target)) {
-      token_target_refresh_request(
-        record[["client"]],
-        target,
-        record[["targets"]][["limits"]],
-        scopes
-      )
-    } else {
-      NULL
-    }
-    source <- if (is.null(target_request)) {
-      record[["token"]]
-    } else {
-      token_target_refresh_source(record, target_request)
-    }
-    scope_request <- if (is.null(target) && !is.null(scopes)) {
-      refresh_scope_request(
-        record[["client"]],
-        record[["token"]],
-        scopes,
-        record[["client"]]@required_scopes,
-        accepted_extra_scopes,
-        refresh_consent = authorization_refresh_consent(
-          record[["client"]],
-          record[["authorization_scopes"]]
-        )
-      )
-    } else {
-      NULL
-    }
-    cleanup <- begin_cleanup(record[["stored"]][["client"]], id)
-    deferred <- FALSE
-    on.exit(if (!deferred) cleanup[["finish"]](), add = TRUE)
-    release_retirement <- connection_credential_reserve(
-      manager,
-      list(refresh = credential)
-    )
-    on.exit(if (!deferred) release_retirement(), add = TRUE)
-    claim <- store[["begin_refresh"]](
-      owner[["id"]],
-      id,
-      record[["stored"]][["revision"]]
-    )
-    if (is.null(claim)) {
-      err_token("Connection refresh is already in progress or unavailable")
-    }
-    flight <- new.env(parent = emptyenv())
-    flight[["connection_id"]] <- id
-    flight[["target"]] <- target
-    flight[["scopes"]] <- scopes
-    flight[["expires_at"]] <- claim[["operation_expires_at"]]
-    flights[[credential]] <- flight
-    release <- function() {
-      if (identical(flights[[credential]], flight)) {
-        rm(list = credential, envir = flights)
-      }
-      release_retirement()
-      cleanup[["finish"]]()
-    }
-    on.exit(if (!deferred) release(), add = TRUE)
-    next_refresh[[pacing_key]] <- as.numeric(Sys.time()) + 30
-    signal()
-    fail <- function(error) {
-      next_refresh[[pacing_key]] <- as.numeric(Sys.time()) + 30
-      retry_after <- refresh_condition_retry_after(error)
-      if (is.finite(retry_after)) {
-        # Share provider backpressure across target names, retained records and
-        # owners using this credential. Explicit refresh cannot bypass it.
-        next_refresh[[retry_after_key]] <- max(
-          next_refresh[[retry_after_key]] %||% 0,
-          as.numeric(Sys.time()) + retry_after
-        )
-      }
-      outcome <- error[["refresh_credential_outcome"]] %||% "possibly_consumed"
-      if (!outcome %in% c("not_consumed", "possibly_consumed", "consumed")) {
-        outcome <- "possibly_consumed"
-      }
-      if (!identical(outcome, "not_consumed")) {
-        connection_credential_retire(manager, list(refresh = credential))
-      }
-      try(
-        store[["fail_refresh"]](
-          owner[["id"]],
-          id,
-          claim[["operation"]],
-          claim[["revision"]],
-          outcome
-        ),
-        silent = TRUE
-      )
-      signal()
-      err_token("Connection refresh failed; inspect its status before retrying")
-    }
-    succeed <- function(token) {
-      if (inherits(token, "shinyOAuth_rejected_refresh")) {
-        rejection <- token[["error"]]
-        rejected <- token[["token"]]
-        on.exit(
-          {
-            # An unrotated rejected response can leave the original grant
-            # usable. Do not revoke it unless ownership or local access ended.
-            retained <- tryCatch(read(id), error = function(...) NULL)
-            if (
-              !refresh_credential_retryable(rejection) ||
-                !identical(retained[["status"]], "active")
-            ) {
-              cleanup[["discard"]](rejected)
-            }
-          },
-          add = TRUE
-        )
-        fail(rejection)
-      }
-      committed <- FALSE
-      fresh <- token
-      on.exit(if (!committed) cleanup[["discard"]](fresh), add = TRUE)
-      tryCatch(
-        {
-          validate_token_acceptance_deadline(token)
-          validate_refresh_scope_grant(
-            record[["client"]],
-            token@granted_scopes,
-            scope_request
-          )
-          if (is.null(verify_owner(require_session = FALSE))) {
-            err_token("Connection owner is unavailable")
-          }
-          client_name <- claim[["client"]]
-          fingerprint <- check_client_fingerprint(client_name, record[["client"]])
-          if (
-            connection_credential_unusable(manager, list(refresh = credential))
-          ) {
-            err_token("Shared refresh credential is no longer usable")
-          }
-          targets <- record[["targets"]]
-          if (
-            !is.null(target_request) &&
-              connection_credential_unusable(
-                manager,
-                connection_credential_keys(manager, record[["client"]], token)
-              )
-          ) {
-            err_token("Returned target credentials are retired")
-          }
-          if (!is.null(target_request)) {
-            updated <- token_target_commit(
-              record[["client"]],
-              record[["token"]],
-              targets,
-              token,
-              target_request
-            )
-            token <- updated[["token"]]
-            targets <- updated[["targets"]]
-          }
-          authorization_scopes <- if (is.null(targets)) {
-            authorization_retained_scopes(
-              record[["client"]],
-              token,
-              explicit_scopes %||% record[["authorization_scopes"]]
-            )
-          } else {
-            NULL
-          }
-          sealed <- connection_credentials_seal(
-            token,
-            owner[["id"]],
-            id,
-            record[["client"]],
-            manager[["keys"]][["credentials"]],
-            record[["authenticated_at"]],
-            refresh_scope_narrowed = !is.null(scope_request),
-            targets = targets,
-            authorization_scopes = authorization_scopes,
-            checked_fingerprint = fingerprint
-          )
-          current_credential <- connection_credential_keys(
-            manager,
-            record[["client"]],
-            token
-          )[["refresh"]]
-          if (is.null(verify_owner(require_session = FALSE))) {
-            err_token("Connection owner is unavailable")
-          }
-          # The account resolver can change policy even after sealing.
-          check_client_fingerprint(client_name, record[["client"]])
-          if (!identical(credential, current_credential)) {
-            connection_credential_retire(
-              manager,
-              list(refresh = credential),
-              except = id
-            )
-          }
-          installed <- store[["commit_refresh"]](
-            owner[["id"]],
-            id,
-            claim[["operation"]],
-            claim[["revision"]],
-            sealed
-          )
-          if (is.null(installed)) {
-            err_token("Connection refresh could not be committed")
-          }
-          connection_credential_track(manager, installed, token, targets)
-          metadata <- state[["authorization_metadata"]][[id]] %||% list()
-          metadata[["scopes"]] <- authorization_scopes %||% token@granted_scopes
-          metadata[["scope_narrowed"]] <- !is.null(scope_request)
-          metadata[["extra_scopes"]] <- authorization_extra_scopes(
-            record[["client"]],
-            token
-          )
-          metadata[["target_limits"]] <- targets[["limits"]]
-          metadata[["expires_at"]] <- installed[["expires_at"]]
-          state[["authorization_metadata"]][[id]] <- metadata
-          # Pace every successful refresh by the acquired token's lifetime.
-          # Keep ordinary and target bounds when the shared credential rotates.
-          now <- as.numeric(Sys.time())
-          next_attempt <- now +
-            proactive_refresh_success_delay(fresh, now, refresh_lead_seconds)
-          next_refresh[[pacing_key]] <- next_attempt
-          if (
-            !is.null(current_credential) &&
-              !identical(current_credential, credential)
-          ) {
-            keys <- ls(next_refresh, all.names = TRUE)
-            keys <- keys[
-              keys == credential | startsWith(keys, paste0(credential, ":"))
-            ]
-            for (key in keys) {
-              current_key <- paste0(
-                current_credential,
-                substring(key, nchar(credential) + 1L)
-              )
-              next_refresh[[current_key]] <- max(
-                next_refresh[[current_key]] %||% 0,
-                next_refresh[[key]]
-              )
-            }
-          }
-          committed <- TRUE
-          signal()
-          TRUE
-        },
-        error = function(e) fail(refresh_outcome_error(e, "consumed"))
-      )
-    }
-    result <- tryCatch(
-      if (!is.null(target_request)) {
-        refresh_token_dispatch(
-          record[["client"]],
-          source,
-          async = async,
-          target_request = target_request,
-          .capture_rejected = TRUE
-        )
-      } else if (is.null(scope_request)) {
-        refresh_token_dispatch(
-          record[["client"]],
-          record[["token"]],
-          async = async,
-          .capture_rejected = TRUE
-        )
-      } else {
-        refresh_token_dispatch(
-          record[["client"]],
-          record[["token"]],
-          async = async,
-          scope_request = scope_request,
-          .capture_rejected = TRUE
-        )
-      },
-      error = fail
-    )
-    if (inherits(result, "promise")) {
-      pending <- promises::finally(
-        promises::then(result, onFulfilled = succeed, onRejected = fail),
-        release
-      )
-      flight[["promise"]] <- pending
-      deferred <- TRUE
-      pending
-    } else {
-      succeed(result)
-    }
-  }
-  acquire <- function(
-    id,
-    async = FALSE,
-    target = NULL,
-    scopes = NULL,
-    touch = FALSE,
-    wait_only = FALSE,
-    reuse_cached = NULL
-  ) {
-    record <- read(id)
-    target <- token_target_name(record[["client"]], target)
-    if (identical(record[["status"]], "refreshing")) {
-      for (key in ls(state[["credential_flights"]], all.names = TRUE)) {
-        flight <- state[["credential_flights"]][[key]]
-        if (
-          identical(flight[["connection_id"]], id) &&
-            isTRUE(async) &&
-            inherits(flight[["promise"]], "promise")
-        ) {
-          if (
-            wait_only ||
-              (identical(target, flight[["target"]]) &&
-                (is.null(scopes) || identical(scopes, flight[["scopes"]])))
-          ) {
-            return(flight[["promise"]])
-          }
-          resume <- function(...) {
-            if (is.function(reuse_cached) && isTRUE(reuse_cached())) {
-              return(TRUE)
-            }
-            acquire(
-              id,
-              async = TRUE,
-              touch = touch,
-              scopes = scopes,
-              target = target,
-              reuse_cached = reuse_cached
-            )
-          }
-          return(promises::then(flight[["promise"]], resume, resume))
-        }
-      }
-      connection_access_error("refresh_pending")
-    }
-    if (wait_only) {
-      return(promises::promise_resolve(TRUE))
-    }
-    refresh(id, async = async, touch = touch, scopes = scopes, target = target)
-  }
-  cleanup_records <- function(
-    previous,
-    revoke,
-    reason = "disconnect",
-    batch = FALSE
-  ) {
-    # Local removal has already committed. Record it even when remote cleanup
-    # cannot finish; never expose credentials, raw owner IDs or connection IDs.
-    trace_id <- resolve_trace_id(NULL)
-    owner_digest <- string_digest(owner[["id"]])
-    if (batch) {
-      on.exit(
-        audit_event(
-          "connections_disconnected",
-          context = list(
-            owner_digest = owner_digest,
-            connection_count = sum(!vapply(previous, is.null, logical(1))),
-            retention = manager[["retention"]],
-            reason = reason,
-            local_outcome = "disconnected",
-            revoke_requested = revoke
-          ),
-          trace_id = trace_id
-        ),
-        add = TRUE
-      )
-    }
-    deadline <- as.numeric(Sys.time()) + 10
-    attempted <- new.env(parent = emptyenv())
-    revoke_once <- function(
-      client_name,
-      token,
-      kinds = c("refresh", "access")
-    ) {
-      client <- client_for(client_name, check = FALSE)
-      result <- list(refresh = "not_attempted", access = "not_attempted")
-      if (is.null(token)) {
-        return(result)
-      }
-      keys <- connection_credential_keys(manager, client, token)
-      keys <- lapply(kinds, function(kind) {
-        paste0(client_name, ":", kind, ":", keys[[kind]] %||% "missing")
-      })
-      names(keys) <- kinds
-      pending <- kinds[
-        !vapply(keys, exists, logical(1), envir = attempted, inherits = FALSE)
-      ]
-      if (length(pending)) {
-        response <- connection_manager_revoke(
-          manager,
-          client,
-          token,
-          deadline,
-          kinds = pending
-        )
-        for (kind in pending) {
-          attempted[[keys[[kind]]]] <- response[[kind]]
-        }
-      }
-      # Reuse the outcome even after the deadline, so aliases do not turn an
-      # accepted revocation into an incomplete result. Client contexts stay separate.
-      for (kind in kinds) {
-        result[[kind]] <- attempted[[keys[[kind]]]]
-      }
-      result
-    }
-    lapply(previous, function(record) {
-      remote <- "not_requested"
-      if (!is.null(record)) {
-        if (
-          exists(
-            record[["id"]],
-            state[["authorization_metadata"]],
-            inherits = FALSE
-          )
-        ) {
-          rm(list = record[["id"]], envir = state[["authorization_metadata"]])
-        }
-        on.exit(
-          audit_event(
-            "connection_disconnected",
-            context = list(
-              owner_digest = owner_digest,
-              connection_id_digest = string_digest(record[["id"]]),
-              retention = manager[["retention"]],
-              reason = reason,
-              local_outcome = "disconnected",
-              revoke_requested = revoke,
-              remote_refresh_outcome = if (is.list(remote)) {
-                remote[["refresh"]]
-              } else {
-                remote
-              },
-              remote_access_outcome = if (is.list(remote)) {
-                remote[["access"]]
-              } else {
-                remote
-              }
-            ),
-            trace_id = trace_id
-          ),
-          add = TRUE
-        )
-      }
-      if (revoke && !is.null(record)) {
-        remote <- list(refresh = "not_attempted", access = "not_attempted")
-        opened <- tryCatch(
-          connection_credentials_open(
-            record[["sealed"]],
-            owner[["id"]],
-            record[["id"]],
-            client_for(record[["client"]]),
-            manager[["keys"]][["credentials"]]
-          ),
-          error = function(...) NULL
-        )
-        remote <- revoke_once(
-          record[["client"]],
-          opened[["token"]]
-        )
-        for (entry in opened[["targets"]][["tokens"]]) {
-          target_remote <- revoke_once(
-            record[["client"]],
-            entry,
-            kinds = "access"
-          )
-          remote[["access"]] <- connection_revocation_outcome(c(
-            remote[["access"]],
-            target_remote[["access"]]
-          ))
-        }
-      }
-      list(local = "disconnected", remote = remote)
-    })
-  }
+  ended <- FALSE
+  signal <- ownership[["signal"]]
+  guard <- ownership[["guard"]]
+  client_for <- ownership[["client_for"]]
+
+  access <- connection_manager_records(manager, owner, guard, client_for)
+  cleanup <- connection_manager_cleanup(manager, owner, client_for)
+  renewal <- connection_manager_refresh(
+    manager,
+    owner,
+    refresh_lead_seconds,
+    access[["read"]],
+    ownership[["verify_owner"]],
+    ownership[["check_client_fingerprint"]],
+    cleanup[["begin"]],
+    signal
+  )
+
   disconnect <- function(id, revoke = TRUE) {
     connection_manager_flag(revoke, "revoke")
-    record <- read(id, touch = TRUE)[["stored"]]
+    record <- access[["read"]](id, touch = TRUE)[["stored"]]
+    id <- record[["id"]]
     changed <- store[["disconnect"]](owner[["id"]], id, record[["revision"]])
     if (is.null(changed)) {
       err_token("Connection changed before disconnect")
     }
-    mark_cleanup(revoke, id)
+    cleanup[["mark"]](revoke, id)
     signal()
-    cleanup_records(list(changed[["previous"]]), revoke)[[1L]]
+    cleanup[["records"]](list(changed[["previous"]]), revoke)[[1L]]
   }
-  cancel_owner_pending <- function() {
-    for (id in ls(state[["launches"]], all.names = TRUE)) {
-      if (identical(state[["launches"]][[id]][["owner"]], owner[["id"]])) {
-        rm(list = id, envir = state[["launches"]])
-      }
-    }
-    rm(list = ls(launch_queue, all.names = TRUE), envir = launch_queue)
-    rm(
-      list = ls(reauthorization_queue, all.names = TRUE),
-      envir = reauthorization_queue
-    )
-    for (id in ls(state[["pending"]], all.names = TRUE)) {
-      pending <- state[["pending"]][[id]]
-      if (identical(pending[["initiating_owner"]], owner[["id"]])) {
-        connection_router_cancel(manager, id)
-      }
-    }
-  }
-  reauthorize <- function(id) {
-    record <- read(id, touch = TRUE)
-    client_name <- record[["stored"]][["client"]]
-    if (identical(record[["client"]]@smart[["launch"]], "ehr")) {
-      err_config("Start a fresh EHR launch to reconnect this authorization")
-    }
-    limits <- record[["targets"]][["limits"]] %||%
-      state[["authorization_metadata"]][[id]][["target_limits"]]
-    limits <- token_target_reauthorization_limits(record[["client"]], limits)
-    scopes <- if (token_targets_configured(record[["client"]])) {
-      token_target_authorization_scopes(record[["client"]], limits)
-    } else if (!is.null(record[["token"]])) {
-      record[["authorization_scopes"]]
-    } else {
-      state[["authorization_metadata"]][[id]][["scopes"]]
-    }
-    scopes <- authorization_replacement_scopes(record[["client"]], scopes)
-    extra_scopes <- authorization_extra_scope_limit(
-      record[["client"]],
-      if (!is.null(record[["token"]])) {
-        authorization_extra_scopes(record[["client"]], record[["token"]])
-      } else {
-        state[["authorization_metadata"]][[id]][["extra_scopes"]]
-      },
-      scopes
-    )
-    # Preserve an empty bound after narrowing, including an uncertain refresh.
-    # A client that has never retained scope evidence keeps ordinary login.
-    if (
-      !length(extra_scopes) &&
-        !isTRUE(state[["authorization_metadata"]][[id]][["scope_narrowed"]])
-    ) {
-      extra_scopes <- NULL
-    }
-    replacement <- list(
-      id = id,
-      scopes = scopes,
-      extra_scopes = extra_scopes,
-      target_limits = limits
-    )
-    # Serialization must succeed before ending the current authorization.
-    # prepare() uses this same constructor when the module starts the login.
-    context <- make_context(client_name, guard(), replacement)
-    preflight_reauthorization(
-      record[["client"]],
-      scopes = scopes,
-      target_limits = limits,
-      extra_scopes = extra_scopes,
-      context = context
-    )
-    disconnect(id, revoke = FALSE)
-    reauthorization_queue[[client_name]] <- replacement
-    client_name
-  }
+
+  logins <- connection_manager_logins(
+    manager,
+    ownership,
+    access[["read"]],
+    disconnect,
+    cleanup
+  )
+
   disconnect_all <- function(revoke = TRUE) {
     connection_manager_flag(revoke, "revoke")
     guard(touch = TRUE)
-    mark_cleanup(revoke)
-    cancel_owner_pending()
+    cleanup[["mark"]](revoke)
+    logins[["cancel_owner_pending"]]()
     previous <- store[["disconnect_owner"]](owner[["id"]])
     signal()
-    cleanup_records(previous, revoke, reason = "disconnect_all", batch = TRUE)
+    cleanup[["records"]](
+      previous,
+      revoke,
+      reason = "disconnect_all",
+      batch = TRUE
+    )
   }
+
   logout <- function(revoke = TRUE) {
     connection_manager_flag(revoke, "revoke")
     guard()
-    mark_cleanup(revoke)
-    active <<- FALSE
+    cleanup[["mark"]](revoke)
+    ownership[["deactivate"]]()
     if (manager[["retention"]] != "shiny") {
       state[["owners"]][["revoke"]](owner)
     }
-    cancel_owner_pending()
+    logins[["cancel_owner_pending"]]()
     previous <- store[["disconnect_owner"]](owner[["id"]])
     signal()
-    cleanup_records(previous, revoke, reason = "logout", batch = TRUE)
+    cleanup[["records"]](previous, revoke, reason = "logout", batch = TRUE)
   }
+
   end <- function() {
     if (ended) {
       return(invisible(NULL))
     }
     ended <<- TRUE
-    active <<- FALSE
+    ownership[["deactivate"]]()
     on.exit(subscription[["release"]](), add = TRUE)
-    rm(list = ls(launch_queue, all.names = TRUE), envir = launch_queue)
-    rm(
-      list = ls(reauthorization_queue, all.names = TRUE),
-      envir = reauthorization_queue
-    )
+    logins[["release_queues"]]()
     if (manager[["retention"]] == "shiny") {
-      mark_cleanup(FALSE)
+      cleanup[["mark"]](FALSE)
       previous <- store[["disconnect_owner"]](owner[["id"]])
       signal()
-      cleanup_records(previous, FALSE, reason = "session_end", batch = TRUE)
+      cleanup[["records"]](
+        previous,
+        FALSE,
+        reason = "session_end",
+        batch = TRUE
+      )
     }
     invisible(NULL)
-  }
-  hooks <- function(client_name) {
-    client_for(client_name)
-    list(
-      prepare = function() prepare(client_name),
-      prepared = if (identical(manager[["callback_policy"]], "shared_routes")) {
-        function(prepared, context) {
-          if (
-            !validate(context) || !identical(context[["client"]], client_name)
-          ) {
-            err_token("Managed authorization owner is unavailable")
-          }
-          connection_router_register(manager, client_name, context, prepared)
-        }
-      } else {
-        NULL
-      },
-      parameters = function(context) {
-        parameters <- if (length(context[["requested_scopes"]])) {
-          list(requested_scopes = context[["requested_scopes"]])
-        } else {
-          list()
-        }
-        parameters[["target_limits"]] <- context[["target_limits"]]
-        parameters[["accepted_extra_scopes"]] <- context[[
-          "accepted_extra_scopes"
-        ]]
-        if (!identical(client_for(client_name)@smart[["launch"]], "ehr")) {
-          return(parameters)
-        }
-        if (!validate(context)) {
-          err_token("SMART launch owner is unavailable")
-        }
-        pending <- state[["pending"]][[context[["transaction"]]]]
-        if (is.null(pending[["launch_entry"]])) {
-          err_token("Start a fresh EHR launch to reconnect")
-        }
-        launch <- smart_launch_open(
-          manager,
-          pending[["launch_entry"]],
-          guard(),
-          context[["smart"]][["launch_id"]]
-        )
-        pending[["launch_entry"]] <- NULL
-        state[["pending"]][[context[["transaction"]]]] <- pending
-        c(parameters, list(launch = launch[["launch"]]))
-      },
-      validate = function(context) {
-        is.list(context) &&
-          identical(context[["client"]], client_name) &&
-          validate(context)
-      },
-      accept = accept,
-      cancel = cancel,
-      begin_cleanup = function(context) {
-        if (
-          !validate(context) || !identical(context[["client"]], client_name)
-        ) {
-          err_token("Managed authorization owner is unavailable")
-        }
-        begin_cleanup(client_name)
-      },
-      discard = function(token) discard(client_name, token)
-    )
   }
   root[["onSessionEnded"]](end)
   list(
     changed = subscription[["changed"]],
     guard = guard,
-    read = read,
-    records = records,
-    poll = poll,
-    hooks = hooks,
-    resume_launch = resume_launch,
-    refresh = refresh,
-    acquire = acquire,
-    reauthorize = reauthorize,
+    read = access[["read"]],
+    rows = access[["rows"]],
+    records = access[["records"]],
+    poll = access[["poll"]],
+    hooks = logins[["hooks"]],
+    resume_launch = logins[["resume_launch"]],
+    refresh = renewal[["refresh"]],
+    acquire = renewal[["acquire"]],
+    reauthorize = logins[["reauthorize"]],
     disconnect = disconnect,
     disconnect_all = disconnect_all,
     logout = logout,

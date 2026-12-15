@@ -4,13 +4,6 @@
 ## tampered after the authorization request is prepared but before the browser
 ## returns from Keycloak.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 random_browser_token_hex <- function(bytes = 64L) {
   paste0(
     sample(c(0:9, letters[1:6]), as.integer(bytes) * 2L, replace = TRUE),
@@ -81,9 +74,9 @@ testthat::test_that("browser callback with tampered cookie is rejected", {
     ))
   }
 
-  provider <- shinyOAuth::oauth_provider_keycloak(
-    base_url = "http://localhost:8080",
-    realm = "shinyoauth"
+  provider <- make_provider_for_issuer(
+    name = "keycloak-shinyoauth",
+    use_par = TRUE
   )
   client <- shinyOAuth::oauth_client(
     provider = provider,
@@ -106,6 +99,7 @@ testthat::test_that("browser callback with tampered cookie is rejected", {
   )
 
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     auth <- shinyOAuth::oauth_module_server(
       "auth",
       client,

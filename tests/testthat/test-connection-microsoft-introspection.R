@@ -141,7 +141,7 @@ test_that("Microsoft introspection scopes follow the selected target on login an
             current <- if (managed) {
               connection(manager_test_accept(controller, token = token))
             } else {
-              .accept_login_token(token, NULL)
+              lifecycle[["accept"]](token, NULL)
               values[["connection"]]()
             }
             expect_true(current[["refresh"]]())
@@ -222,7 +222,7 @@ test_that("Microsoft introspection normalization preserves scope validation boun
           next
         }
         expect_error(
-          refresh_token_impl(
+          exchange_refresh_token(
             client,
             token,
             target_request = token_target_request(client, target)
@@ -276,7 +276,7 @@ test_that("Microsoft introspection keeps permissive policy and operation limits"
       }
     )
     expect_setequal(token@granted_scopes, expected)
-    refreshed <- refresh_token_impl(
+    refreshed <- exchange_refresh_token(
       client,
       token,
       target_request = token_target_request(client)

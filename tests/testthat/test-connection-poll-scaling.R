@@ -170,6 +170,20 @@ test_that("server ticks do not reopen unchanged retained credentials", {
         )
       }
       session[["flushReact"]]()
+      expected <- lapply(controller[["records"]](), function(record) {
+        connection_record_summary(record, record[["stored"]][["id"]])
+      })
+      counts[['opens']] <- 0L
+      expect_identical(connections(), expected)
+      expect_identical(counts[['opens']], 0L)
+      # A new grant invalidates the reactive list. Only its new record
+      # needs opening, whether the observer or the application reads first.
+      context <- hooks[["prepare"]]()
+      hooks[["accept"]](manager_test_token(), context, as.numeric(Sys.time()))
+      counts[['opens']] <- 0L
+      expect_length(connections(), 21L)
+      expect_identical(counts[['opens']], 1L)
+      session[["flushReact"]]()
       counts[['opens']] <- 0L
       for (i in seq_len(3L)) {
         session[["elapse"]](100)
@@ -200,6 +214,66 @@ test_that("a retirement ledger invalidates cached health before a store revision
       )
       expect_identical(ctl[["poll"]]()[[1L]][["lifecycle_status"]], "uncertain")
       expect_null(ctl[["read"]](id)[["token"]])
+    }
+  )
+})
+
+test_that("a cached connection list updates at expiry before the next poll", {
+  clock <- new.env(parent = emptyenv())
+  clock[["now"]] <- Sys.time()
+  local_mocked_bindings(Sys.time = function() clock[["now"]], .package = "base")
+  f <- manager_test_fixture()
+  shiny::testServer(
+    oauth_connections_server,
+    args = list(
+      id = "health",
+      manager = f[["manager"]],
+      refresh_check_interval_ms = 60000
+    ),
+    session = manager_test_session(manager_test_cookie(f)),
+    {
+      token <- manager_test_token()
+      token@expires_at <- as.numeric(clock[["now"]]) + 3
+      manager_test_accept(controller, token = token)
+      session[["flushReact"]]()
+      expect_identical(connections()[[1]][["status"]], "active")
+      clock[["now"]] <- clock[["now"]] + 4
+      session[["elapse"]](4000)
+      expect_identical(connections()[[1]][["status"]], "expired")
+    }
+  )
+})
+
+test_that("implicit selection only opens credentials for an unambiguous owner", {
+  f <- manager_test_fixture()
+  open <- connection_credentials_open
+  counts <- new.env(parent = emptyenv())
+  counts[["opens"]] <- 0L
+  local_mocked_bindings(connection_credentials_open = function(...) {
+    counts[["opens"]] <- counts[["opens"]] + 1L
+    open(...)
+  })
+  shiny::testServer(
+    oauth_connections_server,
+    args = list(id = "health", manager = f[["manager"]]),
+    session = manager_test_session(manager_test_cookie(f)),
+    {
+      expect_null(connection())
+      first <- manager_test_accept(controller)
+      reference <- connection(first)
+      counts[["opens"]] <- 0L
+      expect_identical(connection(), reference)
+      expect_identical(counts[["opens"]], 1L)
+      second <- manager_test_accept(
+        controller,
+        token = manager_test_token("other", "second")
+      )
+      counts[["opens"]] <- 0L
+      error <- tryCatch(connection(), error = identity)
+      expect_identical(error[["context"]][["reason"]], "selection_required")
+      expect_identical(counts[["opens"]], 0L)
+      controller[["disconnect"]](second, revoke = FALSE)
+      expect_identical(connection(), reference)
     }
   )
 })

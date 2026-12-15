@@ -1,12 +1,5 @@
 ## Integration tests: Keycloak PAR unhappy paths
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 build_par_auth_url <- function(client) {
   result <- list(
     auth_url = NA_character_,

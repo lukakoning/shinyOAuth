@@ -27,7 +27,8 @@
 #'   contains an `auth_time` claim and that the elapsed time since authentication
 #'   does not exceed `max_age + leeway` (OIDC Core section 3.1.2.1 / section 2).
 #'
-#' @return Invisibly returns the validated ID-token claims list.
+#' @return The claims list, invisibly. Its logical `signature_verified`
+#'   attribute records whether the signature was checked.
 #' @keywords internal
 #' @noRd
 validate_id_token <- function(
@@ -41,321 +42,64 @@ validate_id_token <- function(
   S7::check_is_S7(client, class = OAuthClient)
   stopifnot(is_valid_string(id_token))
 
-  # Detect JWE (encrypted JWT): 5 dot-separated parts per RFC 7516 §3.
-  # OIDC Core §3.1.3.7 step 1: "If the ID Token is encrypted, decrypt it..."
-  # We do not support JWE decryption; surface a clear error rather than
-
-  # letting a confusing alg/typ/parse failure propagate.
-  n_parts <- length(strsplit(id_token, ".", fixed = TRUE)[[1]])
-  if (n_parts == 5L) {
-    err_id_token(c(
-      "x" = "ID token is an encrypted JWT (JWE)",
-      "i" = "Encrypted ID tokens (JWE) are not supported by shinyOAuth",
-      "i" = "Configure the provider to return signed-only (JWS) ID tokens"
-    ))
-  }
-
-  prov <- client@provider
-  issuer <- prov@issuer
-  allowed_algs <- vapply(
-    prov@allowed_algs %||%
-      c(
-        "RS256",
-        "RS384",
-        "RS512",
-        "ES256",
-        "ES384",
-        "ES512",
-        "Ed25519",
-        "EdDSA"
-      ),
-    canonicalize_jws_alg,
-    character(1)
+  signed <- verify_id_token_signature(client, id_token)
+  payload <- validate_id_token_identity(
+    client,
+    signed[["payload"]],
+    signed[["expected_issuer"]],
+    expected_sub,
+    signed[["signature_verified"]]
   )
-  leeway <- prov@leeway %||% getOption("shinyOAuth.leeway", 30)
-  jwks_cache <- prov@jwks_cache
-  pins <- prov@jwks_pins %||% character()
-  pin_mode <- prov@jwks_pin_mode %||% "any"
+
+  # Use one clock reading for lifetime and login freshness checks.
+  now <- floor(as.numeric(Sys.time()))
+  leeway <- as.numeric(
+    client@provider@leeway %||% getOption("shinyOAuth.leeway", 30) %||% 0
+  )
+  if (length(leeway) != 1L || !is.finite(leeway)) {
+    leeway <- 0
+  }
+  validate_id_token_lifetime(payload, now, leeway)
+  validate_id_token_login(
+    payload,
+    client@client_id,
+    expected_nonce,
+    max_age,
+    now,
+    leeway
+  )
+  validate_id_token_access_hash(
+    signed,
+    expected_access_token,
+    client@provider@id_token_at_hash_required
+  )
+  attr(payload, "signature_verified") <- signed[["signature_verified"]]
+  invisible(payload)
+}
+
+#' Check the ID token issuer, audiences and subject
+#'
+#' Validate identity before applying provider-specific claim normalization.
+#'
+#' @param client Client whose provider supplies the validation rules.
+#' @param payload Parsed ID token claims.
+#' @param expected_issuer Issuer selected for this provider and tenant.
+#' @param expected_sub Original subject during refresh, if known.
+#' @param signature_verified Whether signature verification succeeded.
+#' @return The normalized claims list.
+#' @keywords internal
+#' @noRd
+validate_id_token_identity <- function(
+  client,
+  payload,
+  expected_issuer,
+  expected_sub,
+  signature_verified
+) {
   client_id <- client@client_id
-  client_secret <- client@client_secret
-  skip_signature <- isTRUE(allow_skip_signature())
-
-  # Parse header to inspect alg/kid; map all parse failures to ID token errors
-  header <- tryCatch(
-    parse_jwt_header(id_token),
-    error = function(e) {
-      err_id_token(c(
-        "Invalid ID token: cannot parse header",
-        "i" = conditionMessage(e)
-      ))
-    }
-  )
-  header_fields <- validate_jose_header_fields(header, err_id_token)
-  # Defense-in-depth: if a typ header is present, require it to be exactly
-  # "JWT" per RFC 7519. Many providers omit typ; that is still allowed.
-  # RFC 7515 s4.1.11: also reject critical header parameters we do not support.
-  enforce_inbound_jwt_header_policy(header_fields, err_id_token)
-
-  alg <- header_fields[["alg"]]
-  kid <- header_fields[["kid"]]
-  supported_algs <- c(
-    "RS256",
-    "RS384",
-    "RS512",
-    "ES256",
-    "ES384",
-    "ES512",
-    "Ed25519",
-    "EdDSA",
-    "HS256",
-    "HS384",
-    "HS512",
-    "none"
-  )
-  if (!(alg %in% supported_algs)) {
-    err_id_token(protocol_diagnostic_message("Unsupported JWT alg", alg))
-  }
-  if (!isTRUE(skip_signature) && !(alg %in% allowed_algs)) {
-    err_id_token(
-      paste0("JWT alg not allowed by provider: ", header_fields[["alg"]]),
-      context = list(reason = "disallowed_algorithm")
-    )
-  }
-
-  parsed_payload <- tryCatch(
-    parse_jwt_payload(id_token),
-    error = function(e) {
-      err_id_token(c(
-        "Invalid ID token: cannot parse payload",
-        "i" = conditionMessage(e)
-      ))
-    }
-  )
-  issuer_expectation <- resolve_expected_id_token_issuer(issuer, parsed_payload)
-
-  # Signature verification
-  payload <- parsed_payload
-  verified_eddsa_curve <- NULL
-  if (!isTRUE(skip_signature)) {
-    # All asymmetric algs are verified using the provider JWKS (RSA/EC/OKP)
-    if (
-      alg %in%
-        c(
-          "RS256",
-          "RS384",
-          "RS512",
-          "ES256",
-          "ES384",
-          "ES512",
-          "Ed25519",
-          "EdDSA"
-        )
-    ) {
-      jwks <- fetch_client_jwks(
-        client,
-        issuer,
-        jwks_cache,
-        pins = pins,
-        pin_mode = pin_mode,
-        provider = prov
-      )
-      did_force_refresh <- FALSE
-      # Determine candidate keys with safer kid handling
-      if (!is.null(kid)) {
-        # If header has kid, try only matching keys. If none match, refresh JWKS once and try again.
-        kid_keys <- select_candidate_jwks(
-          jwks,
-          header_alg = alg,
-          kid = kid,
-          pins = pins
-        )
-        if (length(kid_keys) == 0L) {
-          if (
-            isTRUE(jwks_force_refresh_allowed(
-              issuer,
-              jwks_cache,
-              pins = pins,
-              pin_mode = pin_mode,
-              min_interval = 30,
-              issuer_match = provider_issuer_match(prov),
-              jwks_host_issuer_match = isTRUE(try(
-                prov@jwks_host_issuer_match,
-                silent = TRUE
-              )),
-              jwks_host_allow_only = {
-                ao <- try(prov@jwks_host_allow_only, silent = TRUE)
-                if (inherits(ao, "try-error")) NA_character_ else ao
-              },
-              jwks_uri_override = provider_jwks_uri(prov),
-              tls_minimum = client_tls_minimum(client)
-            ))
-          ) {
-            did_force_refresh <- TRUE
-            jwks <- fetch_client_jwks(
-              client,
-              issuer,
-              jwks_cache,
-              force_refresh = TRUE,
-              pins = pins,
-              pin_mode = pin_mode,
-              provider = prov
-            )
-            kid_keys <- select_candidate_jwks(
-              jwks,
-              header_alg = alg,
-              kid = kid,
-              pins = pins
-            )
-          }
-        }
-        if (length(kid_keys) == 0L) {
-          if (isTRUE(did_force_refresh)) {
-            err_id_token("No JWKS key matches kid")
-          } else {
-            err_id_token("No JWKS key matches kid (JWKS refresh rate-limited)")
-          }
-        }
-        keys <- kid_keys
-      } else {
-        # No kid: use usual candidate filtering (use='sig', alg preference)
-        keys <- select_candidate_jwks(
-          jwks,
-          header_alg = alg,
-          kid = NULL,
-          pins = pins
-        )
-      }
-
-      keys <- filter_jwks_for_alg(keys, alg, allowed_algs)
-      keys <- filter_microsoft_jwks_for_token_issuer(
-        keys,
-        provider_issuer = issuer,
-        token_issuer = parsed_payload[["iss"]] %||% NULL,
-        token_tid = issuer_expectation[["token_tid"]]
-      )
-
-      # A provider may rotate key material while retaining the same kid. If
-      # cached candidates do not verify, refresh once under the shared throttle
-      # and retry with only the newly selected candidates.
-      verified_key <- verify_jwt_with_jwks(id_token, keys, alg)
-      if (is.null(verified_key) && !isTRUE(did_force_refresh)) {
-        refreshed_jwks <- force_refresh_client_jwks(
-          client,
-          issuer,
-          jwks_cache,
-          pins = pins,
-          pin_mode = pin_mode,
-          provider = prov
-        )
-        if (!is.null(refreshed_jwks)) {
-          did_force_refresh <- TRUE
-          keys <- select_candidate_jwks(
-            refreshed_jwks,
-            header_alg = alg,
-            kid = kid,
-            pins = pins
-          )
-          keys <- filter_jwks_for_alg(keys, alg, allowed_algs)
-          keys <- filter_microsoft_jwks_for_token_issuer(
-            keys,
-            provider_issuer = issuer,
-            token_issuer = parsed_payload[["iss"]] %||% NULL,
-            token_tid = issuer_expectation[["token_tid"]]
-          )
-          verified_key <- verify_jwt_with_jwks(id_token, keys, alg)
-        }
-      }
-      if (is.null(verified_key)) {
-        if (
-          length(keys) == 0L &&
-            isTRUE(issuer_expectation[["enforce_key_issuer"]])
-        ) {
-          err_id_token("No Microsoft JWKS key matches token issuer scope")
-        }
-        err_id_token(
-          "ID token signature invalid",
-          context = list(reason = "invalid_signature")
-        )
-      }
-      if (identical(alg, "EdDSA")) {
-        verified_eddsa_curve <- resolve_verified_eddsa_curve(
-          jwk = verified_key[["jwk"]],
-          key = verified_key[["key"]]
-        )
-      }
-    } else if (alg %in% c("HS256", "HS384", "HS512")) {
-      # Gate HMAC verification behind an explicit, opt-in option
-      allow_hs <- isTRUE(getOption("shinyOAuth.allow_hs", FALSE))
-
-      if (!allow_hs) {
-        err_id_token(c(
-          "x" = "HS* requires `options(shinyOAuth.allow_hs = TRUE)`",
-          "i" = paste0(
-            "Enable only when your client_secret is strictly server-side, ",
-            "is rotated regularly, and you accept the trade-offs of symmetric tokens"
-          )
-        ))
-      }
-
-      # Restored objects may bypass constructor/property validation. Bind the
-      # shared verification key to one trusted algorithm, never to a choice
-      # between several token-header algorithms (RFC 8725 section 3.1).
-      if (length(intersect(allowed_algs, c("HS256", "HS384", "HS512"))) != 1L) {
-        err_id_token(
-          "HS* ID token validation requires exactly one HS algorithm per client_secret (RFC 8725 section 3.1)"
-        )
-      }
-
-      if (!is_valid_string(client_secret)) {
-        err_input("HS* validation requires client_secret")
-      }
-
-      check_client_hmac_algorithm(
-        client,
-        alg,
-        "ID token verification",
-        err_id_token
-      )
-
-      min_secret_bytes <- min_hmac_key_bytes(alg)
-      if (length(hmac_secret_bytes(client_secret)) < min_secret_bytes) {
-        err_input(paste0(
-          alg,
-          " requires client_secret >= ",
-          min_secret_bytes,
-          " bytes"
-        ))
-      }
-
-      if (
-        !isTRUE(verify_hmac_jws_signature_no_time(
-          id_token,
-          client_secret,
-          alg
-        ))
-      ) {
-        err_id_token("ID token HMAC invalid")
-      }
-    } else {
-      err_id_token(paste0(
-        "Unsupported JWT alg: ",
-        header_fields[["alg"]]
-      ))
-    }
-  }
-
-  # Claims checks
-  # OIDC Core §3.1.3.7 step 2: iss MUST exactly match the Issuer Identifier.
-  # For Microsoft tenant-independent metadata, the effective issuer is derived
-  # from the token's GUID tid claim.
-  if (!is_valid_string(payload[["iss"]])) {
-    err_id_token("Issuer mismatch/invalid", context = list(claim = "iss"))
-  }
   if (
-    !identical(
-      payload[["iss"]],
-      issuer_expectation[["expected_issuer"]]
-    )
+    !is_valid_string(payload[["iss"]]) ||
+      !identical(payload[["iss"]], expected_issuer)
   ) {
     err_id_token("Issuer mismatch/invalid", context = list(claim = "iss"))
   }
@@ -389,8 +133,8 @@ validate_id_token <- function(
   }
   payload <- normalize_authenticated_id_token_claims(
     payload,
-    issuer,
-    signature_verified = !isTRUE(skip_signature)
+    client@provider@issuer,
+    signature_verified
   )
   validate_oidc_standard_claim_types(payload, err_id_token, "ID token")
   # OIDC Core 12.2: During refresh, sub MUST match the original ID token's sub
@@ -403,6 +147,20 @@ validate_id_token <- function(
       context = list(claim = "sub")
     )
   }
+  payload
+}
+
+#' Check when the ID token may be used
+#'
+#' Check expiry, issuance, maximum lifetime and the optional not-before claim.
+#'
+#' @param payload Parsed ID token claims.
+#' @param now Current time in whole seconds since the Unix epoch.
+#' @param leeway Allowed clock skew in seconds.
+#' @return Invisibly returns `NULL` on success.
+#' @keywords internal
+#' @noRd
+validate_id_token_lifetime <- function(payload, now, leeway) {
   if (is.null(payload[["exp"]])) {
     err_id_token("ID token missing exp claim", context = list(claim = "exp"))
   }
@@ -414,14 +172,7 @@ validate_id_token <- function(
     )
   }
   exp_val <- as.numeric(payload[["exp"]])
-
-  # Use integer seconds to minimize flakiness vs. boundary tests
-  now <- floor(as.numeric(Sys.time()))
-  lwe <- as.numeric(leeway %||% 0)
-  if (!is.finite(lwe) || is.na(lwe) || length(lwe) != 1) {
-    lwe <- 0
-  }
-  if (exp_val <= (now - lwe)) {
+  if (exp_val <= (now - leeway)) {
     err_id_token("ID token expired", context = list(claim = "exp"))
   }
   # OIDC Core requires iat to be present on ID Tokens
@@ -438,7 +189,7 @@ validate_id_token <- function(
   if (iat_val > exp_val) {
     err_id_token("ID token iat claim must not be after exp")
   }
-  if (iat_val > (now + lwe)) {
+  if (iat_val > (now + leeway)) {
     err_id_token("ID token issued in the future")
   }
   # Package hardening: reject tokens with unreasonably long lifetimes.
@@ -486,10 +237,34 @@ validate_id_token <- function(
     }
     # Token is not yet valid when the not-before time is beyond allowed clock skew.
     # Use a > comparison for consistency with exp/iat boundary handling.
-    if (nbf_val > (now + lwe)) {
+    if (nbf_val > (now + leeway)) {
       err_id_token("ID token not yet valid (nbf)")
     }
   }
+  invisible(NULL)
+}
+
+#' Match an ID token to its login
+#'
+#' Check the nonce, authorized party and authentication time for this request.
+#'
+#' @param payload Parsed ID token claims.
+#' @param client_id Registered client identifier.
+#' @param expected_nonce Nonce sent with the login, if any.
+#' @param max_age Requested maximum age of the login, if any.
+#' @param now Current time in whole seconds since the Unix epoch.
+#' @param leeway Allowed clock skew in seconds.
+#' @return Invisibly returns `NULL` on success.
+#' @keywords internal
+#' @noRd
+validate_id_token_login <- function(
+  payload,
+  client_id,
+  expected_nonce,
+  max_age,
+  now,
+  leeway
+) {
   # OIDC Core section 2 defines nonce as a string even when the request omitted
   # it. Test membership so an explicit JSON null cannot masquerade as absence.
   if (
@@ -537,7 +312,7 @@ validate_id_token <- function(
   ) {
     err_id_token("auth_time claim must be a single finite number")
   }
-  if (auth_time_present && payload[["auth_time"]] > (now + lwe)) {
+  if (auth_time_present && payload[["auth_time"]] > (now + leeway)) {
     err_id_token("auth_time is in the future")
   }
 
@@ -558,7 +333,7 @@ validate_id_token <- function(
     }
     auth_time_val <- as.numeric(payload[["auth_time"]])
     elapsed <- now - auth_time_val
-    if (elapsed > (max_age_val + lwe)) {
+    if (elapsed > (max_age_val + leeway)) {
       err_id_token(c(
         "x" = "Authentication too old (auth_time exceeded max_age)",
         "i" = paste0(
@@ -571,19 +346,35 @@ validate_id_token <- function(
           "s, max_age=",
           max_age_val,
           "s, leeway=",
-          lwe,
+          leeway,
           "s"
         )
       ))
     }
   }
+  invisible(NULL)
+}
 
-  # at_hash (Access Token hash) validation per OIDC Core §3.1.3.8 / §3.2.2.9:
-  # When the ID token contains an at_hash claim, verify the access token
-  # binding. This is a defense-in-depth measure against token substitution.
-  # When id_token_at_hash_required is TRUE, the claim MUST be present.
-  at_hash_required <- isTRUE(prov@id_token_at_hash_required)
-  if (at_hash_required && !"at_hash" %in% names(payload)) {
+#' Check the ID token binding to the access token
+#'
+#' Check any supplied hash with the signing algorithm and verified curve.
+#'
+#' @param signed Signature evidence and claims from the ID token.
+#' @param expected_access_token Access token received with the ID token.
+#' @param at_hash_required Whether the provider must supply an access token
+#'   hash.
+#' @return Invisibly returns `NULL` on success.
+#' @keywords internal
+#' @noRd
+validate_id_token_access_hash <- function(
+  signed,
+  expected_access_token,
+  at_hash_required
+) {
+  payload <- signed[["payload"]]
+  alg <- signed[["alg"]]
+  verified_eddsa_curve <- signed[["curve"]]
+  if (isTRUE(at_hash_required) && !"at_hash" %in% names(payload)) {
     err_id_token(
       "ID token missing required at_hash claim (id_token_at_hash_required = TRUE)"
     )
@@ -599,7 +390,7 @@ validate_id_token <- function(
         "ID token contains at_hash claim but no access token was provided for validation"
       )
     }
-    if (identical(alg, "EdDSA") && isTRUE(skip_signature)) {
+    if (identical(alg, "EdDSA") && !signed[["signature_verified"]]) {
       err_id_token(c(
         "x" = paste(
           "Cannot validate EdDSA at_hash when signature verification is skipped"
@@ -629,10 +420,7 @@ validate_id_token <- function(
       }
     }
   }
-
-  attr(payload, "signature_verified") <- !isTRUE(skip_signature)
-
-  invisible(payload)
+  invisible(NULL)
 }
 
 # Apple documents Boolean and exact string representations. Apply the same

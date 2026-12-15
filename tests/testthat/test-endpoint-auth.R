@@ -33,11 +33,11 @@ test_that("async parent and PAR spans describe resolved endpoint authentication"
     introspect_token(client, token, async = TRUE),
     revoke_token(client, token, async = TRUE)
   )) {
-    expect_identical(attrs[["oauth.client_auth_style"]], "body")
+    expect_identical(attrs[["oauth.client_auth_style"]], "public")
     expect_identical(attrs[["oauth.extra_token_headers_count"]], 0L)
   }
   push_authorization_request(client, list(client_id = client@client_id))
-  expect_identical(captured[["oauth.client_auth_style"]], "body")
+  expect_identical(captured[["oauth.client_auth_style"]], "public")
   expect_identical(captured[["oauth.extra_token_headers_count"]], 0L)
 })
 
@@ -265,6 +265,27 @@ test_that("incomplete JWT metadata only blocks endpoints using JWT authenticatio
   client <- new_client(oauth_provider_oidc_discover(issuer), overrides)
   expect_true(revoke_token(client, token)[["revoked"]])
   expect_identical(requests, 10L)
+})
+
+test_that("only endpoints with their own secret can select secret authentication", {
+  client <- make_test_client()
+  client@provider@token_auth_style <- "public"
+  client@provider@revocation_url <- "https://example.com/revoke"
+  client@provider@endpoint_auth_metadata <- list(
+    token = list(methods = "none"),
+    revocation = list(methods = "client_secret_post")
+  )
+  expect_error(endpoint_auth_client(client, "revocation"), "not advertised")
+  client@endpoint_auth <- list(
+    revocation = list(client_secret = "revocation-only")
+  )
+  auth <- endpoint_auth_client(client, "revocation")
+  expect_identical(effective_client_auth_style(auth), "body")
+  expect_identical(effective_client_auth_style(client), "public")
+  expect_identical(
+    oauth21_endpoint_settings(client, client@provider, "revocation")[["style"]],
+    "body"
+  )
 })
 
 test_that("JWT token clients use independent Basic credentials and headers at other endpoints", {
@@ -579,4 +600,139 @@ test_that("endpoint authentication changes are bound to pending login policy", {
     },
     "safe headers"
   )
+})
+
+test_that("PAR uses the token authentication methods from OAuth and OIDC discovery", {
+  issuer <- "https://issuer.example"
+  doc <- list(
+    issuer = issuer,
+    authorization_endpoint = paste0(issuer, "/auth"),
+    token_endpoint = paste0(issuer, "/token"),
+    jwks_uri = paste0(issuer, "/keys"),
+    pushed_authorization_request_endpoint = paste0(issuer, "/par"),
+    response_types_supported = list("code"),
+    subject_types_supported = list("public"),
+    id_token_signing_alg_values_supported = list("RS256"),
+    code_challenge_methods_supported = list("S256")
+  )
+  local_mocked_bindings(
+    .discover_fetch_response = function(...) list(),
+    .discover_parse_json = function(...) doc
+  )
+  override <- list(par = list(token_auth_style = "body"))
+  for (discover in list(
+    oauth_provider_oidc_discover,
+    oauth_provider_oauth_discover
+  )) {
+    for (methods in list(
+      "none",
+      "client_secret_post",
+      c("none", "client_secret_post")
+    )) {
+      doc[["token_endpoint_auth_methods_supported"]] <- as.list(methods)
+      for (style in if ("client_secret_post" %in% methods) {
+        list(NULL, "body")
+      } else {
+        list(NULL)
+      }) {
+        provider <- discover(issuer, token_auth_style = style)
+        make_public <- function(par = list()) {
+          oauth_client(
+            provider,
+            "app",
+            "",
+            redirect_uri = "https://app.example/callback",
+            endpoint_auth = par
+          )
+        }
+        par_secret <- list(
+          par = list(token_auth_style = "body", client_secret = "par-secret")
+        )
+        if (!"none" %in% methods) {
+          expect_error(
+            make_public(),
+            "public authentication method is not advertised"
+          )
+          expect_error(
+            make_public(par_secret),
+            "public authentication method is not advertised"
+          )
+          next
+        }
+        client <- make_public()
+        for (endpoint in c("token", "par")) {
+          auth <- endpoint_auth_client(client, endpoint)
+          fields <- apply_direct_client_auth(
+            httr2::request(issuer),
+            list(),
+            auth,
+            endpoint
+          )[["params"]]
+          expect_identical(fields, list(client_id = "app"))
+          expect_identical(
+            oauth21_endpoint_settings(client, provider, endpoint)[["style"]],
+            "public"
+          )
+        }
+        if ("client_secret_post" %in% methods) {
+          client <- make_public(par_secret)
+          auth <- endpoint_auth_client(client, "par")
+          fields <- apply_direct_client_auth(
+            httr2::request(issuer),
+            list(),
+            auth,
+            "par"
+          )[["params"]]
+          expect_identical(
+            fields,
+            list(client_id = "app", client_secret = "par-secret")
+          )
+          expect_identical(
+            oauth21_endpoint_settings(client, provider, "par")[["style"]],
+            "body"
+          )
+          expect_identical(effective_client_auth_style(client), "public")
+        }
+      }
+    }
+    for (methods in list(
+      NULL,
+      "client_secret_basic",
+      c("client_secret_basic", "client_secret_post")
+    )) {
+      doc[["token_endpoint_auth_methods_supported"]] <- if (length(methods)) {
+        as.list(methods)
+      }
+      provider <- discover(issuer)
+      make <- function() {
+        oauth_client(
+          provider,
+          "app",
+          "secret",
+          redirect_uri = "https://app.example/callback",
+          endpoint_auth = override
+        )
+      }
+      resolved <- resolve_endpoint_auth_method(
+        provider,
+        "par",
+        override[["par"]]
+      )
+      if (length(methods) < 2L) {
+        expect_match(resolved[["problem"]], "not advertised")
+        expect_error(make(), "not advertised")
+      } else {
+        expect_null(resolved[["problem"]])
+        client <- make()
+        expect_identical(
+          endpoint_auth_client(client, "par")@provider@token_auth_style,
+          "body"
+        )
+        expect_identical(
+          oauth21_endpoint_settings(client, provider, "par")[["style"]],
+          "body"
+        )
+      }
+    }
+  }
 })

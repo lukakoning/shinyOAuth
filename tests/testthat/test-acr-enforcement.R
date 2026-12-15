@@ -246,15 +246,6 @@ make_acr_test_client <- function(
   )
 }
 
-# Helper: build a fake ID token (three-segment dot-separated JWT, alg=none)
-make_fake_id_token <- function(claims_list) {
-  header <- shinyOAuth:::base64url_encode(charToRaw('{"alg":"none"}'))
-  payload <- shinyOAuth:::base64url_encode(charToRaw(
-    jsonlite::toJSON(claims_list, auto_unbox = TRUE)
-  ))
-  paste(header, payload, "", sep = ".")
-}
-
 test_that("verify_token_set: passes when acr matches allowlist", {
   cli <- make_acr_test_client(
     required_acr_values = c(
@@ -263,7 +254,7 @@ test_that("verify_token_set: passes when acr matches allowlist", {
     )
   )
 
-  id_token <- make_fake_id_token(list(
+  id_token <- build_dummy_jwt(list(
     iss = "https://acr.example.com",
     aud = "test-client-acr",
     sub = "user123",
@@ -281,16 +272,7 @@ test_that("verify_token_set: passes when acr matches allowlist", {
   )
 
   result <- with_mocked_bindings(
-    validate_id_token = function(
-      client,
-      id_token,
-      expected_nonce = NULL,
-      expected_sub = NULL,
-      expected_access_token = NULL,
-      max_age = NULL
-    ) {
-      invisible(list(sub = "user123"))
-    },
+    validate_id_token = mock_verified_id_token,
     .package = "shinyOAuth",
     {
       shinyOAuth:::verify_token_set(
@@ -310,7 +292,7 @@ test_that("verify_token_set: errors when acr claim is missing", {
     required_acr_values = c("urn:mace:incommon:iap:silver")
   )
 
-  id_token <- make_fake_id_token(list(
+  id_token <- build_dummy_jwt(list(
     iss = "https://acr.example.com",
     aud = "test-client-acr",
     sub = "user123",
@@ -329,16 +311,7 @@ test_that("verify_token_set: errors when acr claim is missing", {
 
   err <- tryCatch(
     with_mocked_bindings(
-      validate_id_token = function(
-        client,
-        id_token,
-        expected_nonce = NULL,
-        expected_sub = NULL,
-        expected_access_token = NULL,
-        max_age = NULL
-      ) {
-        invisible(list(sub = "user123"))
-      },
+      validate_id_token = mock_verified_id_token,
       .package = "shinyOAuth",
       {
         shinyOAuth:::verify_token_set(
@@ -365,7 +338,7 @@ test_that("verify_token_set: errors when acr claim not in allowlist", {
     )
   )
 
-  id_token <- make_fake_id_token(list(
+  id_token <- build_dummy_jwt(list(
     iss = "https://acr.example.com",
     aud = "test-client-acr",
     sub = "user123",
@@ -384,16 +357,7 @@ test_that("verify_token_set: errors when acr claim not in allowlist", {
 
   err <- tryCatch(
     with_mocked_bindings(
-      validate_id_token = function(
-        client,
-        id_token,
-        expected_nonce = NULL,
-        expected_sub = NULL,
-        expected_access_token = NULL,
-        max_age = NULL
-      ) {
-        invisible(list(sub = "user123"))
-      },
+      validate_id_token = mock_verified_id_token,
       .package = "shinyOAuth",
       {
         shinyOAuth:::verify_token_set(
@@ -416,7 +380,7 @@ test_that("verify_token_set: no acr enforcement when required_acr_values is empt
   cli <- make_acr_test_client(required_acr_values = character(0))
 
   # An ID token without acr should be fine when enforcement is off
-  id_token <- make_fake_id_token(list(
+  id_token <- build_dummy_jwt(list(
     iss = "https://acr.example.com",
     aud = "test-client-acr",
     sub = "user123",
@@ -434,16 +398,7 @@ test_that("verify_token_set: no acr enforcement when required_acr_values is empt
   )
 
   result <- with_mocked_bindings(
-    validate_id_token = function(
-      client,
-      id_token,
-      expected_nonce = NULL,
-      expected_sub = NULL,
-      expected_access_token = NULL,
-      max_age = NULL
-    ) {
-      invisible(list(sub = "user123"))
-    },
+    validate_id_token = mock_verified_id_token,
     .package = "shinyOAuth",
     {
       shinyOAuth:::verify_token_set(
@@ -464,7 +419,7 @@ test_that("verify_token_set: acr enforcement on refresh with new ID token", {
   )
 
   # Original ID token with matching acr
-  original_id_token <- make_fake_id_token(list(
+  original_id_token <- build_dummy_jwt(list(
     iss = "https://acr.example.com",
     aud = "test-client-acr",
     sub = "user123",
@@ -474,7 +429,7 @@ test_that("verify_token_set: acr enforcement on refresh with new ID token", {
   ))
 
   # New ID token from refresh with WRONG acr
-  new_id_token <- make_fake_id_token(list(
+  new_id_token <- build_dummy_jwt(list(
     iss = "https://acr.example.com",
     aud = "test-client-acr",
     sub = "user123",
@@ -493,16 +448,7 @@ test_that("verify_token_set: acr enforcement on refresh with new ID token", {
 
   err <- tryCatch(
     with_mocked_bindings(
-      validate_id_token = function(
-        client,
-        id_token,
-        expected_nonce = NULL,
-        expected_sub = NULL,
-        expected_access_token = NULL,
-        max_age = NULL
-      ) {
-        invisible(list(sub = "user123"))
-      },
+      validate_id_token = mock_verified_id_token,
       .package = "shinyOAuth",
       {
         shinyOAuth:::verify_token_set(
@@ -538,7 +484,7 @@ test_that("verify_token_set: acr enforcement skipped on refresh without new ID t
   )
 
   result <- with_mocked_bindings(
-    validate_id_token = function(...) invisible(NULL),
+    validate_id_token = function(...) fail("No ID token was returned"),
     .package = "shinyOAuth",
     {
       shinyOAuth:::verify_token_set(
@@ -561,7 +507,7 @@ test_that("verify_token_set: acr with single value works", {
     )
   )
 
-  id_token <- make_fake_id_token(list(
+  id_token <- build_dummy_jwt(list(
     iss = "https://acr.example.com",
     aud = "test-client-acr",
     sub = "user123",
@@ -579,16 +525,7 @@ test_that("verify_token_set: acr with single value works", {
   )
 
   result <- with_mocked_bindings(
-    validate_id_token = function(
-      client,
-      id_token,
-      expected_nonce = NULL,
-      expected_sub = NULL,
-      expected_access_token = NULL,
-      max_age = NULL
-    ) {
-      invisible(list(sub = "user123"))
-    },
+    validate_id_token = mock_verified_id_token,
     .package = "shinyOAuth",
     {
       shinyOAuth:::verify_token_set(

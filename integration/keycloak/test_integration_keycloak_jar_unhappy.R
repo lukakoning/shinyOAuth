@@ -1,12 +1,5 @@
 ## Integration tests: Keycloak JAR unhappy paths
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 expect_jar_auth_request_rejected <- function(
   auth_url,
   client,
@@ -121,11 +114,11 @@ testthat::test_that("Keycloak PAR rejects request-object wrong signing key", {
   wrong_key <- openssl::rsa_keygen()
   par_error <- NULL
   testthat::local_mocked_bindings(
-    build_authorization_request_object = function(client, params) {
+    build_authorization_request_object = function(client, params, issued_at) {
       # S7 copy-on-modify changes only the signing helper's local client. The
       # original key still signs the independent PAR client assertion.
       client@client_assertion_private_key <- wrong_key
-      sign_request_object(client, params)
+      sign_request_object(client, params, issued_at)
     },
     req_with_retry = function(req, ...) {
       resp <- perform(req, ...)

@@ -10,13 +10,6 @@
 ##   3. Nonce from a previous flow → rejected (different value in new ID token)
 
 # Shared helpers (auto-sourced by testthat::test_dir; explicit for standalone use)
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 testthat::test_that("Nonce tamper: replaced nonce in state store causes ID token rejection", {
   skip_common()
   local_test_options()

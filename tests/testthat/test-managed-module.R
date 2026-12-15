@@ -100,12 +100,11 @@ test_that("managed login commits through its hook and leaves legacy credentials 
     )
   })
   shiny::testServer(
-    oauth_module_server_impl,
+    start_login_module,
     args = list(
       id = "auth",
       client = client,
-      auto_redirect = FALSE,
-      .managed = f[["hooks"]]
+      manager_hooks = f[["hooks"]]
     ),
     {
       for (i in seq_len(2L)) {
@@ -145,12 +144,11 @@ for (response in c("code=ok", "error=access_denied")) {
         stop("unexpected exchange")
       })
       shiny::testServer(
-        oauth_module_server_impl,
+        start_login_module,
         args = list(
           id = "auth",
           client = client,
-          auto_redirect = FALSE,
-          .managed = f[["hooks"]]
+          manager_hooks = f[["hooks"]]
         ),
         {
           state <- parse_query_param(values[["build_auth_url"]](), "state")
@@ -182,12 +180,11 @@ test_that("an owner-validated provider error consumes and cancels its managed tr
   f <- managed_module_fixture()
   client <- make_test_client()
   shiny::testServer(
-    oauth_module_server_impl,
+    start_login_module,
     args = list(
       id = "auth",
       client = client,
-      auto_redirect = FALSE,
-      .managed = f[["hooks"]]
+      manager_hooks = f[["hooks"]]
     ),
     {
       state <- parse_query_param(values[["build_auth_url"]](), "state")
@@ -223,12 +220,11 @@ for (failure in c("owner_change", "commit_failure")) {
       )
     })
     shiny::testServer(
-      oauth_module_server_impl,
+      start_login_module,
       args = list(
         id = "auth",
         client = client,
-        auto_redirect = FALSE,
-        .managed = f[["hooks"]]
+        manager_hooks = f[["hooks"]]
       ),
       {
         state <- parse_query_param(values[["build_auth_url"]](), "state")
@@ -275,13 +271,12 @@ test_that("async managed login carries only context data and rechecks before com
     }
   )
   shiny::testServer(
-    oauth_module_server_impl,
+    start_login_module,
     args = list(
       id = "auth",
       client = client,
-      auto_redirect = FALSE,
       async = TRUE,
-      .managed = f[["hooks"]]
+      manager_hooks = f[["hooks"]]
     ),
     {
       state <- parse_query_param(values[["build_auth_url"]](), "state")
@@ -315,12 +310,11 @@ test_that("async managed login carries only context data and rechecks before com
 test_that("the internal manager rejects conflicting legacy lifecycle controls", {
   f <- managed_module_fixture()
   expect_error(
-    oauth_module_server_impl(
+    start_login_module(
       "auth",
       make_test_client(),
-      auto_redirect = FALSE,
-      refresh_proactively = TRUE,
-      .managed = f[["hooks"]]
+      session_policy = list(refresh_proactively = TRUE),
+      manager_hooks = f[["hooks"]]
     ),
     "own login, refresh and retention"
   )

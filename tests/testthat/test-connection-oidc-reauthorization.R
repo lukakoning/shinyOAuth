@@ -188,7 +188,7 @@ test_that("OIDC target replacement authenticates after API-only scope responses"
             values[["reauthorize"]]()
             expect_false(current[["is_usable"]]())
             values[["browser_token"]] <- browser
-            replacement_url <<- .build_auth_url()
+            replacement_url <<- login_controller[["build"]]()
           }
         )
         expected <- c(
@@ -331,7 +331,7 @@ test_that("managed OIDC replacement seals matching login and target scope limits
           context[["target_limits"]][["secondary"]],
           c(f[["scope"]]("secondary", "read"), "offline_access")
         )
-        url <- prepare_call_internal(
+        url <- start_authorization(
           client,
           browser,
           .transaction_context = context,
@@ -350,7 +350,7 @@ test_that("managed OIDC replacement seals matching login and target scope limits
           decode = TRUE
         )
         f[["state"]][["include_openid"]] <- TRUE
-        replacement <- suppressWarnings(handle_callback_internal(
+        replacement <- suppressWarnings(complete_authorization(
           client,
           "replacement",
           parse_query_param(url, "state"),

@@ -24,7 +24,10 @@ test_that("encrypted credential schemas retain token continuity without live obj
     granted_scopes_verified = FALSE,
     userinfo = list(sub = "synthetic-subject", roles = character()),
     cnf = list(jkt = "synthetic-key-reference"),
-    extra_fields = list(patient = NULL, list = list(1L, FALSE, NULL)),
+    extra_fields = list(
+      patient = NULL, list = list(1L, FALSE, NULL),
+      nested = jsonlite::parse_json('{"obj":{},"arr":[]}', simplifyVector = FALSE)
+    ),
     initial_extra_fields = list(
       patient = "synthetic-patient",
       encounter = "synthetic-encounter"
@@ -153,6 +156,7 @@ test_that("plain-data encoding preserves vector shapes and rejects executable ob
   value <- list(
     null = NULL,
     empty = list(),
+    object = stats::setNames(list(), character()),
     chars = character(),
     numbers = numeric(),
     scalar = "one",
@@ -235,4 +239,31 @@ test_that("restoration rejects changed transport policy and sender keys", {
     connection_credentials_open(sealed, owner, id, client, key),
     "unavailable or incompatible"
   )
+})
+
+test_that("stored SMART scope policy compares normalized permissions as a set", {
+  client <- smart_client(
+    smart_client_fixture(), "example", "https://app.example/callback",
+    scopes = c("user/*.r", "user/Patient.s"), required_scopes = character()
+  )
+  token <- smart_update_token_context(client, OAuthToken(
+    access_token = "example", token_type = "Bearer",
+    expires_at = as.numeric(Sys.time()) + 600,
+    granted_scopes = c("user/Patient.s", "user/Observation.rs"),
+    granted_scopes_verified = TRUE
+  ))
+  key <- openssl::rand_bytes(32)
+  roundtrip <- function(scopes) {
+    sealed <- connection_credentials_seal(
+      token, "example-owner-0001", "example-connection-0001", client, key,
+      as.numeric(Sys.time()), authorization_scopes = scopes
+    )
+    connection_credentials_open(
+      sealed, "example-owner-0001", "example-connection-0001", client, key
+    )
+  }
+  policy <- c("user/Patient.s", "user/Observation.r")
+  expect_no_error(roundtrip(policy))
+  expect_no_error(roundtrip(rev(policy)))
+  expect_error(roundtrip(c(policy, "user/Observation.s")), "credential|policy")
 })

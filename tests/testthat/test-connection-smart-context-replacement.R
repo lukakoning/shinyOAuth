@@ -40,7 +40,7 @@ test_that("SMART replacements retain context policy and acquire a new encounter"
     }
     # An initial provider can narrow the API grant. Later code responses must
     # respect the replacement request, including deliberate API narrowing.
-    if (code && !"patient/Patient.rs" %in% requested) {
+    if ((code || is.null(body[["scope"]])) && !"patient/Patient.rs" %in% requested) {
       scopes <- intersect(requested, c("patient/Patient.r", "offline_access"))
     }
     response <- list(
@@ -103,13 +103,13 @@ test_that("SMART replacements retain context policy and acquire a new encounter"
           args = list(id = "auth", client = client, auto_redirect = FALSE),
           {
             session[["flushReact"]]()
-            .accept_login_token(original, NULL)
+            lifecycle[["accept"]](original, NULL)
             current <- values[["connection"]]()
             expect_true(current[["refresh"]](scopes = scopes))
             expect_true(current[["refresh"]]())
             values[["reauthorize"]]()
             values[["browser_token"]] <- browser
-            url <<- .build_auth_url()
+            url <<- login_controller[["build"]]()
           }
         )
         # A fresh callback session must retain the sealed context request too.
@@ -130,11 +130,12 @@ test_that("SMART replacements retain context policy and acquire a new encounter"
             ))
             expect_null(values[["error"]])
             check_replacement(values[["token"]])
+            expect_true(values[["connection"]]()[["refresh"]]())
             values[["reauthorize"]]()
             values[["browser_token"]] <- browser
             expect_setequal(
               normalize_scope_tokens(parse_query_param(
-                .build_auth_url(),
+                login_controller[["build"]](),
                 "scope",
                 decode = TRUE
               )),
@@ -165,7 +166,7 @@ test_that("SMART replacements retain context policy and acquire a new encounter"
             controller[["reauthorize"]](stored_id)
             hooks <- controller[["hooks"]]("a")
             context <- hooks[["prepare"]]()
-            replacement <- check_replacement(exchange(prepare_call_internal(
+            replacement <- check_replacement(exchange(start_authorization(
               client,
               browser,
               .requested_scopes = context[["requested_scopes"]]
@@ -177,6 +178,7 @@ test_that("SMART replacements retain context policy and acquire a new encounter"
               },
               controller[["records"]]()
             )[[1L]]
+            expect_true(connection(row[["stored"]][["id"]])[["refresh"]]())
             controller[["reauthorize"]](row[["stored"]][["id"]])
             expect_setequal(
               hooks[["prepare"]]()[["requested_scopes"]],

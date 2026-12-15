@@ -89,7 +89,7 @@ test_that("logout and session end clear access before one bounded revocation bat
         ),
         {
           session[["flushReact"]]()
-          .accept_login_token(f[["token"]], NULL)
+          lifecycle[["accept"]](f[["token"]], NULL)
           values[["targets"]] <- f[["bundle"]]
           active_values <<- values
           old_connection <<- values[["connection"]]()
@@ -214,7 +214,7 @@ test_that("manager batches reuse duplicate outcomes across targets and records",
     })
     local_mocked_bindings(Sys.time = function() now, .package = "base")
     local_mocked_bindings(
-      refresh_token_dispatch = function(client, token, target_request, ...) {
+      coordinate_refresh = function(client, token, target_request, ...) {
         token@access_token <- if (
           identical(target_request[["scopes"]], "s16")
         ) {

@@ -99,7 +99,7 @@ test_that("scope_validation = 'strict' errors on missing scopes", {
 
   expect_error(
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
+      swap_code_for_token_set = function(client, code, code_verifier, ...) {
         list(
           access_token = "t",
           token_type = "Bearer",
@@ -159,14 +159,10 @@ test_that("scope_validation defaults to 'warn' for reduced grants", {
 
   expect_warning(
     result <- with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
-        list(
-          access_token = "my_access_token",
-          token_type = "Bearer",
-          scope = "profile email",
-          expires_in = 3600
-        )
-      },
+      swap_code_for_token_set = mock_bearer_exchange(
+        "my_access_token",
+        scope = "profile email"
+      ),
       .package = "shinyOAuth",
       shinyOAuth:::handle_callback(
         cli,
@@ -223,7 +219,7 @@ test_that("scope_validation tokenizes space-delimited scope strings", {
   err <- NULL
   tryCatch(
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
+      swap_code_for_token_set = function(client, code, code_verifier, ...) {
         list(
           access_token = "t",
           token_type = "Bearer",
@@ -292,14 +288,7 @@ test_that("scope_validation does not split comma-bearing scope tokens", {
 
   expect_error(
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
-        list(
-          access_token = "t",
-          token_type = "Bearer",
-          scope = "read,write",
-          expires_in = 3600
-        )
-      },
+      swap_code_for_token_set = mock_bearer_exchange("t", scope = "read,write"),
       .package = "shinyOAuth",
       shinyOAuth:::handle_callback(
         cli,
@@ -351,7 +340,7 @@ test_that("scope_validation = 'warn' continues on missing scopes", {
 
   # Should continue and return a token even if the warning was already emitted
   result <- with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "my_access_token",
         token_type = "Bearer",
@@ -419,7 +408,7 @@ test_that("scope_validation = 'none' skips validation entirely", {
   result <- withCallingHandlers(
     tryCatch(
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           list(
             access_token = "my_access_token",
             token_type = "Bearer",
@@ -581,7 +570,7 @@ test_that("scope_validation = 'strict' error message includes hint", {
 
   err <- expect_error(
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
+      swap_code_for_token_set = function(client, code, code_verifier, ...) {
         list(
           access_token = "t",
           token_type = "Bearer",
@@ -648,7 +637,7 @@ test_that("scope_validation = 'strict' accepts token response that omits scope",
 
   # Token response omits scope entirely; RFC 6749 treats that as unchanged.
   result <- with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
+    swap_code_for_token_set = function(client, code, code_verifier, ...) {
       list(
         access_token = "t",
         token_type = "Bearer",
@@ -710,7 +699,7 @@ test_that("scope_validation = 'warn' accepts token response that omits scope", {
   # Should not warn or error; omitted scope means unchanged.
   result <- expect_no_warning(
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
+      swap_code_for_token_set = function(client, code, code_verifier, ...) {
         list(
           access_token = "my_access_token",
           token_type = "Bearer",
@@ -778,7 +767,7 @@ test_that("scope_validation = 'none' succeeds when token response omits scope", 
   result <- withCallingHandlers(
     tryCatch(
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           list(
             access_token = "my_access_token",
             token_type = "Bearer",
@@ -856,7 +845,7 @@ test_that("scope_validation succeeds when no scopes were requested", {
   result <- withCallingHandlers(
     tryCatch(
       with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
+        swap_code_for_token_set = function(client, code, code_verifier, ...) {
           list(
             access_token = "my_access_token",
             token_type = "Bearer",

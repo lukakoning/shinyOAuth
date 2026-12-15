@@ -20,7 +20,8 @@ current browser session.}
 \code{request_object_mode = "request_uri"}. It must accept
 \code{request_object}, \code{request_handle_id}, \code{expires_at}, and \code{oauth_client}
 arguments and return an absolute HTTPS request-object URL that the
-provider can fetch.}
+provider can fetch. For OpenID Connect, an optional fragment must be the
+unpadded base64url SHA-256 digest of the published Request Object.}
 }
 \value{
 A list with \code{method} (\code{"GET"} or \code{"POST"}), \code{url} and \code{fields}.

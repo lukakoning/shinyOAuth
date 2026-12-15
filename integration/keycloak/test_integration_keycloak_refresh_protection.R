@@ -3,13 +3,6 @@
 ## Covers the refresh happy path, explicit refresh-token revocation, and
 ## module-level revoke_on_session_end behavior.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 make_refresh_confidential_client <- function(
   prov,
   scopes = c("openid", "profile", "email")

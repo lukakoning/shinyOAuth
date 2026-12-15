@@ -236,6 +236,27 @@ get_async_session_context <- function() {
   .async_context_env[["current"]]
 }
 
+#' Identify asynchronous work for tracing
+#'
+#' Login, exchange and refresh use the same span attributes and parent selection
+#' even when the worker only received a captured context.
+#'
+#' @param shiny_session Shiny session or captured session context, if available.
+#' @return Whether the explicit session, captured session or worker flag
+#'   indicates async execution.
+#' @keywords internal
+#' @noRd
+is_async_trace_context <- function(shiny_session) {
+  isTRUE(tryCatch(
+    shiny_session[["is_async"]],
+    error = function(...) {
+      NULL
+    }
+  )) ||
+    isTRUE(get_async_session_context()[["is_async"]]) ||
+    isTRUE(is_async_worker_context())
+}
+
 #' Evaluate code with fallback Shiny session context installed
 #'
 #' Used by async worker code so nested helpers inherit session context and OTEL
@@ -303,38 +324,4 @@ augment_with_shiny_context <- function(event) {
   }
 
   event
-}
-
-#' Call a helper with optional Shiny session forwarding
-#'
-#' Forwards `shiny_session` only when the target function can accept it. Used
-#' by async runtime code so new context plumbing does not break tests or mocks
-#' that still expose older helper signatures.
-#'
-#' @param fn Target function.
-#' @param ... Arguments forwarded to `fn`.
-#' @param shiny_session Optional Shiny session context to forward.
-#' @return Result of `fn(...)`.
-#' @keywords internal
-#' @noRd
-call_with_optional_shiny_session <- function(
-  fn,
-  ...,
-  shiny_session = NULL
-) {
-  args <- list(...)
-  fn_formals <- tryCatch(names(formals(fn)), error = function(...) NULL)
-  has_dots <- !is.null(fn_formals) && "..." %in% fn_formals
-
-  if (!is.null(fn_formals) && !has_dots) {
-    arg_names <- names(args) %||% rep("", length(args))
-    arg_names[is.na(arg_names)] <- ""
-    keep <- !nzchar(arg_names) | arg_names %in% fn_formals
-    args <- args[keep]
-  }
-
-  if (!is.null(fn_formals) && ("shiny_session" %in% fn_formals || has_dots)) {
-    args[["shiny_session"]] <- shiny_session
-  }
-  do.call(fn, args)
 }

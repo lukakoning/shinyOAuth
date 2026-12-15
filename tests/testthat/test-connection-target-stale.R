@@ -20,7 +20,7 @@ test_that("target staleness follows primary expiry independently of secondary re
       fail_refresh <- FALSE
       dispatches <- 0L
       local_mocked_bindings(revoke_token = function(...) invisible(NULL))
-      local_mocked_bindings(refresh_token_dispatch = function(
+      local_mocked_bindings(coordinate_refresh = function(
         oauth_client,
         token,
         async = FALSE,
@@ -58,7 +58,7 @@ test_that("target staleness follows primary expiry independently of secondary re
           indefinite_session = indefinite
         ),
         {
-          .accept_login_token(manager_test_token(), NULL)
+          lifecycle[["accept"]](manager_test_token(), NULL)
           current <- values[["connection"]]()
           expired <- values[["token"]]
           expired@expires_at <- as.numeric(Sys.time()) - 1
@@ -212,7 +212,7 @@ test_that("clearing an expired target authorization resets its stale status", {
       {
         token <- manager_test_token(refresh = NA_character_)
         token@expires_at <- as.numeric(now) + 10
-        .accept_login_token(token, NULL)
+        lifecycle[["accept"]](token, NULL)
         session[["flushReact"]]()
         current <- values[["connection"]]()
         expect_true(values[["authenticated"]])

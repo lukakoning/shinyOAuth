@@ -54,9 +54,8 @@ prepare_authorization_request <- function(
   browser_token,
   request_uri_publisher = NULL
 ) {
-  oauth_client <- client
-  result <- prepare_call_internal(
-    oauth_client,
+  result <- start_authorization(
+    client,
     browser_token,
     request_uri_publisher,
     .authorization_request = TRUE

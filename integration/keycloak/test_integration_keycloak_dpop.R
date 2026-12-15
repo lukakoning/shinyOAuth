@@ -1,12 +1,5 @@
 ## Integration tests: Keycloak DPoP token issuance, userinfo, and refresh
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 perform_dpop_login <- function(
   client,
   username = "alice",

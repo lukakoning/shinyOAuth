@@ -54,8 +54,10 @@
 #' `id_token_profile = "fapi2"` instead requires a FAPI signing capability and
 #' restricts negotiation to implemented FAPI algorithms. The permitted algorithms
 #' are the intersection of the profile, `id_token_allowed_algs` and the
-#' advertised algorithms; an empty
-#' intersection is an error. Discovery keeps PKCE `S256` and errors when the
+#' advertised algorithms. With no overlap, the FAPI policy fails at discovery.
+#' Standard OIDC records the problem and [oauth_client()] raises it when
+#' ID token validation or nonce checking is enabled.
+#' Discovery keeps PKCE `S256` and errors when the
 #' provider explicitly excludes it, unless you select `pkce_method = "plain"`.
 #'
 #' @section Advanced metadata:
@@ -101,7 +103,8 @@
 #'  (ES*), Ed25519, and legacy EdDSA. If the discovery document advertises
 #'  supported algorithms, the intersection of advertised and caller-provided
 #'  algorithms is used to avoid runtime mismatches. If there's no overlap,
-#'  discovery fails with a configuration error (no fallback).
+#'  the error occurs at discovery for `"fapi2"` or at client configuration
+#'  for standard OIDC validation or nonce checks. Neither policy falls back.
 #' @param id_token_profile ID-token algorithm policy: `"oidc"` (default)
 #'  requires the standard RS256 discovery capability. `"fapi2"` accepts FAPI 2.0
 #'  signing metadata without RS256 and restricts the negotiated algorithms to
@@ -156,21 +159,82 @@ oauth_provider_oidc_discover <- function(
   allowed_algs = NULL,
   id_token_profile = c("oidc", "fapi2")
 ) {
-  args <- as.list(match.call())[-1L]
-  if (".oauth_only" %in% names(args)) {
+  if (".oauth_only" %in% ...names()) {
     err_input("Unsupported discovery argument")
   }
-  args <- lapply(args, eval, envir = parent.frame())
-  do.call(.discover_provider, args)
+  id_token_profile <- match.arg(id_token_profile)
+  allowed_algs <- resolve_argument_alias(
+    id_token_allowed_algs,
+    allowed_algs,
+    missing(id_token_allowed_algs),
+    missing(allowed_algs),
+    "id_token_allowed_algs",
+    "allowed_algs"
+  )
+  issuer_match <- match.arg(issuer_match)
+
+  # Preserve an explicit nonce choice when ID token validation is disabled.
+  if (
+    missing(use_nonce) &&
+      !missing(id_token_validation) &&
+      isFALSE(id_token_validation)
+  ) {
+    use_nonce <- FALSE
+  }
+
+  provider_from_discovery(
+    issuer,
+    name,
+    use_pkce,
+    token_auth_style,
+    allowed_token_types,
+    ...,
+    use_nonce = use_nonce,
+    id_token_validation = id_token_validation,
+    issuer_match = issuer_match,
+    id_token_profile = id_token_profile,
+    jwks_host_issuer_match = jwks_host_issuer_match,
+    id_token_allowed_algs = allowed_algs,
+    .oauth_only = FALSE
+  )
 }
 
-.discover_provider <- function(
+#' Build a provider from authorization server metadata
+#'
+#' Fetch the metadata document and negotiate capabilities for the selected
+#' protocol. OAuth discovery supplies no OpenID policy.
+#'
+#' @param issuer Issuer URL or OpenID configuration URL.
+#' @param name Optional provider name.
+#' @param use_pkce Whether to negotiate PKCE.
+#' @param token_auth_style Requested token authentication method.
+#' @param allowed_token_types Access token types accepted by the client.
+#' @param ... Additional provider settings.
+#' @param use_nonce Whether the login binds a nonce.
+#' @param id_token_validation Whether to verify ID tokens.
+#' @param issuer_match Issuer comparison policy.
+#' @param id_token_profile Signing policy for ID tokens.
+#' @param jwks_host_issuer_match Whether to pin the key set host to the issuer.
+#' @param id_token_allowed_algs Signing algorithms before metadata negotiation.
+#' @param allowed_algs Legacy algorithm argument accepted through OAuth
+#'   discovery.
+#' @param .oauth_only Use OAuth server metadata instead of OpenID configuration.
+#' @param .revocation_default Default revocation authentication method.
+#' @return An OAuthProvider with the negotiated settings.
+#' @keywords internal
+#' @noRd
+provider_from_discovery <- function(
   issuer,
-  name = NULL,
-  use_pkce = TRUE,
-  use_nonce = TRUE,
-  id_token_validation = TRUE,
-  token_auth_style = NULL,
+  name,
+  use_pkce,
+  token_auth_style,
+  allowed_token_types,
+  ...,
+  use_nonce = FALSE,
+  id_token_validation = FALSE,
+  issuer_match = "url",
+  id_token_profile = "oidc",
+  jwks_host_issuer_match = TRUE,
   id_token_allowed_algs = c(
     "RS256",
     "RS384",
@@ -181,57 +245,35 @@ oauth_provider_oidc_discover <- function(
     "Ed25519",
     "EdDSA"
   ),
-  allowed_token_types = c("Bearer"),
-  jwks_host_issuer_match = TRUE,
-  issuer_match = c("url", "host", "none"),
-  ...,
   allowed_algs = NULL,
-  id_token_profile = c("oidc", "fapi2"),
-  .oauth_only = FALSE
+  .oauth_only,
+  .revocation_default = "client_secret_basic"
 ) {
-  id_token_profile <- match.arg(id_token_profile)
-  default_id_token_algs <- missing(id_token_allowed_algs) &&
-    missing(allowed_algs)
-  allowed_algs <- resolve_argument_alias(
-    id_token_allowed_algs,
-    allowed_algs,
-    missing(id_token_allowed_algs),
-    missing(allowed_algs),
-    "id_token_allowed_algs",
-    "allowed_algs"
-  )
+  # OAuth accepts the legacy algorithm argument through its provider overrides.
+  if (.oauth_only) {
+    id_token_allowed_algs <- resolve_argument_alias(
+      id_token_allowed_algs,
+      allowed_algs,
+      missing(id_token_allowed_algs),
+      missing(allowed_algs),
+      "id_token_allowed_algs",
+      "allowed_algs"
+    )
+  }
+  allowed_algs <- id_token_allowed_algs
   userinfo_default_algs <- allowed_algs
   if (identical(id_token_profile, "fapi2")) {
     fapi_algs <- c("ES256", "ED25519", "EDDSA")
-    if (default_id_token_algs) {
-      allowed_algs <- fapi_algs
-    } else {
-      allowed_algs <- intersect(toupper(allowed_algs), fapi_algs)
-    }
+    allowed_algs <- intersect(toupper(allowed_algs), fapi_algs)
     if (!length(allowed_algs)) {
       err_config("No supported FAPI 2.0 ID-token algorithms allowed")
     }
   }
-  issuer_match <- match.arg(issuer_match)
   original_input <- issuer
-  issuer <- if (.oauth_only) {
-    issuer
-  } else {
-    .discover_normalize_issuer_input(issuer)
+  if (!.oauth_only) {
+    issuer <- .discover_normalize_issuer_input(issuer)
   }
   document_input <- !identical(original_input, issuer)
-
-  # If callers explicitly turn off ID
-  # token validation and do not explicitly opt back into nonce handling,
-  # discovery should not require JWKS just because use_nonce's formal default
-  # is TRUE
-  if (
-    missing(use_nonce) &&
-      !missing(id_token_validation) &&
-      isFALSE(id_token_validation)
-  ) {
-    use_nonce <- FALSE
-  }
 
   # 1) Validate issuer input
   .discover_assert_valid_issuer(issuer)
@@ -320,6 +362,20 @@ oauth_provider_oidc_discover <- function(
   )
 
   # 10) Resolve PKCE method against discovery metadata
+  if (
+    .oauth_only &&
+      isTRUE(use_pkce) &&
+      is.null(disc[["code_challenge_methods_supported"]]) &&
+      is.null(dots[["pkce_method"]])
+  ) {
+    warn_pkg(
+      "OAuth discovery omits code_challenge_methods_supported",
+      c(
+        "i" = "PKCE remains enabled. Confirm server support before setting pkce_method = 'S256'."
+      ),
+      class = "shinyOAuth_pkce_not_advertised"
+    )
+  }
   pkce_method <- .discover_resolve_pkce_method(
     disc = disc,
     use_pkce = use_pkce,
@@ -350,6 +406,10 @@ oauth_provider_oidc_discover <- function(
 
   discovery_problems <- character()
   if (!.oauth_only) {
+    if (isFALSE(disc[["claims_parameter_supported"]])) {
+      discovery_problems[["claims_parameter_supported"]] <-
+        "The provider advertises no support for the OIDC claims parameter"
+    }
     allowed_algs <- .discover_negotiate_algs(allowed_algs, disc)
     if (!length(allowed_algs)) {
       problem <- "No supported ID token signing algorithms found via OIDC discovery"
@@ -359,69 +419,19 @@ oauth_provider_oidc_discover <- function(
       discovery_problems[["id_token_signing_alg_values_supported"]] <- problem
     }
   }
-  par_required <- .discover_parse_optional_boolean(
-    disc,
-    "require_pushed_authorization_requests"
-  )
-  request_object_signing_alg_values_supported <- toupper(as.character(
-    unlist(
-      disc[["request_object_signing_alg_values_supported"]] %||% character(0),
-      use.names = FALSE
-    )
-  ))
-  request_object_encryption_alg_values_supported <- toupper(as.character(
-    unlist(
-      disc[["request_object_encryption_alg_values_supported"]] %||%
-        character(0),
-      use.names = FALSE
-    )
-  ))
-  request_object_encryption_enc_values_supported <- toupper(as.character(
-    unlist(
-      disc[["request_object_encryption_enc_values_supported"]] %||%
-        character(0),
-      use.names = FALSE
-    )
-  ))
-  signed_request_object_required <- .discover_parse_optional_boolean(
-    disc,
-    "require_signed_request_object"
-  )
-  request_parameter_supported <- .discover_parse_nullable_boolean(
-    disc,
-    "request_parameter_supported",
-    default = FALSE
-  )
-  request_uri_parameter_supported <- .discover_parse_nullable_boolean(
-    disc,
-    "request_uri_parameter_supported",
-    default = TRUE
-  )
-  request_uri_registration_required <- .discover_parse_nullable_boolean(
-    disc,
-    "require_request_uri_registration",
-    default = FALSE
-  )
-  response_modes_supported <- as.character(unlist(
-    disc[["response_modes_supported"]] %||% c("query", "fragment"),
-    use.names = FALSE
-  ))
+  # 11) Read authorization request and response capabilities
+  request_metadata <- discovery_request_metadata(disc)
   jarm <- .discover_jarm_metadata(disc)
   discovery_problems <- c(discovery_problems, jarm[["problems"]])
-  token_endpoint_auth_signing_alg_values_supported <- toupper(as.character(
-    unlist(
-      disc[["token_endpoint_auth_signing_alg_values_supported"]] %||%
-        character(0),
-      use.names = FALSE
-    )
-  ))
-  dpop_signing_alg_values_supported <- toupper(as.character(
-    unlist(
-      disc[["dpop_signing_alg_values_supported"]] %||% character(0),
-      use.names = FALSE
-    )
-  ))
-  authorization_response_iss_parameter_supported <-
+  auth_algorithms <- discovery_algorithms(
+    disc,
+    "token_endpoint_auth_signing_alg_values_supported"
+  )
+  dpop_algorithms <- discovery_algorithms(
+    disc,
+    "dpop_signing_alg_values_supported"
+  )
+  iss_parameter_supported <-
     .discover_parse_optional_boolean(
       disc,
       "authorization_response_iss_parameter_supported"
@@ -439,7 +449,7 @@ oauth_provider_oidc_discover <- function(
     )
     mtls_endpoint_aliases[[alias]] <- NULL
   }
-  tls_client_certificate_bound_access_tokens <-
+  certificate_bound_tokens <-
     .discover_parse_optional_boolean(
       disc,
       "tls_client_certificate_bound_access_tokens"
@@ -458,42 +468,42 @@ oauth_provider_oidc_discover <- function(
 
   # 13) Construct provider. Allow explicit caller overrides in ... to replace
   # discovered defaults without passing duplicate named formals through do.call().
-  provider_args <- list(
-    name = name,
-    auth_url = endpoints[["auth_url"]],
-    token_url = endpoints[["token_url"]],
-    userinfo_url = endpoints[["userinfo_url"]],
-    introspection_url = endpoints[["introspection_url"]],
-    revocation_url = endpoints[["revocation_url"]],
-    par_url = endpoints[["par_url"]],
-    jwks_uri = disc[["jwks_uri"]] %||% NA_character_,
-    par_required = par_required,
-    request_object_signing_alg_values_supported = request_object_signing_alg_values_supported,
-    request_object_encryption_alg_values_supported = request_object_encryption_alg_values_supported,
-    request_object_encryption_enc_values_supported = request_object_encryption_enc_values_supported,
-    signed_request_object_required = signed_request_object_required,
-    request_parameter_supported = request_parameter_supported,
-    request_uri_parameter_supported = request_uri_parameter_supported,
-    request_uri_registration_required = request_uri_registration_required,
-    response_modes_supported = response_modes_supported,
-    token_endpoint_auth_signing_alg_values_supported = token_endpoint_auth_signing_alg_values_supported,
-    endpoint_auth_metadata = discover_endpoint_auth_metadata(disc, .oauth_only),
-    dpop_signing_alg_values_supported = dpop_signing_alg_values_supported,
-    authorization_response_iss_parameter_supported = authorization_response_iss_parameter_supported,
-    mtls_endpoint_aliases = mtls_endpoint_aliases,
-    mtls_client_certificate_bound_access_tokens = tls_client_certificate_bound_access_tokens,
-    issuer = iss,
-    infer_oidc_from_issuer = TRUE,
-    issuer_match = issuer_match,
-    use_nonce = use_nonce,
-    id_token_validation = id_token_validation,
-    use_pkce = use_pkce,
-    token_auth_style = token_auth_style,
-    allowed_algs = allowed_algs,
-    allowed_token_types = allowed_token_types,
-    jwks_host_issuer_match = jwks_host_issuer_match
+  provider_args <- c(
+    list(
+      name = name,
+      auth_url = endpoints[["auth_url"]],
+      token_url = endpoints[["token_url"]],
+      userinfo_url = endpoints[["userinfo_url"]],
+      introspection_url = endpoints[["introspection_url"]],
+      revocation_url = endpoints[["revocation_url"]],
+      par_url = endpoints[["par_url"]],
+      jwks_uri = disc[["jwks_uri"]] %||% NA_character_
+    ),
+    request_metadata,
+    list(
+      token_endpoint_auth_signing_alg_values_supported = auth_algorithms,
+      endpoint_auth_metadata = discover_endpoint_auth_metadata(
+        disc,
+        .oauth_only,
+        .revocation_default
+      ),
+      dpop_signing_alg_values_supported = dpop_algorithms,
+      authorization_response_iss_parameter_supported = iss_parameter_supported,
+      mtls_endpoint_aliases = mtls_endpoint_aliases,
+      mtls_client_certificate_bound_access_tokens = certificate_bound_tokens,
+      issuer = iss,
+      infer_oidc_from_issuer = TRUE,
+      issuer_match = issuer_match,
+      use_nonce = use_nonce,
+      id_token_validation = id_token_validation,
+      use_pkce = use_pkce,
+      token_auth_style = token_auth_style,
+      allowed_algs = allowed_algs,
+      allowed_token_types = allowed_token_types,
+      jwks_host_issuer_match = jwks_host_issuer_match
+    ),
+    jarm[["values"]]
   )
-  provider_args <- c(provider_args, jarm[["values"]])
   duplicate_dot_names <- intersect(
     names(provider_args),
     names(dots) %||% character(0)
@@ -676,7 +686,7 @@ oauth_provider_oidc_discover <- function(
   # Security: reject redirect responses to prevent bypassing host validation
   reject_redirect_response(resp, context = "oidc_discovery")
 
-  if (httr2::resp_is_error(resp)) {
+  if (httr2::resp_status(resp) != 200L) {
     err_http(
       c("x" = "Failed to fetch OIDC discovery document"),
       resp,
@@ -833,8 +843,83 @@ oauth_provider_oidc_discover <- function(
   for (field in optional_string_arrays) {
     .discover_validate_optional_string_array(disc, field)
   }
+  if (
+    "grant_types_supported" %in%
+      names(disc) &&
+      !"authorization_code" %in% disc[["grant_types_supported"]]
+  ) {
+    err_parse("Discovery grant_types_supported must include authorization_code")
+  }
 
   invisible(TRUE)
+}
+
+#' Read authorization request capabilities
+#'
+#' Apply the discovery defaults for request objects and response modes. Keep the
+#' provider spelling of each response mode.
+#'
+#' @param disc Validated discovery document.
+#' @return Named provider arguments for authorization requests.
+#' @keywords internal
+#' @noRd
+discovery_request_metadata <- function(disc) {
+  list(
+    par_required = .discover_parse_optional_boolean(
+      disc,
+      "require_pushed_authorization_requests"
+    ),
+    request_object_signing_alg_values_supported = discovery_algorithms(
+      disc,
+      "request_object_signing_alg_values_supported"
+    ),
+    request_object_encryption_alg_values_supported = discovery_algorithms(
+      disc,
+      "request_object_encryption_alg_values_supported"
+    ),
+    request_object_encryption_enc_values_supported = discovery_algorithms(
+      disc,
+      "request_object_encryption_enc_values_supported"
+    ),
+    signed_request_object_required = .discover_parse_optional_boolean(
+      disc,
+      "require_signed_request_object"
+    ),
+    request_parameter_supported = .discover_parse_nullable_boolean(
+      disc,
+      "request_parameter_supported",
+      default = FALSE
+    ),
+    request_uri_parameter_supported = .discover_parse_nullable_boolean(
+      disc,
+      "request_uri_parameter_supported",
+      default = TRUE
+    ),
+    request_uri_registration_required = .discover_parse_nullable_boolean(
+      disc,
+      "require_request_uri_registration",
+      default = FALSE
+    ),
+    response_modes_supported = as.character(unlist(
+      disc[["response_modes_supported"]] %||% c("query", "fragment"),
+      use.names = FALSE
+    ))
+  )
+}
+
+#' Normalize advertised algorithms for provider construction
+#'
+#' Convert validated algorithm names to the case used by the provider class.
+#' Missing fields advertise no algorithms.
+#'
+#' @param disc Validated discovery document.
+#' @param field Name of the algorithm array.
+#' @return A character vector in discovery order.
+#' @keywords internal
+#' @noRd
+discovery_algorithms <- function(disc, field) {
+  values <- disc[[field]]
+  toupper(as.character(unlist(values %||% character(0), use.names = FALSE)))
 }
 
 # Record conflicts for the client that selects the affected JARM feature.

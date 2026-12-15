@@ -931,3 +931,40 @@ test_that("oauth_provider_microsoft rejects empty tenant with typed error", {
     class = "shinyOAuth_input_error"
   )
 })
+
+test_that("Apple revocation sends client credentials in the form unless advertised otherwise", {
+  for (basic in c(FALSE, TRUE)) {
+    doc <- jsonlite::parse_json(
+      make_apple_discovery_doc(),
+      simplifyVector = FALSE
+    )
+    if (basic) {
+      doc[["revocation_endpoint_auth_methods_supported"]] <- list(
+        "client_secret_basic"
+      )
+    }
+    mock_apple_discovery(jsonlite::toJSON(doc, auto_unbox = TRUE))
+    client <- oauth_client(
+      oauth_provider_apple(),
+      "apple-app",
+      "apple-secret",
+      "https://app.example/callback",
+      scopes = "openid"
+    )
+    sent <- NULL
+    local_mocked_bindings(req_with_retry = function(req, ...) {
+      sent <<- req
+      httr2::response(status = 200L)
+    })
+    revoke_token(client, manager_test_token())
+    form <- sent[["body"]][["data"]]
+    expect_identical(
+      "authorization" %in% tolower(names(sent[["headers"]])),
+      basic
+    )
+    if (!basic) {
+      expect_identical(as.character(form[["client_id"]]), "apple-app")
+      expect_identical(as.character(form[["client_secret"]]), "apple-secret")
+    }
+  }
+})

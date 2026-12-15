@@ -81,7 +81,7 @@ test_that("optional Microsoft aliases recognize responses without establishing p
         static
       )
       request <- token_target_request(client, limits = bundle[["limits"]])
-      fresh <- refresh_token_dispatch(client, token, target_request = request)
+      fresh <- coordinate_refresh(client, token, target_request = request)
       committed <- token_target_commit(client, token, bundle, fresh, request)
       expect_identical(
         token_target_bundle_decode(
@@ -95,7 +95,7 @@ test_that("optional Microsoft aliases recognize responses without establishing p
         oauth_module_server,
         args = list(id = "auth", client = client, auto_redirect = FALSE),
         {
-          .accept_login_token(token, NULL)
+          lifecycle[["accept"]](token, NULL)
           current <- values[["connection"]]()
           expect_identical(
             current[["has_scopes"]](paste0("api://resource/", extra)),
@@ -111,7 +111,7 @@ test_that("optional Microsoft aliases recognize responses without establishing p
     bundle <- token_target_bundle(client, token)
     returned <- "read items/read"
     request <- token_target_request(client, limits = bundle[["limits"]])
-    fresh <- refresh_token_dispatch(client, token, target_request = request)
+    fresh <- coordinate_refresh(client, token, target_request = request)
     committed <- token_target_commit(client, token, bundle, fresh, request)
     expect_identical(
       committed[["targets"]][["limits"]][["api"]],

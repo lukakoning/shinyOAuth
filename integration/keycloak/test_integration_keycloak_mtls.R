@@ -1,12 +1,5 @@
 ## Integration tests: RFC 8705 mTLS client auth and certificate-bound tokens
 
-if (!exists("make_mtls_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 perform_mtls_module_login <- function(
   client,
   username = "alice",
@@ -763,19 +756,7 @@ testthat::test_that("Keycloak mTLS auth-code flow surfaces wrong certificate err
         wrong_client@state_store[["get"]](state_info[["key"]], missing = NULL)
       )
 
-      values[["error"]] <- NULL
-      values[["error_description"]] <- NULL
-      values[["error_uri"]] <- NULL
-
-      values[[".process_query"]](query)
-      session[["flushReact"]]()
-
-      testthat::expect_identical(values[["error"]], "invalid_state")
-      testthat::expect_match(
-        values[["error_description"]] %||% "",
-        "state",
-        ignore.case = TRUE
-      )
+      expect_consumed_callback_rejected(values, session, query)
     }
   )
 })

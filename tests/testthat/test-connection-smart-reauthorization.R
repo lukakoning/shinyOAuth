@@ -49,9 +49,9 @@ test_that("standalone replacement obtains patient context with narrowed permissi
     args = list(id = "auth", client = client, auto_redirect = FALSE),
     {
       session[["flushReact"]]()
-      operation <- .begin_auth_operation("login", NULL, new_epoch = TRUE)
-      .accept_login_token(token, NULL)
-      .finish_auth_operation(operation, "login")
+      operation <- lifecycle[["begin"]]("login", NULL, new_epoch = TRUE)
+      lifecycle[["accept"]](token, NULL)
+      lifecycle[["finish"]](operation)
       previous <- values[["connection"]]()
       values[["reauthorize"]]()
       values[["browser_token"]] <- browser
@@ -89,7 +89,7 @@ test_that("standalone replacement obtains patient context with narrowed permissi
       hooks <- controller[["hooks"]]("a")
       context <- hooks[["prepare"]]()
       expect_setequal(context[["requested_scopes"]], expected)
-      url <- prepare_call_internal(
+      url <- start_authorization(
         client,
         browser,
         .requested_scopes = context[["requested_scopes"]]

@@ -1,6 +1,26 @@
+test_that("fixed redirect values must decode and match the registered URI", {
+  client <- make_test_client()
+  base <- "https://example.com/callback?"
+  for (query in c("tab=50%", "label=%E9", "q=%00", "=unnamed")) {
+    expect_error(
+      client@redirect_uri <- paste0(base, query),
+      "invalid fixed query"
+    )
+  }
+  for (query in c("tab=50%25", "label=%C3%A9", "q=%2B", "tag=a&tag=b")) {
+    uri <- paste0(base, query)
+    client@redirect_uri <- uri
+    expect_true(oauth_callback_route_matches(uri, client@redirect_uri))
+    expect_true(oauth_callback_route_matches(
+      paste0(uri, "&code=x&state=y"),
+      uri
+    ))
+  }
+})
+
 test_that("client configuration rejects reserved fixed callback query names", {
   for (key in c(
-    oauth_module_callback_query_keys,
+    oauth_callback_query_keys,
     "response",
     "scope",
     "%73tate",

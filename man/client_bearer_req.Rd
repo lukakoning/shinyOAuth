@@ -68,8 +68,9 @@ preserves \code{OAuthToken@token_type}, and may infer \code{DPoP} from explicit
 \code{Bearer} unless you pass \code{token_type = "DPoP"} explicitly.}
 
 \item{dpop_nonce}{Optional DPoP nonce to embed in the proof for this
-request. This is primarily useful after a resource server challenges with
-\code{DPoP-Nonce}.}
+request. If you supply a nonce manually, pass it to \code{\link[=perform_resource_req]{perform_resource_req()}}
+when sending a prepared request. Each call replaces existing authentication
+headers and signs a new proof when using DPoP.}
 
 \item{resource_hosts}{Optional non-empty character vector of trusted resource
 host patterns, using \code{\link[=is_ok_host]{is_ok_host()}} matching rules. This call-scoped

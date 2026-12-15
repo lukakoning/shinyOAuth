@@ -288,7 +288,7 @@ connection_browser_sessions <- function(
   namespace,
   key,
   max_entries = 1000L,
-  clock = function() as.numeric(Sys.time())
+  clock = connection_time
 ) {
   if (
     !inherits(policy, "OAuthOwnerPolicy") ||
@@ -519,7 +519,7 @@ connection_account_identity <- function(
   origin,
   namespace,
   key,
-  clock = function() as.numeric(Sys.time())
+  clock = connection_time
 ) {
   if (
     !inherits(policy, "OAuthOwnerPolicy") ||
@@ -642,7 +642,7 @@ connection_account_sessions <- function(
   namespace,
   key,
   max_entries = 1000L,
-  clock = function() as.numeric(Sys.time())
+  clock = connection_time
 ) {
   if (
     !inherits(policy, "OAuthOwnerPolicy") ||

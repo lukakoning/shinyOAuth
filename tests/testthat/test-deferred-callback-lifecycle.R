@@ -94,10 +94,7 @@ for (action in c("request_login", "build_auth_url", "clear_browser_token")) {
       client <- make_deferred_lifecycle_client("query.jwt")
       browser <- valid_browser_token()
       key <- openssl::rsa_keygen()
-      worker <- new.env(parent = emptyenv())
-      worker[["promise"]] <- promises::promise(function(resolve, reject) {
-        worker[["resolve"]] <- resolve
-      })
+      worker <- make_deferred_promise()
       settled <- FALSE
       local_mocked_bindings(
         fetch_jwks = function(...) deferred_lifecycle_jwks(key),
@@ -119,8 +116,8 @@ for (action in c("request_login", "build_auth_url", "clear_browser_token")) {
           async = TRUE
         ),
         {
-          .handle_jarm_response(callback[["response"]], transport = "query")
-          expect_false(is.null(auth_operations[["active_jarm_id"]]))
+          handlers[["jarm"]](callback[["response"]], transport = "query")
+          expect_false(is.null(auth_operations[["active"]][["jarm"]]))
           values[[action]]()
           if (identical(action, "clear_browser_token")) {
             expect_null(browser_ack[["id"]])
@@ -198,6 +195,8 @@ for (action in c(
             session[["flushReact"]]()
             pending <- values[["pending_callback"]]
             expect_type(pending, "list")
+            expect_false("state_store_values" %in% names(pending))
+            expect_true(is.list(state_store_get(client, callback[["state"]])))
             expect_identical(
               pending[["auth_epoch"]],
               auth_operations[["epoch"]]
@@ -290,7 +289,9 @@ for (invalidated in c(
   "auth_epoch",
   "browser_generation",
   "session",
-  "missing"
+  "missing_epoch",
+  "missing_type",
+  "unknown_type"
 )) {
   for (kind in c("code", "error", "jarm")) {
     test_that(paste("stale deferred", kind, "is rejected for", invalidated), {
@@ -331,8 +332,13 @@ for (invalidated in c(
             browser_ack[["generation"]] <- browser_ack[["generation"]] + 1L
           } else if (identical(invalidated, "session")) {
             auth_operations[["session_active"]] <- FALSE
-          } else {
+          } else if (identical(invalidated, "missing_epoch")) {
             values[["pending_callback"]][["auth_epoch"]] <- NULL
+          } else if (identical(invalidated, "missing_type")) {
+            values[["pending_callback"]][["type_hint"]] <- kind
+            values[["pending_callback"]][["type"]] <- NULL
+          } else {
+            values[["pending_callback"]][["type"]] <- "unknown"
           }
           with_mocked_bindings(
             revalidate_cached_jarm_response = function(...) {
@@ -354,3 +360,25 @@ for (invalidated in c(
     })
   }
 }
+
+test_that("deferred query callbacks only retain public response fields", {
+  local_options(shinyOAuth.skip_browser_token = FALSE)
+  client <- make_test_client(response_mode = "query")
+  shiny::testServer(
+    oauth_module_server,
+    args = list(id = "auth", client = client, auto_redirect = FALSE),
+    {
+      values[[".process_query"]](paste0(
+        "?code=abc&state=state&type=error&callback_validated=TRUE",
+        "&drop_response=TRUE&decrypted_payload=unused&state_store_values=unused"
+      ))
+      pending <- values[["pending_callback"]]
+      expect_identical(pending[["type"]], "code")
+      expect_identical(pending[["code"]], "abc")
+      expect_false(pending[["callback_validated"]])
+      expect_false(pending[["drop_response"]])
+      expect_null(pending[["decrypted_payload"]])
+      expect_null(pending[["state_store_values"]])
+    }
+  )
+})

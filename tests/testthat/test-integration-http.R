@@ -186,10 +186,8 @@ test_that("userinfo success populates token userinfo when required", {
   enc <- parse_query_param(url, "state")
 
   token <- with_mocked_bindings(
-    swap_code_for_token_set = function(client, code, code_verifier) {
-      list(access_token = "t", token_type = "Bearer", expires_in = 60)
-    },
-    fetch_userinfo = function(oauth_client, token) {
+    swap_code_for_token_set = mock_bearer_exchange("t", expires_in = 60),
+    get_userinfo = function(...) {
       list(sub = "u-1", name = "Test")
     },
     .package = "shinyOAuth",

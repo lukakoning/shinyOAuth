@@ -75,8 +75,9 @@
 #'   `OAuthToken@cnf[["jkt"]]` metadata. Raw access-token strings default to
 #'   `Bearer` unless you pass `token_type = "DPoP"` explicitly.
 #' @param dpop_nonce Optional DPoP nonce to embed in the proof for this
-#'   request. This is primarily useful after a resource server challenges with
-#'   `DPoP-Nonce`.
+#'   request. If you supply a nonce manually, pass it to [perform_resource_req()]
+#'   when sending a prepared request. Each call replaces existing authentication
+#'   headers and signs a new proof when using DPoP.
 #'
 #' @return An [httr2] request object, accepted by [perform_resource_req()] for
 #'   bounded response handling. A DPoP proof is bound to the method and base URL
@@ -117,7 +118,7 @@ resource_req <- function(
     "client",
     "oauth_client"
   )
-  prepare_client_bearer_request(
+  prepared <- prepare_client_bearer_request(
     token = token,
     url = url,
     method = method,
@@ -127,9 +128,19 @@ resource_req <- function(
     check_url = check_url,
     oauth_client = oauth_client,
     token_type = token_type,
-    dpop_nonce = dpop_nonce,
     resource_hosts = resource_hosts
-  )[["req"]]
+  )
+  info <- prepared[["token_info"]]
+  req <- prepared[["req"]]
+  if (is_dpop_token_type(info[["token_type"]])) {
+    req <- req_add_dpop_proof(
+      req,
+      oauth_client,
+      access_token = info[["access_token"]],
+      nonce = dpop_nonce
+    )
+  }
+  req
 }
 
 #' @title
@@ -196,7 +207,10 @@ client_bearer_req <- function(
 #' @description
 #' Send an authenticated API request on the user's behalf and return an
 #' [httr2] response. Pass the token from login and the API URL, then read the
-#' response with [httr2::resp_body_json()] or another httr2 response helper.
+#' response after checking its status and content type. For JSON, parse the
+#' response as literal text with
+#' `jsonlite::parse_json(httr2::resp_body_string(response), simplifyVector = FALSE)`.
+#' This prevents malformed responses from being interpreted as paths or URLs.
 #'
 #' @details
 #' The package applies its URL policy, timeouts and redirect defaults. It supports
@@ -269,7 +283,6 @@ perform_resource_req <- function(
     check_url = check_url,
     oauth_client = oauth_client,
     token_type = token_type,
-    dpop_nonce = dpop_nonce,
     resource_hosts = resource_hosts
   )
 
@@ -389,7 +402,6 @@ perform_client_bearer_req <- function(
 #' @param check_url Whether URL validation should run.
 #' @param oauth_client Optional [OAuthClient].
 #' @param token_type Optional token-type override.
-#' @param dpop_nonce Optional DPoP nonce to include in the proof.
 #' @return A named list with `req` and `token_info` entries.
 #' @keywords internal
 #' @noRd
@@ -404,12 +416,18 @@ prepare_client_bearer_request <- function(
   check_url = TRUE,
   oauth_client = NULL,
   token_type = NULL,
-  dpop_nonce = NULL,
   resource_hosts = NULL
 ) {
   if (inherits(req, "httr2_request")) {
     validate_resource_request_policies(req)
     validate_http_request_headers(req)
+    # A previous proof identifies a different token or request. Remove it
+    # even when switching to Bearer, which does not install a new proof.
+    fields <- tolower(names(req[["headers"]]))
+    auth <- fields %in% c("authorization", "dpop")
+    if (any(auth)) {
+      req[["headers"]] <- req[["headers"]][!auth]
+    }
   }
   # httr2 needs a request to inspect secret headers before we validate the URL.
   headers <- normalize_client_bearer_headers(
@@ -468,8 +486,7 @@ prepare_client_bearer_request <- function(
     token = token,
     access_token = token_info[["access_token"]],
     token_type = token_info[["token_type"]],
-    oauth_client = oauth_client,
-    dpop_nonce = dpop_nonce
+    oauth_client = oauth_client
   )
 
   req <- finalize_client_bearer_request(
@@ -824,7 +841,6 @@ validate_client_bearer_url <- function(
 #' @param access_token Scalar access-token string.
 #' @param token_type Effective token type, either `Bearer` or `DPoP`.
 #' @param oauth_client Optional [OAuthClient] used for DPoP and mTLS behavior.
-#' @param dpop_nonce Optional DPoP nonce to include in the proof.
 #' @return An httr2 request object with access-token authentication attached.
 #'
 #' @keywords internal
@@ -836,8 +852,7 @@ build_client_bearer_authorized_request <- function(
   token,
   access_token,
   token_type,
-  oauth_client = NULL,
-  dpop_nonce = NULL
+  oauth_client = NULL
 ) {
   if (!is_valid_access_token(access_token)) {
     err_input("access_token contains invalid characters")
@@ -860,11 +875,8 @@ build_client_bearer_authorized_request <- function(
   if (is_dpop_token_type(token_type)) {
     return(
       req |>
-        httr2::req_headers_redacted(Authorization = paste("DPoP", access_token)) |>
-        req_add_dpop_proof(
-          oauth_client,
-          access_token = access_token,
-          nonce = dpop_nonce
+        httr2::req_headers_redacted(
+          Authorization = paste("DPoP", access_token)
         ) |>
         add_req_defaults(client = oauth_client)
     )

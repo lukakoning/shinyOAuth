@@ -266,3 +266,34 @@ test_that("shared JWKS refresh throttling fails closed without atomic claim", {
     now = 100
   ))
 })
+
+test_that("a refreshed key set is filtered again before verification", {
+  filtered <- character()
+  refreshed <- 0L
+  local_mocked_bindings(
+    select_candidate_jwks = function(jwks, ...) jwks,
+    verify_jwt_with_jwks = function(jwt, keys, alg) {
+      if ("replacement" %in% keys) "verified"
+    }
+  )
+  result <- verify_jwt_with_rotation(
+    "jwt",
+    "RS256",
+    "id",
+    "old",
+    character(),
+    filter_keys = function(keys) {
+      filtered <<- c(filtered, keys)
+      setdiff(keys, "replacement")
+    },
+    refresh = function() {
+      refreshed <<- refreshed + 1L
+      "replacement"
+    },
+    unknown_kid = function(limited) fail("The key identifier was present")
+  )
+  expect_identical(filtered, c("old", "replacement"))
+  expect_identical(refreshed, 1L)
+  expect_null(result[["verified"]])
+  expect_identical(result[["candidates"]], 0L)
+})

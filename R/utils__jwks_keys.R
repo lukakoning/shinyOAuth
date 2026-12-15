@@ -232,6 +232,32 @@ select_candidate_jwks <- function(
   keys
 }
 
+#' Collect the RSA signature policies sharing a provider key set
+#'
+#' A key without an algorithm must have the same default across operations.
+#' Each verifier still enforces its own allowed algorithms.
+#' @param client OAuth client using the key set.
+#' @param current Algorithms for the current verification operation.
+#' @return RSA signature algorithms enabled by the client.
+#' @keywords internal
+#' @noRd
+client_rsa_signature_algorithms <- function(client, current = character()) {
+  provider <- client@provider
+  algorithms <- c(
+    current,
+    if (provider@id_token_validation || provider@use_nonce) {
+      provider@allowed_algs
+    },
+    if (is_valid_string(provider@userinfo_url)) {
+      provider@userinfo_allowed_algs %||% provider@allowed_algs
+    },
+    if (!is.null(resolve_jarm_callback_transport(client))) {
+      resolve_authorization_response_signing_alg(client)
+    }
+  )
+  intersect(toupper(algorithms), c("RS256", "RS384", "RS512"))
+}
+
 # Resolve explicit RSA algorithm declarations across aliases of public material.
 bind_jwks_rsa_algorithms <- function(keys) {
   identities <- rep(NA_character_, length(keys))
@@ -254,7 +280,9 @@ bind_jwks_rsa_algorithms <- function(keys) {
     }
     bound <- bindings[[tp]]
     if (!is.null(bound) && !identical(bound, alg)) {
-      err_parse("JWKS assigns conflicting algorithms to the same RSA key material")
+      err_parse(
+        "JWKS assigns conflicting algorithms to the same RSA key material"
+      )
     }
     bindings[[tp]] <- alg
   }
@@ -395,6 +423,64 @@ jwk_to_pubkey <- function(jwk) {
     err_parse("Failed to parse JWK")
   }
   key
+}
+
+#' Verify a signed token across one key rotation
+#'
+#' Reselect pinned candidates and apply the same policy after a key miss or a
+#' signature failure. Keep the two failure modes distinct for ID tokens and
+#' signed authorization responses.
+#'
+#' @param jwt Compact signed token.
+#' @param alg Validated header algorithm.
+#' @param kid Optional key identifier.
+#' @param jwks Initial provider key set.
+#' @param pins Allowed key thumbprints.
+#' @param filter_keys Apply algorithm and issuer policy to the selected
+#'   candidates.
+#' @param refresh Fetch a fresh key set under the existing throttle, or return
+#'   NULL.
+#' @param unknown_kid Optional error handler for a missing identifier. Receives
+#'   whether refresh was rate limited.
+#' @return The verified key or NULL and the number of eligible candidates.
+#' @keywords internal
+#' @noRd
+verify_jwt_with_rotation <- function(
+  jwt,
+  alg,
+  kid,
+  jwks,
+  pins,
+  filter_keys,
+  refresh,
+  unknown_kid
+) {
+  keys <- select_candidate_jwks(jwks, header_alg = alg, kid = kid, pins = pins)
+  missing_id <- !is.null(unknown_kid) && !is.null(kid) && !length(keys)
+  verified <- NULL
+  if (!missing_id) {
+    keys <- filter_keys(keys)
+    verified <- verify_jwt_with_jwks(jwt, keys, alg)
+  }
+  if (is.null(verified)) {
+    fresh <- refresh()
+    if (!is.null(fresh)) {
+      keys <- select_candidate_jwks(
+        fresh,
+        header_alg = alg,
+        kid = kid,
+        pins = pins
+      )
+      if (missing_id && !length(keys)) {
+        unknown_kid(FALSE)
+      }
+      keys <- filter_keys(keys)
+      verified <- verify_jwt_with_jwks(jwt, keys, alg)
+    } else if (missing_id) {
+      unknown_kid(TRUE)
+    }
+  }
+  list(verified = verified, candidates = length(keys))
 }
 
 #' Verify a JWT against candidate JWKS keys
@@ -701,8 +787,8 @@ validate_jwks <- function(
     if (!is_valid_string(kty)) {
       err_parse("JWK kty must be a non-empty character scalar")
     }
-    kid <- k[["kid"]] %||% NULL
-    if (!is.null(kid)) {
+    kid <- k[["kid"]]
+    if ("kid" %in% names(k)) {
       if (
         !is.character(kid) ||
           length(kid) != 1L ||
@@ -713,8 +799,8 @@ validate_jwks <- function(
       }
     }
     for (field in c("use", "alg")) {
-      value <- k[[field]] %||% NULL
-      if (!is.null(value) && !is_valid_string(value)) {
+      value <- k[[field]]
+      if (field %in% names(k) && !is_valid_string(value)) {
         err_parse(paste0(
           "JWK ",
           field,

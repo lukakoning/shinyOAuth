@@ -1,12 +1,5 @@
 # Full authorization-code flow against Keycloak using JWT client authentication
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 cases <- list(
   list(
     name = "client_secret_jwt",

@@ -6,13 +6,6 @@
 ## The apps use different redirect URIs and state infrastructure. This fixture
 ## does not isolate browser-session binding within one deployed client.
 
-if (!exists("make_provider", mode = "function")) {
-  source(file.path(
-    dirname(sys.frame(1)[["ofile"]] %||% "."),
-    "helper-keycloak.R"
-  ))
-}
-
 make_callback_swap_browser_app <- function(client, title, module_id) {
   published_auth_url <- shiny::reactiveVal(NA_character_)
 
@@ -28,6 +21,7 @@ make_callback_swap_browser_app <- function(client, title, module_id) {
   )
 
   server <- function(input, output, session) {
+    options(shinyOAuth.allow_insecure_oidc_loopback = TRUE)
     auth <- shinyOAuth::oauth_module_server(
       module_id,
       client,
@@ -89,57 +83,13 @@ make_callback_swap_browser_app <- function(client, title, module_id) {
   shiny::shinyApp(ui, server)
 }
 
-read_callback_swap_browser_state <- function(drv) {
-  jsonlite::fromJSON(drv[["get_js"]](
-    "
-    JSON.stringify((function () {
-      var ready = document.querySelector('#ready_state');
-      var auth = document.querySelector('#auth_state');
-      var authUrl = document.querySelector('#auth_url');
-      var userInfo = document.querySelector('#user_info');
-      return {
-        ready_state: ready ? (ready.innerText || '') : '',
-        auth_state: auth ? (auth.innerText || '') : '',
-        auth_url: authUrl ? (authUrl.innerText || '') : '',
-        user_info: userInfo ? (userInfo.innerText || '') : '{}'
-      };
-    })())
-  "
-  ))
-}
-
-wait_for_published_auth_url <- function(drv, timeout = 15000) {
-  drv[["wait_for_js"]](
-    "
-    (function () {
-      var el = document.querySelector('#auth_url');
-      return !!(el && el.innerText && el.innerText !== '<none>');
-    })();
-  ",
-    timeout = timeout
-  )
-
-  state <- read_callback_swap_browser_state(drv)
-  stopifnot(is.character(state[["auth_url"]]), nzchar(state[["auth_url"]]))
-  state
-}
-
-navigate_browser_to_url <- function(drv, url) {
-  url_json <- jsonlite::toJSON(url, auto_unbox = TRUE)
-  drv[["run_js"]](paste0(
-    "window.location.href = ",
-    url_json,
-    ";"
-  ))
-}
-
 replace_callback_base_url <- function(callback_url, new_base_url) {
   query <- sub("^[^?]*", "", callback_url)
   paste0(sub("/+$", "", new_base_url), query)
 }
 
 read_browser_user_info <- function(drv) {
-  raw <- read_callback_swap_browser_state(drv)[["user_info"]] %||% "{}"
+  raw <- keycloak_browser_state(drv)[["user_info"]] %||% "{}"
   if (!is.character(raw) || length(raw) != 1L || !nzchar(raw)) {
     raw <- "{}"
   }
@@ -158,7 +108,7 @@ wait_for_auth_state_transition <- function(
 
   while (Sys.time() < deadline) {
     current_state <- trimws(
-      read_callback_swap_browser_state(drv)[["auth_state"]] %||% ""
+      keycloak_browser_state(drv)[["auth_state"]] %||% ""
     )
     if (
       nchar(current_state) > 0 &&
@@ -214,9 +164,9 @@ testthat::test_that("separate app deployments reject swapped callbacks and retai
     ))
   }
 
-  provider <- shinyOAuth::oauth_provider_keycloak(
-    base_url = "http://localhost:8080",
-    realm = "shinyoauth"
+  provider <- make_provider_for_issuer(
+    name = "keycloak-shinyoauth",
+    use_par = TRUE
   )
   client_a <- shinyOAuth::oauth_client(
     provider = provider,
@@ -275,8 +225,10 @@ testthat::test_that("separate app deployments reject swapped callbacks and retai
   drv_a[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
   drv_b[["run_js"]]("document.querySelector('#prepare_login_btn').click();")
 
-  state_a <- wait_for_published_auth_url(drv_a)
-  state_b <- wait_for_published_auth_url(drv_b)
+  state_a <- keycloak_wait_for_auth_url(drv_a, keycloak_browser_state)
+  stopifnot(is.character(state_a[["auth_url"]]), nzchar(state_a[["auth_url"]]))
+  state_b <- keycloak_wait_for_auth_url(drv_b, keycloak_browser_state)
+  stopifnot(is.character(state_b[["auth_url"]]), nzchar(state_b[["auth_url"]]))
 
   testthat::expect_true(
     grepl("browser_ready: TRUE", state_a[["ready_state"]], fixed = TRUE)
@@ -311,7 +263,7 @@ testthat::test_that("separate app deployments reject swapped callbacks and retai
     sprintf("http://%s:%d", host_b, port_b)
   )
 
-  navigate_browser_to_url(drv_a, swapped_for_a)
+  keycloak_navigate(drv_a, swapped_for_a)
   attacked_state <- keycloak_get_auth_state_robust(drv_a)
   testthat::expect_match(attacked_state, "authenticated: FALSE", fixed = TRUE)
   testthat::expect_match(
@@ -320,7 +272,7 @@ testthat::test_that("separate app deployments reject swapped callbacks and retai
     ignore.case = TRUE
   )
 
-  navigate_browser_to_url(drv_b, legit_for_b)
+  keycloak_navigate(drv_b, legit_for_b)
   auth_state_b <- wait_for_auth_state_transition(
     drv_b,
     previous_state = state_b[["auth_state"]],
@@ -330,7 +282,7 @@ testthat::test_that("separate app deployments reject swapped callbacks and retai
   testthat::expect_match(auth_state_b, "authenticated: TRUE", fixed = TRUE)
   testthat::expect_identical(user_b[["preferred_username"]], "bob")
 
-  navigate_browser_to_url(drv_a, legit_for_a)
+  keycloak_navigate(drv_a, legit_for_a)
   recovered_state_a <- wait_for_auth_state_transition(
     drv_a,
     previous_state = attacked_state,

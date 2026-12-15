@@ -215,7 +215,7 @@ test_that("distinct redirect routes stop a public-client provider mix-up", {
       malicious_state
     )
     with_mocked_bindings(
-      swap_code_for_token_set = function(client, code, code_verifier) {
+      swap_code_for_token_set = function(client, code, code_verifier, ...) {
         exchanges[[length(exchanges) + 1L]] <<- list(
           issuer = client@provider@issuer,
           code = code,
@@ -304,4 +304,51 @@ test_that("synchronous multi-redirect callbacks complete only on their own route
     expect_null(auth[["error_description"]])
     expect_true(auth[["authenticated"]])
   })
+})
+
+test_that("callback fields choose a route before any session state is read", {
+  signed <- list(mode = "query.jwt", transport = "query")
+  posted <- list(mode = "form_post.jwt", transport = "form_post")
+  code <- list(code = "abc", state = "s")
+  compact <- list(response = "a.b.c")
+  app <- list(response = "report")
+  classify <- function(query, jarm = NULL, form_post = FALSE) {
+    classify_callback_query(
+      query,
+      jarm,
+      identical(jarm, signed) && "response" %in% names(query),
+      form_post = form_post
+    )
+  }
+
+  expect_identical(classify(app)[["type"]], "none")
+  expect_identical(classify(c(app, code))[["type"]], "code")
+  expect_identical(
+    classify(list(error = "denied", state = "s"))[["type"]],
+    "error"
+  )
+  expect_identical(classify(compact, signed)[["type"]], "jarm")
+  bridge <- stats::setNames(list("handle"), oauth_form_post_handle_param)
+  expect_identical(classify(c(bridge, code), posted)[["type"]], "bridge")
+
+  mixed <- classify(c(compact, code), signed)
+  expect_identical(mixed[["reason"]], "mixed_jarm_and_direct_callback_params")
+  expect_true(mixed[["drop_response"]])
+  expect_identical(
+    classify(c(app, code), signed)[["reason"]],
+    "invalid_query_jarm_response"
+  )
+  expect_identical(
+    classify(compact, posted)[["reason"]],
+    "wrong_jarm_callback_transport"
+  )
+  expect_identical(
+    classify(code, form_post = TRUE)[["reason"]],
+    "wrong_callback_transport"
+  )
+  expect_identical(classify(list(code = "a"))[["error_code"]], "invalid_state")
+  expect_identical(
+    classify(list(code = "a", error = "b"))[["error_code"]],
+    "invalid_callback_query"
+  )
 })

@@ -50,7 +50,7 @@ test_that("scope-free managed reauthorization replaces and refreshes an authoriz
         expect_null(context[["requested_scopes"]])
         expect_null(hooks[["parameters"]](context)[["requested_scopes"]])
         browser <- valid_browser_token()
-        url <- prepare_call_internal(
+        url <- start_authorization(
           client,
           browser,
           .transaction_context = context,
@@ -64,7 +64,7 @@ test_that("scope-free managed reauthorization replaces and refreshes an authoriz
           browser
         )
         expect_null(restored[["data"]][["requested_scopes"]])
-        fresh <- handle_callback_internal(
+        fresh <- complete_authorization(
           client,
           "code",
           parse_query_param(url, "state"),

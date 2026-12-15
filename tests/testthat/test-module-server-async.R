@@ -37,13 +37,7 @@ test_that("async login flow resolves token and sets flags", {
 
       # Mock token exchange to avoid HTTP; resolve with a short-lived token
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(
-            access_token = "t-async",
-            token_type = "Bearer",
-            expires_in = 3600
-          )
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t-async"),
         .package = "shinyOAuth",
         {
           values[[".process_query"]](paste0("?code=ok&state=", enc))
@@ -165,6 +159,7 @@ test_that("async login failure surfaces error and keeps authenticated FALSE", {
         timeout = 15
       )
 
+      expect_true(values[["last_login_async_used"]])
       expect_identical(values[["error"]], "token_exchange_error")
       expect_match(
         values[["error_description"]] %||% "",
@@ -221,13 +216,7 @@ test_that("pending callback resumes after cookie arrives (async)", {
 
       # Once cookie is provided, module should resume the pending callback
       token <- with_mocked_bindings(
-        swap_code_for_token_set = function(client, code, code_verifier) {
-          list(
-            access_token = "t-async2",
-            token_type = "Bearer",
-            expires_in = 3600
-          )
-        },
+        swap_code_for_token_set = mock_bearer_exchange("t-async2"),
         .package = "shinyOAuth",
         {
           session[["setInputs"]](shinyOAuth_sid = btok)
@@ -287,7 +276,7 @@ test_that("async refresh failure with auto_redirect queues reauth", {
       session[["flushReact"]]()
 
       with_mocked_bindings(
-        refresh_token_dispatch = function(
+        coordinate_refresh = function(
           oauth_client,
           token,
           async = TRUE,
