@@ -2,6 +2,8 @@
 
 ## shinyOAuth 0.9.1
 
+CRAN release: 2026-12-14
+
 - Compatibility with current and upcoming httr2 releases:
 
   - To support changes in how httr2 stores redacted headers, shinyOAuth
