@@ -1,3 +1,5 @@
+# shinyOAuth (development version)
+
 # shinyOAuth 0.9.1
 
 * Compatibility with current and upcoming httr2 releases:
