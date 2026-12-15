@@ -77,9 +77,19 @@ remotes::install_github("lukakoning/shinyOAuth")
 
 ## Usage
 
-See `vignette("usage", package = "shinyOAuth")`
-([online guide](https://lukakoning.github.io/shinyOAuth/articles/usage.html))
-for login buttons, authenticated API calls, configuration and deployment settings.
+For **one login per Shiny session**, start with `oauth_ui()` and
+`oauth_module_server()` as in the example below. The module handles redirects
+and refreshes the user's token. See the [usage guide](https://lukakoning.github.io/shinyOAuth/articles/usage.html)
+for login buttons, API calls and deployment.
+
+For **several accounts or services**, create a manager with `oauth_connections()`
+and use `oauth_connections_ui()` and `oauth_connections_server()`. The
+[multiple authorizations example](https://lukakoning.github.io/shinyOAuth/articles/multiple-authorizations.html)
+shows how users can add an account and choose which one to use.
+
+If **several APIs share one login** and each needs its own token,
+configure [token targets](https://lukakoning.github.io/shinyOAuth/articles/token-targets.html)
+on the client. The user can keep a single login.
 
 ### Minimal example
 

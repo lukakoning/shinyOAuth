@@ -911,16 +911,32 @@ OAuthClient <- api_preserve_constructor(
 #' @description
 #' Create a client with the credentials assigned by your provider, the URL where
 #' users return after login, and the permissions your app needs. Pass the result
-#' to [oauth_module_server()].
+#' to [oauth_module_server()] for one login or register it with
+#' [oauth_connections()] for multiple accounts.
+#'
+#' Start with `provider`, `client_id`, `client_secret` (if issued), `redirect_uri`
+#' and `scopes`. Choose additional settings according to what your app does.
+#'
+#' * **Call an API.** Set `resource_bases` to name the API addresses a
+#'   connection can use. Set `required_scopes` for permissions the app needs.
+#'   If different APIs need separate tokens, see [oauth_token_target()].
+#' * **Check the login.** Use `claims` to request identity information,
+#'   `claims_validation` to check it and `required_acr_values` to require a
+#'   particular authentication context.
+#' * **Run several R processes.** Share `state_store` and `state_key` so any
+#'   process can handle the returning browser. See [custom_cache()].
+#' * **Match an advanced registration.** For signed client assertions, see
+#'   `client_assertion_profile` and `client_assertion_private_key`. For tokens
+#'   bound to a key or certificate, see `dpop_private_key` or
+#'   `mtls_certificate_bound_access_tokens`.
 #'
 #' @details
 #' Create the client outside `server()` so its settings and pending login state
-#' remain available when the callback returns. Configure `provider`, `client_id`,
-#' `client_secret` (if issued), `redirect_uri`, and `scopes` from the app
-#' registration. Use `state_store` and `state_key` for shared login state across
-#' workers, and validation arguments to require particular scopes, claims, or
-#' authentication context. See the [usage vignette](https://lukakoning.github.io/shinyOAuth/articles/usage.html) for a complete app, or
-#' the [advanced security vignette](https://lukakoning.github.io/shinyOAuth/articles/advanced-security.html) for certificate and signed-request settings.
+#' remain available when the callback returns. See the
+#' [usage vignette](https://lukakoning.github.io/shinyOAuth/articles/usage.html)
+#' for a complete app and the
+#' [advanced security vignette](https://lukakoning.github.io/shinyOAuth/articles/advanced-security.html)
+#' for certificate and signed-request settings.
 #'
 #' @inheritParams OAuthClient
 #' @inheritSection OAuthClient Claims requests

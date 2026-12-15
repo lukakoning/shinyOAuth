@@ -235,16 +235,7 @@ provider_from_discovery <- function(
   issuer_match = "url",
   id_token_profile = "oidc",
   jwks_host_issuer_match = TRUE,
-  id_token_allowed_algs = c(
-    "RS256",
-    "RS384",
-    "RS512",
-    "ES256",
-    "ES384",
-    "ES512",
-    "Ed25519",
-    "EdDSA"
-  ),
+  id_token_allowed_algs = default_id_token_algorithms,
   allowed_algs = NULL,
   .oauth_only,
   .revocation_default = "client_secret_basic"
@@ -261,7 +252,6 @@ provider_from_discovery <- function(
     )
   }
   allowed_algs <- id_token_allowed_algs
-  userinfo_default_algs <- allowed_algs
   if (identical(id_token_profile, "fapi2")) {
     fapi_algs <- c("ES256", "ED25519", "EDDSA")
     allowed_algs <- intersect(toupper(allowed_algs), fapi_algs)
@@ -269,38 +259,173 @@ provider_from_discovery <- function(
       err_config("No supported FAPI 2.0 ID-token algorithms allowed")
     }
   }
-  original_input <- issuer
+  document <- read_discovery_document(
+    issuer,
+    .oauth_only,
+    issuer_match,
+    id_token_profile
+  )
+  disc <- document[["metadata"]]
+  iss <- document[["issuer"]]
+  endpoints <- document[["endpoints"]]
+  dots <- list(...)
+  .discover_validate_jwks_uri(
+    disc,
+    iss,
+    document[["allowed_hosts"]],
+    jwks_host_allow_only = dots[["jwks_host_allow_only"]],
+    jwks_host_issuer_match = jwks_host_issuer_match
+  )
+
+  token_auth_style <- .discover_infer_token_auth_style(
+    token_auth_style,
+    disc,
+    use_pkce,
+    iss,
+    endpoints[["token_url"]]
+  )
+
+  # OAuth metadata can omit PKCE support. Keep the requested method.
+  if (
+    .oauth_only &&
+      isTRUE(use_pkce) &&
+      is.null(disc[["code_challenge_methods_supported"]]) &&
+      is.null(dots[["pkce_method"]])
+  ) {
+    warn_pkg(
+      "OAuth discovery omits code_challenge_methods_supported",
+      c(
+        "i" = "PKCE remains enabled. Confirm server support before setting pkce_method = 'S256'."
+      ),
+      class = "shinyOAuth_pkce_not_advertised"
+    )
+  }
+  dots[["pkce_method"]] <- .discover_resolve_pkce_method(
+    disc = disc,
+    use_pkce = use_pkce,
+    iss = iss,
+    iss_host = document[["issuer_host"]],
+    pkce_method = dots[["pkce_method"]] %||% NULL
+  )
+
+  # UserInfo keeps the original caller policy before FAPI or ID token
+  # metadata narrows the allowed algorithms for the ID token.
+  dots[["userinfo_allowed_algs"]] <- discovery_userinfo_algorithms(
+    disc,
+    dots[["userinfo_allowed_algs"]] %||% id_token_allowed_algs
+  )
+
+  discovery_problems <- character()
   if (!.oauth_only) {
+    if (isFALSE(disc[["claims_parameter_supported"]])) {
+      discovery_problems[["claims_parameter_supported"]] <-
+        "The provider advertises no support for the OIDC claims parameter"
+    }
+    allowed_algs <- .discover_negotiate_algs(allowed_algs, disc)
+    if (!length(allowed_algs)) {
+      problem <- "No supported ID token signing algorithms found via OIDC discovery"
+      if (identical(id_token_profile, "fapi2")) {
+        err_config(problem)
+      }
+      discovery_problems[["id_token_signing_alg_values_supported"]] <- problem
+    }
+  }
+
+  request_metadata <- discovery_request_metadata(disc)
+  jarm <- .discover_jarm_metadata(disc)
+  mtls <- discovery_mtls_metadata(disc, document[["allowed_hosts"]])
+  discovery_problems <- c(
+    discovery_problems,
+    jarm[["problems"]],
+    mtls[["problems"]]
+  )
+
+  # Discovery chooses the protocol. Explicit endpoint and capability
+  # overrides take precedence over their discovered values.
+  dots[["infer_oidc_from_issuer"]] <- NULL
+  provider_args <- c(
+    list(name = .discover_default_name(name, iss)),
+    endpoints,
+    list(jwks_uri = disc[["jwks_uri"]] %||% NA_character_),
+    request_metadata,
+    jarm[["values"]],
+    mtls[["values"]],
+    list(
+      endpoint_auth_metadata = discover_endpoint_auth_metadata(
+        disc,
+        .oauth_only,
+        .revocation_default
+      ),
+      issuer = iss,
+      infer_oidc_from_issuer = !.oauth_only,
+      issuer_match = issuer_match,
+      use_nonce = use_nonce,
+      id_token_validation = id_token_validation,
+      use_pkce = use_pkce,
+      token_auth_style = token_auth_style,
+      allowed_algs = allowed_algs,
+      allowed_token_types = allowed_token_types,
+      jwks_host_issuer_match = jwks_host_issuer_match
+    )
+  )
+  provider_args <- provider_args[!names(provider_args) %in% names(dots)]
+
+  provider <- do.call(oauth_provider, c(provider_args, dots))
+  if (length(discovery_problems)) {
+    provider@discovery_problems <- discovery_problems
+  }
+  provider
+}
+
+# 2 Discovery helpers ----------------------------------------------------------
+
+## 2.1 Input validation --------------------------------------------------------
+
+#' Fetch discovery metadata and verify the issuer and service endpoints
+#'
+#' Keep the exact issuer for protocol checks, including any terminal slash. The
+#' normalized host is only for endpoint and PKCE policy. Signing keys and mTLS
+#' aliases have separate host checks.
+#'
+#' @param issuer Issuer identifier or OpenID configuration URL.
+#' @param oauth_only Whether to request OAuth server metadata.
+#' @param issuer_match How to compare the requested and returned issuers.
+#' @param id_token_profile Required ID token signing profile.
+#' @return The metadata, verified issuer, issuer host, endpoints and host
+#'   policy.
+#' @keywords internal
+#' @noRd
+read_discovery_document <- function(
+  issuer,
+  oauth_only,
+  issuer_match,
+  id_token_profile
+) {
+  original_input <- issuer
+  if (!oauth_only) {
     issuer <- .discover_normalize_issuer_input(issuer)
   }
   document_input <- !identical(original_input, issuer)
 
-  # 1) Validate issuer input
   .discover_assert_valid_issuer(issuer)
 
-  # 2) Build and fetch discovery document
-  req <- if (.oauth_only) {
+  req <- if (oauth_only) {
     .discover_build_oauth_request(issuer)
   } else {
     .discover_build_request(issuer)
   }
   resp <- .discover_fetch_response(req, issuer)
 
-  # 3) Parse JSON and normalize to list
   disc <- .discover_parse_json(resp)
   .discover_validate_jose_metadata(disc)
 
-  # 3a) Reject incomplete or malformed required OIDC Provider Metadata.
   .discover_validate_required_metadata(
     disc,
     id_token_profile,
-    oauth_only = .oauth_only
+    oauth_only = oauth_only
   )
 
-  # 4) Extract key endpoints
   endpoints <- .discover_extract_endpoints(disc)
-
-  # 5) Resolve issuer (prefer discovery) and normalize host
   expected_issuer <- issuer
   if (document_input && identical(issuer_match, "url")) {
     # Discovery §4.1 removes the issuer's terminal slash when constructing the
@@ -324,206 +449,16 @@ provider_from_discovery <- function(
     parsed_iss[["hostname"]] %||% err_parse("Invalid issuer host")
   )
 
-  # 6) Determine allowed hosts and validate endpoints
   allowed_hosts_vec <- .discover_allowed_hosts()
   .discover_validate_endpoints(endpoints, allowed_hosts_vec)
-
-  # 6a) Read caller overrides before JWKS host-policy checks.
-  dots <- list(...)
-  jwks_host_allow_only <- normalize_jwks_host_pin(dots[[
-    "jwks_host_allow_only"
-  ]])
-
-  .discover_validate_jwks_uri(
-    disc = disc,
-    allowed_hosts_vec = allowed_hosts_vec,
-    jwks_host_allow_only = jwks_host_allow_only
+  list(
+    metadata = disc,
+    issuer = iss,
+    issuer_host = iss_host,
+    endpoints = endpoints,
+    allowed_hosts = allowed_hosts_vec
   )
-
-  # 8) Enforce JWKS host pinning if enabled or explicitly configured.
-  if (isTRUE(jwks_host_issuer_match) || is_valid_string(jwks_host_allow_only)) {
-    .discover_enforce_jwks_pinning(
-      disc = disc,
-      iss = iss,
-      iss_host = iss_host,
-      allowed_hosts_vec = allowed_hosts_vec,
-      jwks_host_allow_only = jwks_host_allow_only,
-      jwks_host_issuer_match = jwks_host_issuer_match
-    )
-  }
-
-  # 9) Infer token auth style when not set
-  token_auth_style <- .discover_infer_token_auth_style(
-    token_auth_style,
-    disc,
-    use_pkce,
-    iss,
-    endpoints[["token_url"]]
-  )
-
-  # 10) Resolve PKCE method against discovery metadata
-  if (
-    .oauth_only &&
-      isTRUE(use_pkce) &&
-      is.null(disc[["code_challenge_methods_supported"]]) &&
-      is.null(dots[["pkce_method"]])
-  ) {
-    warn_pkg(
-      "OAuth discovery omits code_challenge_methods_supported",
-      c(
-        "i" = "PKCE remains enabled. Confirm server support before setting pkce_method = 'S256'."
-      ),
-      class = "shinyOAuth_pkce_not_advertised"
-    )
-  }
-  pkce_method <- .discover_resolve_pkce_method(
-    disc = disc,
-    use_pkce = use_pkce,
-    iss = iss,
-    iss_host = iss_host,
-    pkce_method = dots[["pkce_method"]] %||% NULL
-  )
-
-  # UserInfo has independent discovery metadata and must retain the caller's
-  # policy before the ID-token intersection narrows it.
-  userinfo_allowed_algs <- toupper(
-    dots[["userinfo_allowed_algs"]] %||% userinfo_default_algs
-  )
-  userinfo_allowed_algs <- intersect(
-    userinfo_allowed_algs,
-    c("RS256", "RS384", "RS512", "ES256", "ES384", "ES512", "ED25519", "EDDSA")
-  )
-  if (!is.null(disc[["userinfo_signing_alg_values_supported"]])) {
-    userinfo_allowed_algs <- intersect(
-      userinfo_allowed_algs,
-      toupper(unlist(
-        disc[["userinfo_signing_alg_values_supported"]],
-        use.names = FALSE
-      ))
-    )
-  }
-  dots[["userinfo_allowed_algs"]] <- userinfo_allowed_algs
-
-  discovery_problems <- character()
-  if (!.oauth_only) {
-    if (isFALSE(disc[["claims_parameter_supported"]])) {
-      discovery_problems[["claims_parameter_supported"]] <-
-        "The provider advertises no support for the OIDC claims parameter"
-    }
-    allowed_algs <- .discover_negotiate_algs(allowed_algs, disc)
-    if (!length(allowed_algs)) {
-      problem <- "No supported ID token signing algorithms found via OIDC discovery"
-      if (identical(id_token_profile, "fapi2")) {
-        err_config(problem)
-      }
-      discovery_problems[["id_token_signing_alg_values_supported"]] <- problem
-    }
-  }
-  # 11) Read authorization request and response capabilities
-  request_metadata <- discovery_request_metadata(disc)
-  jarm <- .discover_jarm_metadata(disc)
-  discovery_problems <- c(discovery_problems, jarm[["problems"]])
-  auth_algorithms <- discovery_algorithms(
-    disc,
-    "token_endpoint_auth_signing_alg_values_supported"
-  )
-  dpop_algorithms <- discovery_algorithms(
-    disc,
-    "dpop_signing_alg_values_supported"
-  )
-  iss_parameter_supported <-
-    .discover_parse_optional_boolean(
-      disc,
-      "authorization_response_iss_parameter_supported"
-    )
-  mtls_endpoint_aliases <- .discover_extract_mtls_endpoint_aliases(disc)
-  untrusted_aliases <- .discover_untrusted_mtls_aliases(
-    mtls_endpoint_aliases,
-    allowed_hosts_vec
-  )
-  for (alias in untrusted_aliases) {
-    discovery_problems[[paste0("mtls_endpoint_aliases.", alias)]] <- paste0(
-      "Discovered mTLS endpoint alias ",
-      alias,
-      " is outside the allowed hosts"
-    )
-    mtls_endpoint_aliases[[alias]] <- NULL
-  }
-  certificate_bound_tokens <-
-    .discover_parse_optional_boolean(
-      disc,
-      "tls_client_certificate_bound_access_tokens"
-    )
-
-  # 11b) Forward caller ... args (e.g. userinfo_signed_jwt_required)
-  #      Note: userinfo_signing_alg_values_supported in discovery indicates
-  #      provider *capability*, not that every client receives signed JWTs.
-  #      Whether the userinfo response is application/jwt depends on per-client
-  #      configuration at the provider. Therefore we do NOT auto-enable
-  #      userinfo_signed_jwt_required from discovery; callers must opt in.
-  dots[["pkce_method"]] <- pkce_method
-
-  # 12) Default provider name from issuer when needed
-  name <- .discover_default_name(name, iss)
-
-  # 13) Construct provider. Allow explicit caller overrides in ... to replace
-  # discovered defaults without passing duplicate named formals through do.call().
-  provider_args <- c(
-    list(
-      name = name,
-      auth_url = endpoints[["auth_url"]],
-      token_url = endpoints[["token_url"]],
-      userinfo_url = endpoints[["userinfo_url"]],
-      introspection_url = endpoints[["introspection_url"]],
-      revocation_url = endpoints[["revocation_url"]],
-      par_url = endpoints[["par_url"]],
-      jwks_uri = disc[["jwks_uri"]] %||% NA_character_
-    ),
-    request_metadata,
-    list(
-      token_endpoint_auth_signing_alg_values_supported = auth_algorithms,
-      endpoint_auth_metadata = discover_endpoint_auth_metadata(
-        disc,
-        .oauth_only,
-        .revocation_default
-      ),
-      dpop_signing_alg_values_supported = dpop_algorithms,
-      authorization_response_iss_parameter_supported = iss_parameter_supported,
-      mtls_endpoint_aliases = mtls_endpoint_aliases,
-      mtls_client_certificate_bound_access_tokens = certificate_bound_tokens,
-      issuer = iss,
-      infer_oidc_from_issuer = TRUE,
-      issuer_match = issuer_match,
-      use_nonce = use_nonce,
-      id_token_validation = id_token_validation,
-      use_pkce = use_pkce,
-      token_auth_style = token_auth_style,
-      allowed_algs = allowed_algs,
-      allowed_token_types = allowed_token_types,
-      jwks_host_issuer_match = jwks_host_issuer_match
-    ),
-    jarm[["values"]]
-  )
-  duplicate_dot_names <- intersect(
-    names(provider_args),
-    names(dots) %||% character(0)
-  )
-  if (length(duplicate_dot_names) > 0) {
-    provider_args[duplicate_dot_names] <- NULL
-  }
-  provider_args[["infer_oidc_from_issuer"]] <- !.oauth_only
-  dots[["infer_oidc_from_issuer"]] <- NULL
-
-  provider <- do.call(oauth_provider, c(provider_args, dots))
-  if (length(discovery_problems)) {
-    provider@discovery_problems <- discovery_problems
-  }
-  provider
 }
-
-# 2 Discovery helpers ----------------------------------------------------------
-
-## 2.1 Input validation --------------------------------------------------------
 
 #' Internal: normalize issuer or discovery URL input
 #'
@@ -854,18 +789,45 @@ provider_from_discovery <- function(
   invisible(TRUE)
 }
 
-#' Read authorization request capabilities
+#' Parse discovery boolean metadata with an explicit default
+#'
+#' Used by [oauth_provider_oidc_discover()] for optional booleans whose
+#' omission has a defined OpenID Connect default.
+#'
+#' @param disc Parsed discovery document.
+#' @param field Field name to read.
+#' @param default Logical scalar returned when the metadata is omitted.
+#' @return `TRUE` or `FALSE`.
+#' @keywords internal
+#' @noRd
+discovery_boolean <- function(disc, field, default = FALSE) {
+  if (!is_scalar_logical(default)) {
+    err_input("default must be a single non-NA logical")
+  }
+
+  value <- disc[[field]]
+  if (is.null(value)) {
+    return(default)
+  }
+  if (!is_scalar_logical(value)) {
+    err_parse(sprintf("Discovery %s must be a JSON boolean", field))
+  }
+
+  value
+}
+
+#' Read authorization and token request capabilities
 #'
 #' Apply the discovery defaults for request objects and response modes. Keep the
 #' provider spelling of each response mode.
 #'
 #' @param disc Validated discovery document.
-#' @return Named provider arguments for authorization requests.
+#' @return Named provider arguments for authorization and token requests.
 #' @keywords internal
 #' @noRd
 discovery_request_metadata <- function(disc) {
   list(
-    par_required = .discover_parse_optional_boolean(
+    par_required = discovery_boolean(
       disc,
       "require_pushed_authorization_requests"
     ),
@@ -881,21 +843,21 @@ discovery_request_metadata <- function(disc) {
       disc,
       "request_object_encryption_enc_values_supported"
     ),
-    signed_request_object_required = .discover_parse_optional_boolean(
+    signed_request_object_required = discovery_boolean(
       disc,
       "require_signed_request_object"
     ),
-    request_parameter_supported = .discover_parse_nullable_boolean(
+    request_parameter_supported = discovery_boolean(
       disc,
       "request_parameter_supported",
       default = FALSE
     ),
-    request_uri_parameter_supported = .discover_parse_nullable_boolean(
+    request_uri_parameter_supported = discovery_boolean(
       disc,
       "request_uri_parameter_supported",
       default = TRUE
     ),
-    request_uri_registration_required = .discover_parse_nullable_boolean(
+    request_uri_registration_required = discovery_boolean(
       disc,
       "require_request_uri_registration",
       default = FALSE
@@ -903,7 +865,19 @@ discovery_request_metadata <- function(disc) {
     response_modes_supported = as.character(unlist(
       disc[["response_modes_supported"]] %||% c("query", "fragment"),
       use.names = FALSE
-    ))
+    )),
+    token_endpoint_auth_signing_alg_values_supported = discovery_algorithms(
+      disc,
+      "token_endpoint_auth_signing_alg_values_supported"
+    ),
+    dpop_signing_alg_values_supported = discovery_algorithms(
+      disc,
+      "dpop_signing_alg_values_supported"
+    ),
+    authorization_response_iss_parameter_supported = discovery_boolean(
+      disc,
+      "authorization_response_iss_parameter_supported"
+    )
   )
 }
 
@@ -920,6 +894,36 @@ discovery_request_metadata <- function(disc) {
 discovery_algorithms <- function(disc, field) {
   values <- disc[[field]]
   toupper(as.character(unlist(values %||% character(0), use.names = FALSE)))
+}
+
+#' Select supported algorithms for signed UserInfo responses
+#'
+#' Intersect the caller's policy with the supported asymmetric algorithms and
+#' any advertised UserInfo algorithms. Requiring a signed profile remains a
+#' separate choice for each registration.
+#'
+#' @param disc Validated discovery metadata.
+#' @param allowed Signing algorithms allowed for UserInfo by the caller.
+#' @return Permitted algorithms, possibly an empty character vector.
+#' @keywords internal
+#' @noRd
+discovery_userinfo_algorithms <- function(disc, allowed) {
+  supported <- c(
+    "RS256",
+    "RS384",
+    "RS512",
+    "ES256",
+    "ES384",
+    "ES512",
+    "ED25519",
+    "EDDSA"
+  )
+  allowed <- intersect(toupper(allowed), supported)
+  field <- "userinfo_signing_alg_values_supported"
+  if (is.null(disc[[field]])) {
+    return(allowed)
+  }
+  intersect(allowed, discovery_algorithms(disc, field))
 }
 
 # Record conflicts for the client that selects the affected JARM feature.
@@ -1097,7 +1101,7 @@ discovery_algorithms <- function(disc, field) {
 
   par_url <- disc[["pushed_authorization_request_endpoint"]] %||% NA_character_
 
-  par_required <- .discover_parse_optional_boolean(
+  par_required <- discovery_boolean(
     disc,
     "require_pushed_authorization_requests"
   )
@@ -1202,24 +1206,27 @@ discovery_algorithms <- function(disc, field) {
 
 ## 2.4 Capability negotiation --------------------------------------------------
 
-#' Internal: validate jwks_uri against the discovery URL policy
+#' Check the signing key URL and its relationship to the issuer
 #'
-#' Used by [oauth_provider_oidc_discover()] to fail fast when discovery returns
-#' a malformed or disallowed JWKS URL.
+#' An explicit pin can authorize its host for this key URL. An allowed service
+#' host still has to satisfy any issuer matching and pinning requirements.
 #'
 #' @param disc Discovery document.
-#' @param allowed_hosts_vec Allowed host vector used for endpoint validation.
+#' @param issuer Verified issuer identifier.
+#' @param allowed_hosts_vec Allowed hosts for discovered endpoints.
 #' @param jwks_host_allow_only Optional exact JWKS host override.
-#' @return Invisibly returns `TRUE` on success. Otherwise this function raises a
-#'   configuration error.
-#'
+#' @param jwks_host_issuer_match Whether to require the issuer host.
+#' @return Invisibly returns TRUE when the URL is absent or passes all checks.
 #' @keywords internal
 #' @noRd
 .discover_validate_jwks_uri <- function(
   disc,
+  issuer,
   allowed_hosts_vec,
-  jwks_host_allow_only = NULL
+  jwks_host_allow_only = NULL,
+  jwks_host_issuer_match = TRUE
 ) {
+  jwks_host_allow_only <- normalize_jwks_host_pin(jwks_host_allow_only)
   jwks_uri <- disc[["jwks_uri"]] %||% ""
   if (!nzchar(jwks_uri)) {
     return(invisible(TRUE))
@@ -1229,55 +1236,19 @@ discovery_algorithms <- function(disc, field) {
 
   jwks_allowed_hosts <- allowed_hosts_vec
   if (is_valid_string(jwks_host_allow_only)) {
-    pinned_host <- tolower(trimws(jwks_host_allow_only))
-    if (grepl("://", pinned_host, fixed = TRUE)) {
-      pinned_host <- parse_url_host(
-        pinned_host,
-        label = "jwks_host_allow_only"
-      )
-    }
-    pinned_host <- sub("\\.$", "", pinned_host)
-    jwks_allowed_hosts <- unique(c(jwks_allowed_hosts, pinned_host))
+    jwks_allowed_hosts <- unique(c(jwks_allowed_hosts, jwks_host_allow_only))
   }
 
   validate_endpoint(jwks_uri, jwks_allowed_hosts)
-  invisible(TRUE)
-}
-
-#' Internal: enforce JWKS pinning per issuer/allowed hosts
-#'
-#' Used by [oauth_provider_oidc_discover()] to make sure signing keys come from an allowed host.
-#'
-#' @param disc Discovery document.
-#' @param iss Issuer string.
-#' @param iss_host Normalized issuer host.
-#' @param allowed_hosts_vec Allowed host vector used for endpoint validation.
-#' @param jwks_host_allow_only Optional exact JWKS host override.
-#' @param jwks_host_issuer_match Whether JWKS host must match the issuer host.
-#' @return Invisibly returns `TRUE` on success. Otherwise this function raises a
-#'   configuration error.
-#'
-#' @keywords internal
-#' @noRd
-.discover_enforce_jwks_pinning <- function(
-  disc,
-  iss,
-  iss_host,
-  allowed_hosts_vec,
-  jwks_host_allow_only = NULL,
-  jwks_host_issuer_match = TRUE
-) {
-  jwks_uri <- disc[["jwks_uri"]] %||% ""
-  if (!nzchar(jwks_uri)) {
-    return(invisible(TRUE))
+  if (isTRUE(jwks_host_issuer_match) || is_valid_string(jwks_host_allow_only)) {
+    validate_jwks_host_matches_issuer(
+      issuer = issuer,
+      jwks_uri = jwks_uri,
+      check_host = jwks_host_issuer_match,
+      pinned_host = jwks_host_allow_only
+    )
   }
-
-  validate_jwks_host_matches_issuer(
-    issuer = iss,
-    jwks_uri = jwks_uri,
-    check_host = jwks_host_issuer_match,
-    pinned_host = jwks_host_allow_only
-  )
+  invisible(TRUE)
 }
 
 #' Internal: infer token auth style from discovery
@@ -1516,57 +1487,20 @@ discovery_algorithms <- function(disc, field) {
   out[!vapply(out, is.null, logical(1))]
 }
 
-#' Parse an optional discovery boolean field
+#' Read certificate binding support and trusted mTLS endpoint aliases
 #'
-#' Used by [oauth_provider_oidc_discover()] and its helper functions when
-#' discovery metadata contains optional boolean feature flags.
+#' Reject malformed aliases immediately. Keep a diagnostic for each disallowed
+#' host so a client selecting mTLS can report the conflict without retaining the
+#' URL.
 #'
-#' @param disc Parsed discovery document.
-#' @param field Field name to read.
-#' @return `TRUE` or `FALSE`.
+#' @param disc Validated discovery metadata.
+#' @param allowed_hosts Allowed hosts for discovered endpoints.
+#' @return A list of provider values and named problems for later client
+#'   validation.
 #' @keywords internal
 #' @noRd
-.discover_parse_optional_boolean <- function(disc, field) {
-  value <- disc[[field]]
-  if (is.null(value)) {
-    return(FALSE)
-  }
-  if (!is.logical(value) || length(value) != 1L || is.na(value)) {
-    err_parse(sprintf("Discovery %s must be a JSON boolean", field))
-  }
-
-  value
-}
-
-#' Parse discovery boolean metadata with an explicit default
-#'
-#' Used by [oauth_provider_oidc_discover()] for optional booleans whose
-#' omission has a defined OpenID Connect default.
-#'
-#' @param disc Parsed discovery document.
-#' @param field Field name to read.
-#' @param default Logical scalar returned when the metadata is omitted.
-#' @return `TRUE` or `FALSE`.
-#' @keywords internal
-#' @noRd
-.discover_parse_nullable_boolean <- function(disc, field, default) {
-  if (!is.logical(default) || length(default) != 1L || is.na(default)) {
-    err_input("default must be a single non-NA logical")
-  }
-
-  value <- disc[[field]]
-  if (is.null(value)) {
-    return(default)
-  }
-  if (!is.logical(value) || length(value) != 1L || is.na(value)) {
-    err_parse(sprintf("Discovery %s must be a JSON boolean", field))
-  }
-
-  value
-}
-
-# An untrusted alias must block mTLS selection without exposing it as a URL.
-.discover_untrusted_mtls_aliases <- function(aliases, allowed_hosts) {
+discovery_mtls_metadata <- function(disc, allowed_hosts) {
+  aliases <- .discover_extract_mtls_endpoint_aliases(disc)
   trusted <- vapply(
     aliases,
     function(url) {
@@ -1576,7 +1510,24 @@ discovery_algorithms <- function(disc, field) {
     },
     logical(1)
   )
-  names(aliases)[!trusted]
+  problems <- character()
+  for (alias in names(aliases)[!trusted]) {
+    problems[[paste0("mtls_endpoint_aliases.", alias)]] <- paste0(
+      "Discovered mTLS endpoint alias ",
+      alias,
+      " is outside the allowed hosts"
+    )
+  }
+  list(
+    values = list(
+      mtls_endpoint_aliases = aliases[trusted],
+      mtls_client_certificate_bound_access_tokens = discovery_boolean(
+        disc,
+        "tls_client_certificate_bound_access_tokens"
+      )
+    ),
+    problems = problems
+  )
 }
 
 
